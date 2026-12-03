@@ -73,16 +73,9 @@ export function GpuCards({ limit = 6 }: { limit?: number }) {
   );
 }
 
-const ASSETS = [
-  { id: "USDG", rate: 7 },
-  { id: "NVDA", rate: 4 },
-  { id: "AMD", rate: 4 },
-];
-
 // Shows what a deposit could turn into. Every input is the visitor's to change.
 export function VramCalc({ compact = false }: { compact?: boolean }) {
   const { offers } = useOffers();
-  const [asset, setAsset] = useState("USDG");
   const [deposit, setDeposit] = useState(5000);
   const [rate, setRate] = useState(7);
   const yieldUsd = monthlyYieldUsd(deposit, rate);
@@ -94,15 +87,8 @@ export function VramCalc({ compact = false }: { compact?: boolean }) {
   return (
     <div className={compact ? "calc compact" : "calc"}>
       <div className="calc-in">
-        <div className="seg" role="group" aria-label="What you deposit">
-          {ASSETS.map((a) => (
-            <button key={a.id} aria-pressed={asset === a.id} onClick={() => (setAsset(a.id), setRate(a.rate))}>
-              {a.id}
-            </button>
-          ))}
-        </div>
         <label htmlFor="dep">
-          You deposit <b>${deposit.toLocaleString("en-US")}</b> of {asset}
+          You deposit <b>${deposit.toLocaleString("en-US")}</b> of USDG
         </label>
         <input id="dep" type="range" min={500} max={50000} step={500} value={deposit} onChange={(e) => setDeposit(Number(e.target.value))} />
         <label htmlFor="rate">
@@ -132,23 +118,3 @@ export function VramCalc({ compact = false }: { compact?: boolean }) {
   );
 }
 
-// A ticker of live prices.
-export function PriceTape() {
-  const { offers } = useOffers();
-  if (!offers?.length) return null;
-  return (
-    <div className="tape" aria-hidden="true">
-      <div>
-        {[0, 1].map((k) => (
-          <span key={k}>
-            {offers.map((o) => (
-              <span key={`${o.model}-${o.memoryGb}`}>
-                {o.name} <i>{money(o.usdPerHour)}/hr</i>
-              </span>
-            ))}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}

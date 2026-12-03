@@ -86,8 +86,8 @@ export function PayModal({ rec, onClose, method = "USDG" }: { rec: Recommendatio
             <dl>
               <dt>Setup</dt>
               <dd>{rec.setup.name}</dd>
-              <dt>Time</dt>
-              <dd>{rec.hours} hours</dd>
+              <dt>Runs for</dt>
+              <dd>about {rec.hours} hours</dd>
             </dl>
             <div className="total" style={{ marginBottom: 0 }}>
               ${rec.totalUsd.toFixed(2)} in {method}

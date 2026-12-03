@@ -8,7 +8,7 @@ import { useOffers, type Offer } from "./Live";
 import { PayModal, type PayMethod } from "./PayModal";
 
 const MEMORY = [0, 16, 24, 48, 80];
-const HOURS = [1, 3, 8, 24, 72];
+const BUDGETS = [5, 10, 25, 50, 100];
 const METHODS: PayMethod[] = ["USDG", "NVDA", "AMD", "vRAM"];
 const MIN_ORDER = 5;
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -37,7 +37,7 @@ export function Market() {
         <div className="head">
           <div>
             <h2>Marketplace</h2>
-            <p>Every GPU that's free right now, with the price you'll pay. Pick one and choose how long you need it.</p>
+            <p>Every GPU that's free right now. You're billed by the second, so stop whenever you like and keep what's left.</p>
           </div>
           <button className="pill ghost" onClick={() => setChat(true)}>
             Not sure? Ask Velvet
@@ -104,25 +104,31 @@ export function Market() {
   );
 }
 
+// Turns a number of hours into plain words.
+function span(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} minutes`;
+  if (hours < 48) return `${hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours)} hours`;
+  return `${Math.round(hours / 24)} days`;
+}
+
 function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const [setup, setSetup] = useState<SetupId>("jupyter");
   const [count, setCount] = useState(1);
-  // Start on the shortest rental that reaches the minimum order.
-  const [hours, setHours] = useState(() => HOURS.find((h) => offer.usdPerHour * h >= MIN_ORDER) ?? HOURS[HOURS.length - 1]);
+  const [budget, setBudget] = useState(10);
   const [method, setMethod] = useState<PayMethod>("USDG");
   const [paying, setPaying] = useState(false);
   const max = Math.min(offer.available, 8);
   const perHour = Math.round(offer.usdPerHour * count * 100) / 100;
-  const total = Math.round(perHour * hours * 100) / 100;
-  const tooSmall = total < MIN_ORDER;
+  const hours = budget / perHour;
+  const tooSmall = budget < MIN_ORDER;
 
   const rec: Recommendation = {
     setup: { id: setup, name: SETUPS[setup].name },
     gpu: { model: offer.model, name: offer.name, memoryGb: offer.memoryGb },
     count,
-    hours,
+    hours: Math.round(hours * 10) / 10,
     usdPerHour: perHour,
-    totalUsd: total,
+    totalUsd: budget,
     why: "",
     notes: [],
   };
@@ -155,19 +161,17 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
             <button aria-label="One more" disabled={count >= max} onClick={() => setCount(count + 1)}>
               +
             </button>
-            <span>
-              {offer.memoryGb * count} GB GPU memory in total
-            </span>
+            <span>{offer.memoryGb * count} GB GPU memory in total</span>
           </div>
 
-          <h4>For how long?</h4>
+          <h4>Start with</h4>
           <div className="opts">
-            {HOURS.map((h) => (
-              <button key={h} aria-pressed={hours === h} onClick={() => setHours(h)}>
-                {h < 24 ? `${h} ${h === 1 ? "hour" : "hours"}` : `${h / 24} ${h === 24 ? "day" : "days"}`}
+            {BUDGETS.map((b) => (
+              <button key={b} aria-pressed={budget === b} onClick={() => setBudget(b)}>
+                ${b}
               </button>
             ))}
-            <input type="number" min={1} max={720} placeholder="Other" aria-label="A different number of hours" value={HOURS.includes(hours) ? "" : hours} onChange={(e) => setHours(Math.min(720, Math.max(1, Math.round(Number(e.target.value) || 1))))} />
+            <input type="number" min={MIN_ORDER} max={5000} placeholder="Other" aria-label="A different amount in dollars" value={BUDGETS.includes(budget) ? "" : budget} onChange={(e) => setBudget(Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} />
           </div>
 
           <h4>Pay with</h4>
@@ -182,12 +186,14 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
 
           <div className="sum">
             <span>
-              {money(perHour)} an hour for {hours} {hours === 1 ? "hour" : "hours"}
+              {money(perHour)} an hour, billed by the second.
+              <br />
+              Runs for about {span(hours)}. Stop any time and keep what's left.
             </span>
-            <b>{money(total)}</b>
+            <b>{money(budget)}</b>
           </div>
           {method !== "USDG" && <p className="err">Paying with {method} opens soon. Choose USDG for now.</p>}
-          {tooSmall && <p className="err">The smallest order is ${MIN_ORDER}. Add more time to reach it.</p>}
+          {tooSmall && <p className="err">The smallest amount is ${MIN_ORDER}.</p>}
           <button className="btn" disabled={tooSmall || method !== "USDG"} onClick={() => setPaying(true)}>
             Continue to payment
           </button>
