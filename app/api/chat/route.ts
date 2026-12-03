@@ -13,6 +13,15 @@ export async function POST(req: Request) {
   } catch {
     /* fall through to the empty-message reply */
   }
+  return answer(message);
+}
+
+// GET /api/chat?q=... gives the same answer, handy for checking a deployment.
+export async function GET(req: Request) {
+  return answer((new URL(req.url).searchParams.get("q") ?? "").trim());
+}
+
+async function answer(message: string) {
   if (!message) return NextResponse.json({ reply: "Tell me what you want to run and for how long." });
   if (message.length > 1000) return NextResponse.json({ reply: "That's a lot to read. Give me the short version of what you want to run." });
 
