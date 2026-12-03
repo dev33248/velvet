@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+import { createPublicClient, createWalletClient, custom, defineChain, http, parseUnits, toHex } from "viem";
+import type { Recommendation } from "@/lib/sizing";
+
+const env = {
+  live: process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "1",
+  chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID),
+  chainName: process.env.NEXT_PUBLIC_CHAIN_NAME || "Robinhood Chain",
+  rpc: process.env.NEXT_PUBLIC_RPC_URL,
+  usdg: process.env.NEXT_PUBLIC_USDG_ADDRESS as `0x${string}` | undefined,
+  pay: process.env.NEXT_PUBLIC_VELVETPAY_ADDRESS as `0x${string}` | undefined,
+};
+const ready = env.live && env.chainId > 0 && !!env.rpc && !!env.usdg && !!env.pay;
+
+const erc20 = [
+  { type: "function", name: "decimals", stateMutability: "view", inputs: [], outputs: [{ type: "uint8" }] },
+  { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
+] as const;
+const velvetPay = [
+  { type: "function", name: "pay", stateMutability: "nonpayable", inputs: [{ name: "orderId", type: "bytes32" }, { name: "amount", type: "uint256" }], outputs: [] },
+] as const;
+
+export function PayModal({ rec, onClose }: { rec: Recommendation; onClose: () => void }) {
+  const [step, setStep] = useState<"idle" | "working" | "done">("idle");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  async function pay() {
+    setError("");
+    const eth = (window as unknown as { ethereum?: Parameters<typeof custom>[0] }).ethereum;
+    if (!eth) return setError("No wallet found. Open this page in a browser with a wallet installed.");
+    setStep("working");
+    try {
+      const chain = defineChain({
+        id: env.chainId,
+        name: env.chainName,
+        nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+        rpcUrls: { default: { http: [env.rpc!] } },
+      });
+      const wallet = createWalletClient({ chain, transport: custom(eth) });
+      const reader = createPublicClient({ chain, transport: http(env.rpc) });
+      const [account] = await wallet.requestAddresses();
+      try {
+        await wallet.switchChain({ id: chain.id });
+      } catch {
+        await wallet.addChain({ chain });
+      }
+      const decimals = await reader.readContract({ address: env.usdg!, abi: erc20, functionName: "decimals" });
+      const amount = parseUnits(rec.totalUsd.toFixed(2), decimals);
+      const orderId = toHex(crypto.getRandomValues(new Uint8Array(32)));
+
+      setNote("Step 1 of 2: allow Velvet to take this payment.");
+      const a = await wallet.writeContract({ account, address: env.usdg!, abi: erc20, functionName: "approve", args: [env.pay!, amount] });
+      await reader.waitForTransactionReceipt({ hash: a });
+
+      setNote("Step 2 of 2: confirm the payment.");
+      const p = await wallet.writeContract({ account, address: env.pay!, abi: velvetPay, functionName: "pay", args: [orderId, amount] });
+      await reader.waitForTransactionReceipt({ hash: p });
+
+      setNote(`Paid. Your order number is ${orderId.slice(0, 10)}.`);
+      setStep("done");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message.split("\n")[0] : "The payment didn't go through.";
+      setError(/rejected|denied/i.test(msg) ? "You cancelled the request in your wallet. Nothing was charged." : msg);
+      setStep("idle");
+    }
+  }
+
+  return (
+    <div className="veil" role="dialog" aria-modal="true" aria-label="Pay for your GPU" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
+      <div className="win modal">
+        <div className="win-bar">pay.exe</div>
+        <div className="body">
+          <div className="card" style={{ width: "100%", marginBottom: 14 }}>
+            <h3>
+              {rec.count > 1 ? `${rec.count} x ` : ""}
+              {rec.gpu.name}
+            </h3>
+            <dl>
+              <dt>Setup</dt>
+              <dd>{rec.setup.name}</dd>
+              <dt>Time</dt>
+              <dd>{rec.hours} hours</dd>
+            </dl>
+            <div className="total" style={{ marginBottom: 0 }}>
+              ${rec.totalUsd.toFixed(2)} USDG
+            </div>
+          </div>
+          {!ready && <p>Payments open at launch. Nothing can be charged from this page yet.</p>}
+          {note && <p className={step === "done" ? "ok" : undefined}>{note}</p>}
+          {error && <p className="err">{error}</p>}
+          {step !== "done" && (
+            <button className="btn" disabled={!ready || step === "working"} onClick={pay}>
+              {step === "working" ? "Check your wallet" : "Pay with USDG"}
+            </button>
+          )}
+          <button className="ghost" disabled={step === "working"} onClick={onClose}>
+            {step === "done" ? "Close" : "Not now"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
