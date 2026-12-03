@@ -290,8 +290,8 @@ main.wrap { zoom: 0.8; }
 .chips-pay b { background: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
 .top .wallet { margin-left: 18px; }
 .brand .eye, .top .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-.stats { grid-template-columns: 1fr 1fr 1.5fr; align-items: stretch; }
-.stats .meter { background: var(--ink); color: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--hard); padding: 14px 18px; display: grid; gap: 8px; align-content: center; }
+.stats { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+.meter { background: var(--ink); color: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--hard); padding: 14px 18px; display: grid; gap: 8px; align-content: center; }
 .meter-top, .meter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .meter .live { color: #fff; }
 .meter .live::before { border-color: #fff; }
@@ -310,8 +310,8 @@ footer .links a:hover { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .brand .eye, .top .eye, .hero h1 .tune { animation: none; }
 }
-.stats .meter div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
-.stats .meter .tag { color: #fff; font-size: 12px; }
+.meter div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.meter .tag { color: #fff; font-size: 12px; }
 
 /* Hero calculator, second version */
 .calc2 { display: grid; }
@@ -338,3 +338,13 @@ footer .links a:hover { color: #fff; }
 .versus span, .versus b { position: relative; }
 .versus .win { color: var(--ink); font-weight: 600; }
 .hero-calc .c-out .fine { color: #9a9cc4; }
+
+/* Hero side: mascot and live meter. Calculator lives in the vRAM section. */
+.hero-side { display: grid; gap: 22px; justify-items: center; align-self: center; }
+.hero-side .set { width: min(100%, 290px); }
+.hero-side .meter { width: 100%; padding: 16px 18px; }
+.calc-wide { margin: 22px 0 0; box-shadow: none; }
+.calc-wide .calc2 { grid-template-columns: 1fr 1.2fr; }
+.calc-wide .c-in { align-content: center; padding: 22px; }
+.calc-wide .c-out { padding: 22px; }
+@media (max-width: 860px) { .calc-wide .calc2 { grid-template-columns: 1fr; } .hero-side .set { width: 220px; } }
