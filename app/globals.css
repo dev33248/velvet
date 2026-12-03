@@ -348,3 +348,10 @@ footer .links a:hover { color: #fff; }
 .calc-wide .c-in { align-content: center; padding: 22px; }
 .calc-wide .c-out { padding: 22px; }
 @media (max-width: 860px) { .calc-wide .calc2 { grid-template-columns: 1fr; } .hero-side .set { width: 220px; } }
+
+/* My machines */
+.credit { background: var(--ink); color: #fff; border-radius: 14px; padding: 10px 16px; display: grid; }
+.credit span { font-size: 12.5px; color: #c6c7dc; }
+.credit b { font-family: var(--pix); font-weight: 400; font-size: 44px; line-height: 0.9; color: var(--yellow); }
+.rows em.off { background: var(--soft); }
+.rows a { font-weight: 700; text-decoration: underline; }

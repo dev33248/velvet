@@ -6,20 +6,30 @@ Velvet rents GPUs through a chat. You say what you want to run, Velvet picks the
 
 ## What works today
 
-- Landing page and chat window.
-- Chat recommender: reads the request, works out how much GPU memory it needs, picks the cheapest card on Akash that fits, and prices it with Velvet's markup. Prices come live from Akash's public price list.
-- Guardrails: refuses mining, attacks and fake images of real people.
-- Gemini (optional) only rewrites the explanation. It can't change the GPU, count or price.
-- Pay window and `contracts/VelvetPay.sol`. Payments are switched off until the settings below are filled in.
+- Landing page, marketplace, order form, My machines, and an optional chat helper.
+- Live GPU prices from Akash with Velvet's markup.
+- The billing backend: wallet sign-in, a credit balance per wallet, per-second charging, stop, limits per wallet, and a sweep that stops machines when credit runs out. Tested against a real Postgres engine.
+- Top-up confirmation: reads a USDG payment from the chain and credits whoever paid, once.
+- `contracts/VelvetPay.sol`, the payment contract.
 
 ## Not built yet
 
-- Launching the machine on Akash after payment, and returning the link.
-- Closing machines when the paid time ends, and refunds.
-- Per-wallet spending caps.
-- vRAM credits and the yield feature.
+- Launching a real machine on Akash and closing it. `scripts/akash-smoke.ts` is the first test of that.
+- Paying with NVDA and AMD.
+- vRAM deposits and yield.
 
-Keep `NEXT_PUBLIC_PAYMENTS_LIVE=0` until the launch step exists, so nobody can pay for a machine they won't get.
+`LAUNCH_MODE` is `off` by default, so nobody can be charged for a machine that doesn't exist. `dry` starts the billing clock with no real GPU and is for testing with test credit only.
+
+## Backend routes
+
+| Route | What it does |
+|---|---|
+| `POST /api/auth` | Wallet sign-in by signed message |
+| `GET /api/account` | Balance and machines for the signed-in wallet |
+| `POST /api/topup` | Turns a confirmed USDG payment into credit |
+| `POST /api/machines` | Start a machine, or stop one |
+| `GET /api/ops` | Operator only: charge running machines, stop the ones out of credit |
+| `POST /api/ops` | Operator only: add test or goodwill credit |
 
 ## Run it
 
@@ -38,6 +48,9 @@ Copy `.env.example` to `.env.local`. On Vercel, add the same names under Project
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Friendlier wording in chat. Optional. |
 | `VELVET_MARKUP` | Multiplier on Akash's price. Default 1.25. |
 | `VELVET_MIN_ORDER_USD` | Smallest order. Default 0, pay as you go. |
+| `DATABASE_URL` | Postgres connection. Added by Vercel when you connect a Neon database. |
+| `SESSION_SECRET`, `CRON_SECRET` | Two long random strings. One signs logins, one guards the operator routes. |
+| `LAUNCH_MODE` | `off` or `dry`. See above. |
 | `NEXT_PUBLIC_PAYMENTS_LIVE` | 1 turns the pay button on. |
 | `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_RPC_URL` | Robinhood Chain details. |
 | `NEXT_PUBLIC_USDG_ADDRESS` | USDG token address. |

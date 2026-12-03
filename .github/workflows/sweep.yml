@@ -1,0 +1,19 @@
+name: Billing sweep
+# Charges running machines and stops any whose owner has run out of credit.
+# Needs two repository secrets: VELVET_URL (for example https://velvet.computer)
+# and CRON_SECRET (the same value as on Vercel). Does nothing until both exist.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      VELVET_URL: ${{ secrets.VELVET_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - if: env.VELVET_URL != '' && env.CRON_SECRET != ''
+        run: curl --fail --silent --show-error --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$VELVET_URL/api/ops"

@@ -10,6 +10,7 @@
     "akash:smoke": "tsx scripts/akash-smoke.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "next": "^14.2.15",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -19,6 +20,7 @@
     "@akashnetwork/chain-sdk": "^1.0.0-alpha.46",
     "@cosmjs/amino": "^0.39.0",
     "@cosmjs/proto-signing": "^0.39.0",
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^20.14.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
