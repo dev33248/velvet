@@ -1,4 +1,5 @@
 import { Smile } from "./Smile";
+import { WalletButton } from "./Wallet";
 
 // Shared page frame: the TV background, the menu bar and the footer.
 export function Backdrop() {
@@ -20,9 +21,10 @@ export function Header({ cta = "Browse GPUs", href = "/market" }: { cta?: string
       <nav>
         <a href="/market">Marketplace</a>
         <a href="/#vram">vRAM</a>
-        <a href="/#pay">Pay your way</a>
+        <a href="/machines">My machines</a>
         <a href="/#faq">FAQ</a>
       </nav>
+      <WalletButton />
       <a className="pill" href={href}>
         {cta}
       </a>

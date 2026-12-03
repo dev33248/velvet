@@ -1,9 +1,6 @@
-import { GpuCards, Stats, VramCalc } from "@/components/Live";
+import { GpuCards, PriceTape, Stats, VramCalc } from "@/components/Live";
 import { Backdrop, Footer, Header } from "@/components/Site";
 import { TvSet } from "@/components/Smile";
-import { SETUPS } from "@/lib/catalog";
-
-const TAPE = ["run a 70B chat model", "make images with Flux", "fine-tune a model overnight", "a Jupyter notebook with a GPU", "render in Blender", "an H100 for two hours"];
 
 const VRAM_STEPS = [
   ["Deposit", "Put in USDG, NVDA or AMD. It goes into a lending vault and stays yours. Take it out whenever you want."],
@@ -25,6 +22,7 @@ const FAQ = [
   ["Do I lose my deposit?", "No. Only the interest turns into vRAM. Your deposit stays yours and you can withdraw it. Lending always carries some risk, and rates move, so treat the numbers on this page as examples."],
   ["Can I cash out vRAM?", "Interest can be withdrawn as cash at 1 to 1 before you turn it into vRAM. Once it's vRAM, it's for compute. That's what pays for the 1.2x bonus."],
   ["Is vRAM live?", "Not yet. The marketplace comes first. Deposits and vRAM open after."],
+  ["What happens when my time ends?", "The machine switches off and everything on it is deleted. Save or download your work before then, or add more time."],
   ["Where do the GPUs come from?", "From Akash, an open marketplace where data centres compete to rent out their machines. Velvet picks the cheapest one that fits and adds a small fee."],
   ["Do I have to use the chat?", "No. Buy straight from the marketplace. The chat is there if you'd like help choosing."],
 ];
@@ -52,24 +50,18 @@ export default function Home() {
               </a>
             </div>
           </div>
-          <TvSet />
+          <div className="box hero-calc">
+            <div className="box-head">
+              <h2>What could your holdings run?</h2>
+              <span className="tag">Example</span>
+            </div>
+            <VramCalc compact />
+          </div>
         </div>
 
         <Stats />
 
-        <div className="tape" aria-hidden="true">
-          <div>
-            {[0, 1].map((k) => (
-              <span key={k}>
-                {TAPE.map((t) => (
-                  <span key={t}>
-                    <i>&gt;</i> {t}
-                  </span>
-                ))}
-              </span>
-            ))}
-          </div>
-        </div>
+        <PriceTape />
 
         <section id="market">
           <div className="head">
@@ -97,8 +89,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <h3 className="sub">See what your holdings could run</h3>
-          <VramCalc />
           <div className="duo">
             <div className="tile">
               <h3>Keep it as vRAM: $1 becomes 1.2</h3>
@@ -124,22 +114,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="setups">
-          <h2>Ready when it starts</h2>
-          <p>Every machine comes with one of these already installed, so you start working the moment it's up.</p>
-          <div className="grid5">
-            {Object.values(SETUPS).map((s) => (
-              <div className="tile" key={s.id}>
-                <h3>{s.name}</h3>
-                <p>{s.blurb}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         <section id="faq" className="faq">
-          <h2>Questions</h2>
-          <p>The short answers.</p>
+          <div className="head">
+            <div>
+              <h2>Questions</h2>
+              <p>The short answers.</p>
+            </div>
+            <TvSet />
+          </div>
           {FAQ.map(([q, a]) => (
             <details key={q}>
               <summary>{q}</summary>

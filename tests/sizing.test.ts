@@ -13,18 +13,19 @@ const akash = [
   { model: "t4", ram: "16Gi", availability: { total: 2, available: 2 }, price: { weightedAverage: 0.15 } },
   { model: "b300", ram: "288Gi", availability: { total: 16, available: 0 }, price: null },
   { model: "gtx1050", ram: "2Gi", availability: { total: 1, available: 1 }, price: { weightedAverage: 0 } },
-  { model: "v100", ram: "32Gi", availability: { total: 6, available: 6 }, price: { weightedAverage: 0.2 } },
-  { model: "v100", ram: "32Gi", availability: { total: 40, available: 24 }, price: { weightedAverage: 0.21 } },
+  { model: "rtx5090", ram: "32Gi", availability: { total: 6, available: 6 }, price: { weightedAverage: 0.2 } },
+  { model: "rtx5090", ram: "32Gi", availability: { total: 40, available: 24 }, price: { weightedAverage: 0.21 } },
+  { model: "v100", ram: "32Gi", availability: { total: 40, available: 24 }, price: { weightedAverage: 0.1 } },
 ];
 const offers = toOffers(akash, 1.25);
 
 test("offers drop unpriced, unknown and sold-out cards and apply the markup", () => {
-  assert.equal(offers.some((o) => o.model === "b300" || o.model === "gtx1050"), false);
+  assert.equal(offers.some((o) => o.model === "b300" || o.model === "gtx1050" || o.model === "v100"), false);
   const a100 = offers.find((o) => o.model === "a100")!;
   assert.equal(a100.usdPerHour, 2.09); // 1.67 * 1.25 = 2.0875, rounded up
-  const v100 = offers.find((o) => o.model === "v100")!;
-  assert.equal(v100.available, 30);
-  assert.equal(v100.usdPerHour, 0.25);
+  const dup = offers.find((o) => o.model === "rtx5090")!;
+  assert.equal(dup.available, 30);
+  assert.equal(dup.usdPerHour, 0.25);
 });
 
 test("hours are read from plain English", () => {
