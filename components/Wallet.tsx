@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Eth = { request(args: { method: string }): Promise<unknown>; on?(event: string, cb: (accounts: string[]) => void): void };
+type Eth = { request(args: { method: string; params?: unknown[] }): Promise<unknown>; on?(event: string, cb: (accounts: string[]) => void): void };
 const eth = () => (typeof window === "undefined" ? undefined : (window as unknown as { ethereum?: Eth }).ethereum);
 
 // Reads the connected wallet without prompting, and connects on request.
@@ -49,38 +49,131 @@ export function WalletButton() {
   );
 }
 
-// The page where a customer's rentals will live.
+type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; url: string | null; spentUsd: number };
+type Account = { balanceUsd: number; machines: Machine[] };
+
+// The page where a customer's balance and rentals live.
 export function Machines() {
   const { address, connect, error } = useWallet();
+  const [acct, setAcct] = useState<Account | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const r = await fetch("/api/account");
+    if (r.ok) setAcct(await r.json());
+    else if (r.status !== 401) setNote((await r.json().catch(() => ({}))).error ?? "Your account couldn't be loaded.");
+    return r.ok;
+  }
+
+  // If a session already exists for this wallet, show the account straight away.
+  useEffect(() => {
+    setAcct(null);
+    if (address) load();
+  }, [address]);
+
+  async function signIn() {
+    const e = eth();
+    if (!e || !address) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const c = await (await fetch("/api/auth", { method: "POST", body: JSON.stringify({ address }) })).json();
+      if (!c.message) throw new Error(c.error ?? "Sign-in isn't available right now.");
+      const signature = await e.request({ method: "personal_sign", params: [c.message, address] });
+      const v = await fetch("/api/auth", { method: "POST", body: JSON.stringify({ address, message: c.message, proof: c.proof, signature }) });
+      if (!v.ok) throw new Error((await v.json()).error);
+      await load();
+    } catch (err) {
+      const m = err instanceof Error ? err.message : "";
+      setNote(/reject|denied|cancel/i.test(m) ? "You cancelled the request in your wallet." : m || "Sign-in didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stopMachine(id: string) {
+    setBusy(true);
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ stop: id }) });
+    if (!r.ok) setNote((await r.json().catch(() => ({}))).error ?? "That machine couldn't be stopped.");
+    await load();
+    setBusy(false);
+  }
+
   return (
     <section className="market">
       <div className="head">
         <div>
           <h2>My machines</h2>
-          <p>Everything you're renting, with the time left and the link to open it.</p>
+          <p>Everything you're renting, what it has cost so far, and your credit.</p>
         </div>
-        {address && <span className="live">{short(address)}</span>}
-      </div>
-      <div className="empty">
-        {address ? (
-          <>
-            <h3>No machines yet</h3>
-            <p>When you rent a GPU it shows up here with its link, the time left, and buttons to stop it or add more time.</p>
-            <a className="pill" href="/market">
-              Browse GPUs
-            </a>
-          </>
-        ) : (
-          <>
-            <h3>Connect your wallet</h3>
-            <p>Your machines are tied to the wallet you paid with. Connect it to see them.</p>
-            <button className="pill" onClick={connect}>
-              Connect wallet
-            </button>
-            {error && <p className="err">{error}</p>}
-          </>
+        {acct && (
+          <div className="credit">
+            <span>Credit</span>
+            <b>${acct.balanceUsd.toFixed(2)}</b>
+          </div>
         )}
       </div>
+
+      {note && <p className="err">{note}</p>}
+
+      {!address && (
+        <div className="empty">
+          <h3>Connect your wallet</h3>
+          <p>Your machines are tied to the wallet you paid with. Connect it to see them.</p>
+          <button className="pill" onClick={connect}>
+            Connect wallet
+          </button>
+          {error && <p className="err">{error}</p>}
+        </div>
+      )}
+
+      {address && !acct && (
+        <div className="empty">
+          <h3>Sign in</h3>
+          <p>Sign a short message to prove this wallet is yours. It costs nothing and moves no funds.</p>
+          <button className="pill" disabled={busy} onClick={signIn}>
+            {busy ? "Check your wallet" : `Sign in as ${short(address)}`}
+          </button>
+        </div>
+      )}
+
+      {acct && acct.machines.length === 0 && (
+        <div className="empty">
+          <h3>No machines yet</h3>
+          <p>When you rent a GPU it shows up here with its link, what it has cost, and a button to stop it.</p>
+          <a className="pill" href="/market">
+            Browse GPUs
+          </a>
+        </div>
+      )}
+
+      {acct && acct.machines.length > 0 && (
+        <ul className="rows">
+          {acct.machines.map((m) => (
+            <li key={m.id}>
+              <div>
+                <h3>
+                  {m.count > 1 ? `${m.count} x ` : ""}
+                  {m.gpu}
+                </h3>
+                <span>
+                  {m.setup}. ${m.usdPerHour.toFixed(2)} an hour. ${m.spentUsd.toFixed(4)} charged so far.
+                </span>
+              </div>
+              <em className={m.status === "running" ? "" : "off"}>{m.status}</em>
+              <div>{m.url && <a href={m.url}>Open</a>}</div>
+              {m.status === "running" || m.status === "starting" ? (
+                <button className="pill" disabled={busy} onClick={() => stopMachine(m.id)}>
+                  Stop
+                </button>
+              ) : (
+                <span />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

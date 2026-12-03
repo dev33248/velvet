@@ -1,0 +1,169 @@
+// Balances, the ledger and machines. All money is whole micro-dollars
+// (1 USD = 1,000,000) so nothing is lost to rounding.
+export type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Sql = (text: string, params?: unknown[]) => Promise<Row[]>;
+
+export const MICRO = 1_000_000;
+export const toMicro = (usd: number) => Math.round(usd * MICRO);
+export const toUsd = (micro: number | string | bigint) => Number(micro) / MICRO;
+const w = (wallet: string) => wallet.toLowerCase();
+
+// One statement per entry so it also runs over drivers that take a single statement at a time.
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS accounts (
+     wallet text PRIMARY KEY,
+     balance_micro bigint NOT NULL DEFAULT 0 CHECK (balance_micro >= 0),
+     created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS machines (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     wallet text NOT NULL,
+     gpu_model text NOT NULL,
+     gpu_name text NOT NULL,
+     gpu_count int NOT NULL CHECK (gpu_count > 0),
+     setup text NOT NULL,
+     rate_micro_per_hour bigint NOT NULL CHECK (rate_micro_per_hour > 0),
+     status text NOT NULL CHECK (status IN ('starting','running','stopped','failed')),
+     started_at timestamptz,
+     billed_until timestamptz,
+     stopped_at timestamptz,
+     akash_dseq text,
+     url text,
+     created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS machines_wallet ON machines (wallet, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS machines_live ON machines (status) WHERE status IN ('starting','running')`,
+  `CREATE TABLE IF NOT EXISTS ledger (
+     id bigserial PRIMARY KEY,
+     wallet text NOT NULL,
+     delta_micro bigint NOT NULL,
+     kind text NOT NULL CHECK (kind IN ('topup','usage','adjust')),
+     ref text,
+     machine_id uuid,
+     created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS ledger_ref ON ledger (kind, ref) WHERE ref IS NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS ledger_wallet ON ledger (wallet, id DESC)`,
+];
+
+export async function migrate(sql: Sql) {
+  for (const s of SCHEMA) await sql(s);
+}
+
+export async function balance(sql: Sql, wallet: string): Promise<number> {
+  const r = await sql(`SELECT balance_micro FROM accounts WHERE wallet = $1`, [w(wallet)]);
+  return r.length ? Number(r[0].balance_micro) : 0;
+}
+
+// Adds credit once per reference. Sending the same payment twice changes nothing.
+export async function credit(sql: Sql, wallet: string, micro: number, kind: "topup" | "adjust", ref: string) {
+  if (!Number.isSafeInteger(micro) || micro <= 0) throw new Error("credit must be a positive whole number of micro-dollars");
+  const r = await sql(
+    `WITH ins AS (
+       INSERT INTO ledger (wallet, delta_micro, kind, ref) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (kind, ref) WHERE ref IS NOT NULL DO NOTHING RETURNING delta_micro
+     ), up AS (
+       INSERT INTO accounts (wallet, balance_micro) SELECT $1, delta_micro FROM ins
+       ON CONFLICT (wallet) DO UPDATE SET balance_micro = accounts.balance_micro + EXCLUDED.balance_micro
+       RETURNING balance_micro
+     ) SELECT (SELECT count(*) FROM ins)::int AS applied`,
+    [w(wallet), micro, kind, ref],
+  );
+  return { applied: r[0].applied === 1, balance: await balance(sql, wallet) };
+}
+
+export interface NewMachine {
+  wallet: string;
+  gpuModel: string;
+  gpuName: string;
+  count: number;
+  setup: string;
+  rateMicroPerHour: number;
+}
+
+export async function createMachine(sql: Sql, m: NewMachine): Promise<Row> {
+  const r = await sql(
+    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status)
+     VALUES ($1, $2, $3, $4, $5, $6, 'starting') RETURNING *`,
+    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour],
+  );
+  return r[0];
+}
+
+// The clock starts here, when the machine is actually up.
+export async function markRunning(sql: Sql, id: string, now: Date, url: string | null = null, dseq: string | null = null) {
+  const r = await sql(
+    `UPDATE machines SET status = 'running', started_at = $2, billed_until = $2, url = $3, akash_dseq = $4
+     WHERE id = $1 AND status = 'starting' RETURNING *`,
+    [id, now.toISOString(), url, dseq],
+  );
+  return r[0] ?? null;
+}
+
+export async function markFailed(sql: Sql, id: string, now: Date) {
+  await sql(`UPDATE machines SET status = 'failed', stopped_at = $2 WHERE id = $1 AND status = 'starting'`, [id, now.toISOString()]);
+}
+
+// Charges a running machine for the seconds since it was last charged.
+// Safe to call as often as you like, and from two places at once: each
+// second is only ever charged one time, and a balance never goes below zero.
+export async function bill(sql: Sql, id: string, now: Date) {
+  const r = await sql(
+    `WITH o AS (
+       SELECT id, wallet, rate_micro_per_hour AS rate, billed_until AS prev FROM machines
+       WHERE id = $1 AND status = 'running' AND billed_until < $2::timestamptz FOR UPDATE
+     ), m AS (
+       UPDATE machines SET billed_until = $2::timestamptz FROM o WHERE machines.id = o.id RETURNING machines.id
+     ), d AS (
+       SELECT o.id, o.wallet, floor(o.rate * extract(epoch FROM ($2::timestamptz - o.prev)) / 3600)::bigint AS due FROM o
+     ), ab AS (
+       SELECT a.wallet, a.balance_micro AS before FROM accounts a JOIN d ON d.wallet = a.wallet FOR UPDATE OF a
+     ), a2 AS (
+       UPDATE accounts SET balance_micro = accounts.balance_micro - least(d.due, ab.before)
+       FROM d JOIN ab ON ab.wallet = d.wallet WHERE accounts.wallet = d.wallet
+       RETURNING d.id, d.wallet, d.due, least(d.due, ab.before) AS charged
+     ), l AS (
+       INSERT INTO ledger (wallet, delta_micro, kind, machine_id) SELECT wallet, -charged, 'usage', id FROM a2 WHERE charged > 0
+     ) SELECT due, charged FROM a2`,
+    [id, now.toISOString()],
+  );
+  const m = await sql(`SELECT wallet FROM machines WHERE id = $1`, [id]);
+  const left = m.length ? await balance(sql, m[0].wallet) : 0;
+  return { charged: r.length ? Number(r[0].charged) : 0, due: r.length ? Number(r[0].due) : 0, balance: left, exhausted: left <= 0 };
+}
+
+// Charges up to this moment, then switches the machine off. Pass a wallet to
+// make sure only the owner can stop it.
+export async function stop(sql: Sql, id: string, now: Date, wallet?: string): Promise<Row | null> {
+  if (wallet) {
+    const own = await sql(`SELECT 1 FROM machines WHERE id = $1 AND wallet = $2`, [id, w(wallet)]);
+    if (!own.length) return null;
+  }
+  await bill(sql, id, now);
+  const r = await sql(
+    `UPDATE machines SET status = 'stopped', stopped_at = $2 WHERE id = $1 AND status IN ('starting','running') RETURNING *`,
+    [id, now.toISOString()],
+  );
+  return r[0] ?? null;
+}
+
+export async function liveMachines(sql: Sql): Promise<Row[]> {
+  return sql(`SELECT * FROM machines WHERE status = 'running' ORDER BY created_at`);
+}
+
+export async function limits(sql: Sql, wallet: string, since: Date) {
+  const r = await sql(
+    `SELECT count(*) FILTER (WHERE status IN ('starting','running'))::int AS live,
+            count(*) FILTER (WHERE created_at > $2)::int AS recent
+     FROM machines WHERE wallet = $1`,
+    [w(wallet), since.toISOString()],
+  );
+  return { live: r[0].live as number, recent: r[0].recent as number };
+}
+
+export async function account(sql: Sql, wallet: string) {
+  const machines = await sql(
+    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url,
+            coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
+     FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
+    [w(wallet)],
+  );
+  return { balanceMicro: await balance(sql, wallet), machines };
+}
