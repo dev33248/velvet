@@ -28,7 +28,7 @@ Velvet rents GPUs through a chat. You say what you want to run, Velvet picks the
 | `GET /api/account` | Balance and machines for the signed-in wallet |
 | `POST /api/topup` | Turns a confirmed USDG payment into credit |
 | `POST /api/machines` | Start a machine, or stop one |
-| `GET /api/ops` | Operator only: charge running machines, stop the ones out of credit |
+| `GET /api/sweep` | Charge running machines, stop the ones out of credit. Safe for anyone to call. |
 | `POST /api/ops` | Operator only: add test or goodwill credit |
 
 ## Run it
