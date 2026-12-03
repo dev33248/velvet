@@ -12,7 +12,7 @@ export default function MarketPage() {
     <>
       <Backdrop />
       <main className="wrap">
-        <Header cta="How vRAM works" href="/#vram" />
+        <Header />
         <Market />
         <Footer />
       </main>

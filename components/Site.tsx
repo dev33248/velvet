@@ -11,7 +11,7 @@ export function Backdrop() {
   );
 }
 
-export function Header({ cta = "Browse GPUs", href = "/market" }: { cta?: string; href?: string }) {
+export function Header() {
   return (
     <header className="top">
       <a href="/" className="brand" aria-label="Velvet home">
@@ -24,9 +24,6 @@ export function Header({ cta = "Browse GPUs", href = "/market" }: { cta?: string
         <a href="/#faq">FAQ</a>
       </nav>
       <WalletButton />
-      <a className="pill" href={href}>
-        {cta}
-      </a>
     </header>
   );
 }
@@ -34,8 +31,14 @@ export function Header({ cta = "Browse GPUs", href = "/market" }: { cta?: string
 export function Footer() {
   return (
     <footer>
-      <span>Velvet. Built on Robinhood Chain.</span>
-      <span>GPUs supplied through Akash. vRAM figures are examples, not promises.</span>
+      <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
+      <span className="links">
+        <a href="/market">Marketplace</a>
+        <a href="/#vram">vRAM</a>
+        <a href="/machines">My machines</a>
+        <a href="/#faq">FAQ</a>
+      </span>
+      <span>vRAM figures are examples, not promises.</span>
     </footer>
   );
 }

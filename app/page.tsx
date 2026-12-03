@@ -1,3 +1,4 @@
+import { Channels } from "@/components/Channels";
 import { GpuCards, Stats, VramCalc } from "@/components/Live";
 import { Backdrop, Footer, Header } from "@/components/Site";
 import { TvSet } from "@/components/Smile";
@@ -24,8 +25,6 @@ const FAQ = [
   ["Can I cash out vRAM?", "Interest can be withdrawn as cash at 1 to 1 before you turn it into vRAM. Once it's vRAM, it's for compute. That's what pays for the 1.2x bonus."],
   ["Is vRAM live?", "Not yet. The marketplace comes first. Deposits and vRAM open after."],
   ["What happens when I stop?", "When your credit runs out or you press stop, the machine switches off and everything on it is deleted. Save or download your work first, or add more credit."],
-  ["Where do the GPUs come from?", "From Akash, an open marketplace where data centres compete to rent out their machines. Velvet picks the cheapest one that fits and adds a small fee."],
-  ["Do I have to use the chat?", "No. Buy straight from the marketplace. The chat is there if you'd like help choosing."],
 ];
 
 export default function Home() {
@@ -37,10 +36,7 @@ export default function Home() {
 
         <div className="hero">
           <div>
-            <h1>
-              <span>Yield in.</span>
-              <span>Compute out.</span>
-            </h1>
+            <Channels />
             <p>GPUs by the second, paid with the stocks that make them or funded by your yield, picked for you if you ask.</p>
             <div className="row">
               <a className="pill" href="/market">
@@ -50,10 +46,16 @@ export default function Home() {
                 How vRAM works
               </a>
             </div>
+            <div className="chips-pay" aria-label="Ways to pay">
+              <span>Pay with</span>
+              <b>USDG</b>
+              <b>NVDA</b>
+              <b>AMD</b>
+            </div>
           </div>
           <div className="box hero-calc">
             <div className="box-head">
-              <h2>What could your holdings run?</h2>
+              <h2>What could your USDG run?</h2>
               <span className="tag">Example</span>
             </div>
             <VramCalc compact />
@@ -65,7 +67,7 @@ export default function Home() {
         <section id="market">
           <div className="head">
             <div>
-              <h2>Pick a GPU. Pay. Build.</h2>
+              <h2>Start any time. Stop any second.</h2>
               <p>Live prices from the market. Pay as you go, billed by the second, with no minimum. No account and no sales call.</p>
             </div>
             <a className="pill" href="/market">
@@ -77,8 +79,8 @@ export default function Home() {
 
         <section id="vram" className="vram">
           <span className="tag">Coming soon</span>
-          <h2>vRAM turns your holdings into GPU hours</h2>
-          <p>Most people spend their dollars on compute. With vRAM you keep your USDG, and the interest it earns pays instead.</p>
+          <h2>Yield in. Compute out.</h2>
+          <p>vRAM turns the interest on your USDG into GPU time. You keep your dollars, and what they earn pays the bill.</p>
           <div className="grid3">
             {VRAM_STEPS.map(([t, d], i) => (
               <div className="tile" key={t}>
