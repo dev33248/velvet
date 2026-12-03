@@ -71,7 +71,7 @@ export function parseJob(text: string): Job {
   return { setup: "ubuntu-ssh", hours, wantsModel, memoryGb: 16, why: "A general-purpose machine with 16 GB of GPU memory is a safe start." };
 }
 
-export function recommend(job: Job, offers: GpuOffer[], minOrderUsd = 5): Recommendation | null {
+export function recommend(job: Job, offers: GpuOffer[], minOrderUsd = 0): Recommendation | null {
   if (!offers.length) return null;
   const notes: string[] = [];
   let pick: GpuOffer | undefined;

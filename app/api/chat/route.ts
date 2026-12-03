@@ -35,7 +35,7 @@ async function answer(message: string) {
     return NextResponse.json({ reply: "I can't reach the GPU market right now. Try again in a minute." }, { status: 503 });
   }
 
-  const min = Number(process.env.VELVET_MIN_ORDER_USD) || 5;
+  const min = Number(process.env.VELVET_MIN_ORDER_USD) || 0;
   const rec = recommend(parseJob(message), offers, min);
   if (!rec) return NextResponse.json({ reply: "Nothing free right now is big enough for that job. Try a smaller model or check back soon." });
 

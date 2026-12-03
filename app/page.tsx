@@ -18,7 +18,7 @@ const PAY = [
 const FAQ = [
   ["What is Velvet?", "A GPU marketplace on Robinhood Chain. Pick a GPU, pick how long you need it, pay, and get a link to a machine that's already set up."],
   ["Why would I use it over a normal GPU cloud?", "Three reasons. You pay by the second. You pay with what you already hold onchain, including NVDA and AMD stock tokens. And with vRAM, the interest on your USDG can cover the bill, so the GPU stops being a cost."],
-  ["How am I charged?", "By the second. You add credit, the machine draws it down while it runs, and you can stop whenever you like. Whatever you don't use stays as credit for next time."],
+  ["How am I charged?", "Pay as you go, by the second, with no minimum. You add credit, the machine draws it down while it runs, and you can stop whenever you like. Whatever you don't use stays as credit for next time."],
   ["What is vRAM?", "Velvet's compute credit. 1 vRAM buys $1 of GPU time. You get it by topping up with USDG, NVDA or AMD, or by keeping the interest from a USDG deposit as credits, where every $1 becomes 1.2 vRAM."],
   ["Do I lose my deposit?", "No. Only the interest turns into vRAM. Your deposit stays yours and you can withdraw it. Lending always carries some risk, and rates move, so treat the numbers on this page as examples."],
   ["Can I cash out vRAM?", "Interest can be withdrawn as cash at 1 to 1 before you turn it into vRAM. Once it's vRAM, it's for compute. That's what pays for the 1.2x bonus."],
@@ -41,7 +41,7 @@ export default function Home() {
               <span>Yield in.</span>
               <span>Compute out.</span>
             </h1>
-            <p>The GPU marketplace where your portfolio pays the bill. Rent by the second with USDG, NVDA or AMD. Or deposit USDG and let the interest cover your compute.</p>
+            <p>The GPU marketplace where your portfolio pays the bill. Pay as you go, by the second, with USDG, NVDA or AMD. Or deposit USDG and let the interest cover your compute.</p>
             <div className="row">
               <a className="pill" href="/market">
                 Browse GPUs
@@ -66,7 +66,7 @@ export default function Home() {
           <div className="head">
             <div>
               <h2>Pick a GPU. Pay. Build.</h2>
-              <p>Live prices from the market. Billed by the second, so you only pay for the time you use. No account and no sales call.</p>
+              <p>Live prices from the market. Pay as you go, billed by the second, with no minimum. No account and no sales call.</p>
             </div>
             <a className="pill" href="/market">
               Open the marketplace

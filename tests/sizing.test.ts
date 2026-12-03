@@ -44,8 +44,11 @@ test("a 70B chat model gets one big card", () => {
   assert.equal(r.totalUsd, 6.27);
 });
 
-test("small jobs get the cheapest card that fits and are raised to the minimum order", () => {
-  const r = recommend(parseJob("a jupyter notebook for an hour"), offers)!;
+test("small jobs get the cheapest card that fits, with no minimum by default", () => {
+  const payg = recommend(parseJob("a jupyter notebook for an hour"), offers)!;
+  assert.equal(payg.hours, 1);
+  assert.equal(payg.totalUsd, 0.19);
+  const r = recommend(parseJob("a jupyter notebook for an hour"), offers, 5)!;
   assert.equal(r.gpu.model, "t4");
   assert.ok(r.totalUsd >= 5);
   assert.ok(r.notes.some((n) => n.includes("smallest order")));
