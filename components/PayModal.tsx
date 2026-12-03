@@ -70,8 +70,10 @@ export function PayModal({ rec, onClose }: { rec: Recommendation; onClose: () =>
 
   return (
     <div className="veil" role="dialog" aria-modal="true" aria-label="Pay for your GPU" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
-      <div className="win modal">
-        <div className="win-bar">pay.exe</div>
+      <div className="box modal">
+        <div className="box-head">
+          <h2>Pay for your GPU</h2>
+        </div>
         <div className="body">
           <div className="card" style={{ width: "100%", marginBottom: 14 }}>
             <h3>

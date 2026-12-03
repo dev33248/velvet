@@ -43,14 +43,10 @@ export function Chat() {
   }
 
   return (
-    <section className="win" aria-label="Chat with Velvet">
-      <div className="win-bar">
-        velvet.exe
-        <i aria-hidden="true">
-          <em />
-          <em />
-          <em />
-        </i>
+    <section className="box win" aria-label="Chat with Velvet">
+      <div className="box-head">
+        <h2>Ask Velvet</h2>
+        <span className="live">live prices</span>
       </div>
       <div className="log" ref={log} aria-live="polite">
         {items.map((it, i) => (
@@ -59,7 +55,7 @@ export function Chat() {
             {it.rec && <Card rec={it.rec} onPay={() => setPaying(it.rec!)} />}
           </div>
         ))}
-        {busy && <div className="msg bot">finding a GPU . . .</div>}
+        {busy && <div className="msg bot">Finding a GPU…</div>}
       </div>
       {items.length === 1 && (
         <div className="chips">
@@ -77,8 +73,8 @@ export function Chat() {
           send(text);
         }}
       >
-        <label htmlFor="ask">C:\ &gt;</label>
-        <input id="ask" value={text} onChange={(e) => setText(e.target.value)} placeholder="what do you want to run?" autoComplete="off" maxLength={1000} />
+        <label htmlFor="ask">Your message</label>
+        <input id="ask" value={text} onChange={(e) => setText(e.target.value)} placeholder="What do you want to run?" autoComplete="off" maxLength={1000} />
         <button type="submit" disabled={busy || !text.trim()}>
           Send
         </button>
