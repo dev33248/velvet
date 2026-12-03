@@ -16,7 +16,6 @@ export function Header({ cta = "Browse GPUs", href = "/market" }: { cta?: string
     <header className="top">
       <a href="/" className="brand" aria-label="Velvet home">
         <Smile />
-        <b>velvet</b>
       </a>
       <nav>
         <a href="/market">Marketplace</a>
