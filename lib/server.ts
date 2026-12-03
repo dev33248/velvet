@@ -15,7 +15,9 @@ export async function db(): Promise<Sql> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Unavailable("The database isn't connected yet.");
   if (!sql) {
-    const run = neon(url);
+    // Next.js caches fetch calls by default, and this driver talks to the
+    // database over fetch. Without no-store, a read can return an old answer.
+    const run = neon(url, { fetchOptions: { cache: "no-store" } });
     sql = (text, params = []) => run.query(text, params as unknown[]) as Promise<Row[]>;
   }
   migrated ??= migrate(sql).catch((e) => {
