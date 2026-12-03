@@ -52,8 +52,8 @@ export function WalletButton() {
 type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; url: string | null; spentUsd: number };
 type Account = { balanceUsd: number; machines: Machine[] };
 
-// The page where a customer's balance and rentals live.
-export function Machines() {
+// The signed-in account for the connected wallet: balance, machines, sign-in.
+export function useAccount() {
   const { address, connect, error } = useWallet();
   const [acct, setAcct] = useState<Account | null>(null);
   const [note, setNote] = useState("");
@@ -91,6 +91,13 @@ export function Machines() {
       setBusy(false);
     }
   }
+
+  return { address, connect, error, acct, note, setNote, busy, setBusy, load, signIn };
+}
+
+// The page where a customer's balance and rentals live.
+export function Machines() {
+  const { address, connect, error, acct, note, setNote, busy, setBusy, load, signIn } = useAccount();
 
   async function stopMachine(id: string) {
     setBusy(true);

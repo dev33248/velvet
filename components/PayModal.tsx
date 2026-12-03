@@ -24,7 +24,7 @@ const velvetPay = [
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
 
-export function PayModal({ rec, onClose, method = "USDG" }: { rec: Recommendation; onClose: () => void; method?: PayMethod }) {
+export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recommendation; onClose: () => void; onPaid?: () => void; method?: PayMethod }) {
   const canPay = ready && method === "USDG";
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const [note, setNote] = useState("");
@@ -62,7 +62,12 @@ export function PayModal({ rec, onClose, method = "USDG" }: { rec: Recommendatio
       const p = await wallet.writeContract({ account, address: env.pay!, abi: velvetPay, functionName: "pay", args: [orderId, amount] });
       await reader.waitForTransactionReceipt({ hash: p });
 
-      setNote(`Paid. Your order number is ${orderId.slice(0, 10)}.`);
+      setNote("Payment confirmed. Adding your credit.");
+      const r = await fetch("/api/topup", { method: "POST", body: JSON.stringify({ txHash: p }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`Your payment went through, but the credit wasn't added: ${d.error ?? "unknown error"} Keep this transaction: ${p}`);
+      setNote(`Added $${Number(d.addedUsd).toFixed(2)}. Your credit is now $${Number(d.balanceUsd).toFixed(2)}.`);
+      onPaid?.();
       setStep("done");
     } catch (e) {
       const msg = e instanceof Error ? e.message.split("\n")[0] : "The payment didn't go through.";
@@ -72,10 +77,10 @@ export function PayModal({ rec, onClose, method = "USDG" }: { rec: Recommendatio
   }
 
   return (
-    <div className="veil" role="dialog" aria-modal="true" aria-label="Pay for your GPU" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
+    <div className="veil" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
       <div className="box modal">
         <div className="box-head">
-          <h2>Pay for your GPU</h2>
+          <h2>Add credit</h2>
         </div>
         <div className="body">
           <div className="card" style={{ width: "100%", marginBottom: 14 }}>

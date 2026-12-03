@@ -6,6 +6,7 @@ import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
 import { PayModal, type PayMethod } from "./PayModal";
+import { useAccount } from "./Wallet";
 
 const MEMORY = [0, 16, 24, 48, 80];
 const BUDGETS = [1, 5, 10, 25, 50];
@@ -116,7 +117,24 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const [budget, setBudget] = useState(5);
   const [method, setMethod] = useState<PayMethod>("USDG");
   const [paying, setPaying] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [msg, setMsg] = useState("");
+  const a = useAccount();
+  const credit = a.acct?.balanceUsd ?? 0;
   const max = Math.min(offer.available, 8);
+
+  async function start() {
+    setStarting(true);
+    setMsg("");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, count, setup }) });
+      if (r.ok) return void (window.location.href = "/machines");
+      setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
+    } catch {
+      setMsg("We couldn't reach the server. Check your connection and try again.");
+    }
+    setStarting(false);
+  }
   const perHour = Math.round(offer.usdPerHour * count * 100) / 100;
   const hours = budget / perHour;
   const empty = budget <= 0;
@@ -132,7 +150,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
     notes: [],
   };
 
-  if (paying) return <PayModal rec={rec} method={method} onClose={onClose} />;
+  if (paying) return <PayModal rec={rec} method={method} onClose={() => setPaying(false)} onPaid={a.load} />;
 
   return (
     <div className="veil" role="dialog" aria-modal="true" aria-label={`Rent ${offer.name}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -191,10 +209,35 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
             </span>
             <b>{money(budget)}</b>
           </div>
+          {a.acct && (
+            <p className="have">
+              You have <b>{money(credit)}</b> of credit{credit > 0 ? `, enough for about ${span(credit / perHour)} on this.` : "."}
+            </p>
+          )}
           {method !== "USDG" && <p className="err">Paying with {method} opens soon. Choose USDG for now.</p>}
-          <button className="btn" disabled={empty || method !== "USDG"} onClick={() => setPaying(true)}>
-            Continue to payment
-          </button>
+          {(msg || a.note || a.error) && <p className="err">{msg || a.note || a.error}</p>}
+          {!a.address ? (
+            <button className="btn" onClick={a.connect}>
+              Connect wallet
+            </button>
+          ) : !a.acct ? (
+            <button className="btn" disabled={a.busy} onClick={a.signIn}>
+              {a.busy ? "Check your wallet" : "Sign in to continue"}
+            </button>
+          ) : credit > 0 ? (
+            <>
+              <button className="btn" disabled={starting} onClick={start}>
+                {starting ? "Starting" : "Start machine"}
+              </button>
+              <button className="btn alt" disabled={empty || method !== "USDG"} onClick={() => setPaying(true)}>
+                Add {money(budget)} more credit
+              </button>
+            </>
+          ) : (
+            <button className="btn" disabled={empty || method !== "USDG"} onClick={() => setPaying(true)}>
+              Add {money(budget)} credit
+            </button>
+          )}
           <button className="ghost" onClick={onClose}>
             Not now
           </button>

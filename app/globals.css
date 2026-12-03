@@ -355,3 +355,6 @@ footer .links a:hover { color: #fff; }
 .credit b { font-family: var(--pix); font-weight: 400; font-size: 44px; line-height: 0.9; color: var(--yellow); }
 .rows em.off { background: var(--soft); }
 .rows a { font-weight: 700; text-decoration: underline; }
+
+.have { font-size: 14px; margin: 0 0 12px; padding: 10px 12px; background: var(--soft); border-radius: 10px; }
+.btn.alt { background: #fff; margin-top: 8px; }
