@@ -237,3 +237,6 @@ button.pill { cursor: pointer; font-family: var(--sans); }
   .rows li { grid-template-columns: 1fr auto; }
   .rows .price { text-align: left; }
 }
+
+/* Draw the whole page at 80% size. The TV background stays full size. */
+main.wrap { zoom: 0.8; }
