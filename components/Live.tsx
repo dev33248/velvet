@@ -46,39 +46,6 @@ export function Stats() {
   );
 }
 
-const clock = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
-
-// A demo of per-second billing. It runs on the live price of a real card.
-export function Meter() {
-  const { offers } = useOffers();
-  const card = offers?.find((o) => o.model === "a100") ?? offers?.filter((o) => o.memoryGb >= 24).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
-  const [seconds, setSeconds] = useState(0);
-  const [running, setRunning] = useState(true);
-
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setSeconds((n) => (n >= 3599 ? 0 : n + 1)), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-
-  return (
-    <div className="meter">
-      <div className="meter-top">
-        <span className={running ? "live" : "live off"}>{card ? `${card.name} at ${money(card.usdPerHour)} an hour` : "Loading a live price"}</span>
-        <span className="tag">Demo</span>
-      </div>
-      <div className="meter-row">
-        <b aria-live="off">{clock(seconds)}</b>
-        <b className="cost">{card ? `$${((card.usdPerHour / 3600) * seconds).toFixed(4)}` : "…"}</b>
-      </div>
-      <div className="meter-row">
-        <span>{running ? "Running. You pay for each second and nothing more." : "Stopped. The charge stops with it."}</span>
-        <button onClick={() => (running ? setRunning(false) : (setSeconds(0), setRunning(true)))}>{running ? "Stop" : "Start again"}</button>
-      </div>
-    </div>
-  );
-}
-
 // A few GPUs as cards, each linking into the marketplace.
 export function GpuCards({ limit = 6 }: { limit?: number }) {
   const { offers, failed } = useOffers();
