@@ -22,7 +22,10 @@ const velvetPay = [
   { type: "function", name: "pay", stateMutability: "nonpayable", inputs: [{ name: "orderId", type: "bytes32" }, { name: "amount", type: "uint256" }], outputs: [] },
 ] as const;
 
-export function PayModal({ rec, onClose }: { rec: Recommendation; onClose: () => void }) {
+export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
+
+export function PayModal({ rec, onClose, method = "USDG" }: { rec: Recommendation; onClose: () => void; method?: PayMethod }) {
+  const canPay = ready && method === "USDG";
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -87,15 +90,16 @@ export function PayModal({ rec, onClose }: { rec: Recommendation; onClose: () =>
               <dd>{rec.hours} hours</dd>
             </dl>
             <div className="total" style={{ marginBottom: 0 }}>
-              ${rec.totalUsd.toFixed(2)} USDG
+              ${rec.totalUsd.toFixed(2)} in {method}
             </div>
           </div>
           {!ready && <p>Payments open at launch. Nothing can be charged from this page yet.</p>}
+          {ready && method !== "USDG" && <p>Paying with {method} opens soon. For now, go back and choose USDG.</p>}
           {note && <p className={step === "done" ? "ok" : undefined}>{note}</p>}
           {error && <p className="err">{error}</p>}
           {step !== "done" && (
-            <button className="btn" disabled={!ready || step === "working"} onClick={pay}>
-              {step === "working" ? "Check your wallet" : "Pay with USDG"}
+            <button className="btn" disabled={!canPay || step === "working"} onClick={pay}>
+              {step === "working" ? "Check your wallet" : `Pay with ${method}`}
             </button>
           )}
           <button className="ghost" disabled={step === "working"} onClick={onClose}>
