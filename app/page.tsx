@@ -1,6 +1,6 @@
 import { Chat } from "@/components/Chat";
 import { Prices } from "@/components/Prices";
-import { Bars, Smile } from "@/components/Smile";
+import { Smile, TvSet } from "@/components/Smile";
 import { SETUPS } from "@/lib/catalog";
 
 const STEPS = [
@@ -8,6 +8,8 @@ const STEPS = [
   ["Pay", "See the GPU, the time and the price up front. Pay in USDG from your wallet."],
   ["Build", "Get a link to your machine, already set up. It switches off when your time ends."],
 ];
+
+const TAPE = ["run a 70B chat model", "make images with Flux", "fine-tune a model overnight", "a Jupyter notebook with a GPU", "render in Blender", "an H100 for two hours"];
 
 const FAQ = [
   ["What is Velvet?", "A way to rent a GPU by chatting. You describe the job, Velvet picks the GPU and the price, and you pay onchain."],
@@ -19,7 +21,8 @@ const FAQ = [
 export default function Home() {
   return (
     <>
-      <Bars />
+      <div className="tv-bg" aria-hidden="true" />
+      <div className="tv-fx" aria-hidden="true" />
       <main className="wrap">
         <header className="top">
           <Smile />
@@ -36,19 +39,35 @@ export default function Home() {
         </header>
 
         <div className="hero">
-          <h1>
-            Yield in.
-            <br />
-            <span>Compute out.</span>
-          </h1>
-          <p>Tell Velvet what you're building. It picks the GPU, prices it from the live market and gets it running. Pay in USDG on Robinhood Chain.</p>
-          <div className="row">
-            <a className="pill" href="#chat">
-              Ask for a GPU
-            </a>
-            <a className="pill ghost" href="#gpus">
-              See live prices
-            </a>
+          <div>
+            <h1>
+              <span>Yield in.</span>
+              <span>Compute out.</span>
+            </h1>
+            <p>Tell Velvet what you're building. It picks the GPU, prices it from the live market and gets it running. Pay in USDG on Robinhood Chain.</p>
+            <div className="row">
+              <a className="pill" href="#chat">
+                Ask for a GPU
+              </a>
+              <a className="pill ghost" href="#gpus">
+                See live prices
+              </a>
+            </div>
+          </div>
+          <TvSet />
+        </div>
+
+        <div className="tape" aria-hidden="true">
+          <div>
+            {[0, 1].map((k) => (
+              <span key={k}>
+                {TAPE.map((t) => (
+                  <span key={t}>
+                    <i>&gt;</i> {t}
+                  </span>
+                ))}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -71,7 +90,7 @@ export default function Home() {
           <p>No dashboards to learn and no machines to set up.</p>
           <div className="grid3">
             {STEPS.map(([t, d], i) => (
-              <div className="box tile" key={t}>
+              <div className="tile" key={t}>
                 <div className="n">{i + 1}</div>
                 <h3>{t}</h3>
                 <p>{d}</p>
@@ -85,7 +104,7 @@ export default function Home() {
           <p>Every machine comes with one of these already installed.</p>
           <div className="grid5">
             {Object.values(SETUPS).map((s) => (
-              <div className="box tile" key={s.id}>
+              <div className="tile" key={s.id}>
                 <h3>{s.name}</h3>
                 <p>{s.blurb}</p>
               </div>
