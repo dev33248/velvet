@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Velvet",
-  description: "Yield in. Compute out. Rent a GPU by chatting, pay in USDG on Robinhood Chain.",
+  description: "GPUs by the second, paid with the stocks that make them or funded by your yield, picked for you if you ask.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

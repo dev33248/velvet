@@ -41,7 +41,7 @@ export default function Home() {
               <span>Yield in.</span>
               <span>Compute out.</span>
             </h1>
-            <p>The GPU marketplace where your portfolio pays the bill. Pay as you go, by the second, with USDG, NVDA or AMD. Or deposit USDG and let the interest cover your compute.</p>
+            <p>GPUs by the second, paid with the stocks that make them or funded by your yield, picked for you if you ask.</p>
             <div className="row">
               <a className="pill" href="/market">
                 Browse GPUs
