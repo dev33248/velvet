@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { goodFor } from "@/lib/catalog";
 import { gpuHours, monthlyVram, monthlyYieldUsd, VRAM_BONUS } from "@/lib/vram";
 
 export type Offer = { model: string; name: string; memoryGb: number; available: number; usdPerHour: number };
@@ -27,7 +28,9 @@ export function Stats() {
   const { offers } = useOffers();
   const free = offers?.reduce((n, o) => n + o.available, 0);
   const from = offers?.length ? Math.min(...offers.map((o) => o.usdPerHour)) : undefined;
-  const big = offers?.length ? Math.max(...offers.map((o) => o.memoryGb)) : undefined;
+  // What the example deposit buys on the cheapest card that suits real work.
+  const card = offers?.filter((o) => o.memoryGb >= 24).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
+  const hours = card ? gpuHours(monthlyVram(5000, 7), card.usdPerHour) : undefined;
   return (
     <div className="stats">
       <div>
@@ -39,8 +42,8 @@ export function Stats() {
         <span>an hour to start</span>
       </div>
       <div>
-        <b>{big !== undefined ? `${big} GB` : "…"}</b>
-        <span>GPU memory on the biggest card</span>
+        <b>{hours ?? "…"}</b>
+        <span>GPU hours a month from a $5,000 deposit, as an example</span>
       </div>
     </div>
   );
@@ -59,6 +62,7 @@ export function GpuCards({ limit = 6 }: { limit?: number }) {
         <a className="gpu" key={`${o.model}-${o.memoryGb}`} href={`/market?gpu=${o.model}`}>
           <h3>{o.name}</h3>
           <span>{o.memoryGb} GB GPU memory</span>
+          <p className="for">{goodFor(o.memoryGb)}</p>
           <div className="price">
             {money(o.usdPerHour)} <i>/ hr</i>
           </div>
@@ -76,7 +80,7 @@ const ASSETS = [
 ];
 
 // Shows what a deposit could turn into. Every input is the visitor's to change.
-export function VramCalc() {
+export function VramCalc({ compact = false }: { compact?: boolean }) {
   const { offers } = useOffers();
   const [asset, setAsset] = useState("USDG");
   const [deposit, setDeposit] = useState(5000);
@@ -88,7 +92,7 @@ export function VramCalc() {
   const picks = [cheapest(24), cheapest(80), offers?.find((o) => o.model === "h100")].filter((o, i, all): o is Offer => !!o && all.findIndex((x) => x?.model === o.model) === i);
 
   return (
-    <div className="calc">
+    <div className={compact ? "calc compact" : "calc"}>
       <div className="calc-in">
         <div className="seg" role="group" aria-label="What you deposit">
           {ASSETS.map((a) => (
@@ -123,6 +127,27 @@ export function VramCalc() {
           </ul>
         )}
         <span className="fine">Your ${deposit.toLocaleString("en-US")} stays yours the whole time.</span>
+      </div>
+    </div>
+  );
+}
+
+// A ticker of live prices.
+export function PriceTape() {
+  const { offers } = useOffers();
+  if (!offers?.length) return null;
+  return (
+    <div className="tape" aria-hidden="true">
+      <div>
+        {[0, 1].map((k) => (
+          <span key={k}>
+            {offers.map((o) => (
+              <span key={`${o.model}-${o.memoryGb}`}>
+                {o.name} <i>{money(o.usdPerHour)}/hr</i>
+              </span>
+            ))}
+          </span>
+        ))}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { SETUPS, type SetupId } from "@/lib/catalog";
+import { goodFor, SETUPS, type SetupId } from "@/lib/catalog";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
@@ -71,7 +71,9 @@ export function Market() {
               <li key={`${o.model}-${o.memoryGb}`}>
                 <div>
                   <h3>{o.name}</h3>
-                  <span>{o.memoryGb} GB GPU memory</span>
+                  <span>
+                    {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
+                  </span>
                 </div>
                 <em>{o.available} free</em>
                 <div className="price">
@@ -165,6 +167,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
                 {h < 24 ? `${h} ${h === 1 ? "hour" : "hours"}` : `${h / 24} ${h === 24 ? "day" : "days"}`}
               </button>
             ))}
+            <input type="number" min={1} max={720} placeholder="Other" aria-label="A different number of hours" value={HOURS.includes(hours) ? "" : hours} onChange={(e) => setHours(Math.min(720, Math.max(1, Math.round(Number(e.target.value) || 1))))} />
           </div>
 
           <h4>Pay with</h4>
@@ -172,6 +175,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
             {METHODS.map((m) => (
               <button key={m} aria-pressed={method === m} onClick={() => setMethod(m)}>
                 {m}
+                {m !== "USDG" && <i>soon</i>}
               </button>
             ))}
           </div>
@@ -182,8 +186,9 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
             </span>
             <b>{money(total)}</b>
           </div>
+          {method !== "USDG" && <p className="err">Paying with {method} opens soon. Choose USDG for now.</p>}
           {tooSmall && <p className="err">The smallest order is ${MIN_ORDER}. Add more time to reach it.</p>}
-          <button className="btn" disabled={tooSmall} onClick={() => setPaying(true)}>
+          <button className="btn" disabled={tooSmall || method !== "USDG"} onClick={() => setPaying(true)}>
             Continue to payment
           </button>
           <button className="ghost" onClick={onClose}>
