@@ -14,7 +14,7 @@ export const BAR_COLOURS = ["#C9C9C9", "#E6E619", "#19E0E6", "#2EE02E", "#E619D2
 export function Smile() {
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label="Velvet">
-      <rect width="100" height="100" fill="#0D0E20" stroke="#F3F1FF" strokeWidth="3" />
+      <rect width="100" height="100" fill="#0D0E20" />
       {CELLS.map(([x, y, c]) => (
         <rect key={`${x}-${y}`} x={17.5 + x * 13} y={24 + y * 13} width="13.2" height="13.2" fill={c} />
       ))}
