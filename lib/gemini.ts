@@ -11,7 +11,7 @@ export function plainReply(r: Recommendation): string {
 export async function explain(userText: string, r: Recommendation): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return plainReply(r);
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.6-flash";
   const prompt = [
     "You are Velvet, a friendly assistant that rents GPUs. Reply in two short sentences, plain English, no markdown.",
     "Explain why this recommendation fits what the customer asked for. Use only the facts given.",
@@ -23,14 +23,18 @@ export async function explain(userText: string, r: Recommendation): Promise<stri
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 160, temperature: 0.4 } }),
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1000, temperature: 0.4 } }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return plainReply(r);
+    if (!res.ok) {
+      console.warn(`Gemini ${model} returned ${res.status}; using built-in wording.`);
+      return plainReply(r);
+    }
     const data = await res.json();
     const text: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     return text?.trim() || plainReply(r);
-  } catch {
+  } catch (e) {
+    console.warn(`Gemini call failed: ${e instanceof Error ? e.message : e}`);
     return plainReply(r);
   }
 }
