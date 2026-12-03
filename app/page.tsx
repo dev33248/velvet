@@ -55,10 +55,10 @@ export default function Home() {
           </div>
           <div className="box hero-calc">
             <div className="box-head">
-              <h2>What could your USDG run?</h2>
+              <h2>Your USDG, in GPU hours</h2>
               <span className="tag">Example</span>
             </div>
-            <VramCalc compact />
+            <VramCalc />
           </div>
         </div>
 
