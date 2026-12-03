@@ -37,7 +37,7 @@ Copy `.env.example` to `.env.local`. On Vercel, add the same names under Project
 |---|---|
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Friendlier wording in chat. Optional. |
 | `VELVET_MARKUP` | Multiplier on Akash's price. Default 1.25. |
-| `VELVET_MIN_ORDER_USD` | Smallest order. Default 5. |
+| `VELVET_MIN_ORDER_USD` | Smallest order. Default 0, pay as you go. |
 | `NEXT_PUBLIC_PAYMENTS_LIVE` | 1 turns the pay button on. |
 | `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_RPC_URL` | Robinhood Chain details. |
 | `NEXT_PUBLIC_USDG_ADDRESS` | USDG token address. |
