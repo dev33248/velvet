@@ -1,5 +1,5 @@
 import { Channels } from "@/components/Channels";
-import { GpuCards, Stats, VramCalc } from "@/components/Live";
+import { GpuCards, Meter, Stats, VramCalc } from "@/components/Live";
 import { Backdrop, Footer, Header } from "@/components/Site";
 import { TvSet } from "@/components/Smile";
 
@@ -53,12 +53,9 @@ export default function Home() {
               <b>AMD</b>
             </div>
           </div>
-          <div className="box hero-calc">
-            <div className="box-head">
-              <h2>Your USDG, in GPU hours</h2>
-              <span className="tag">Example</span>
-            </div>
-            <VramCalc />
+          <div className="hero-side">
+            <TvSet />
+            <Meter />
           </div>
         </div>
 
@@ -90,6 +87,13 @@ export default function Home() {
               </div>
             ))}
           </div>
+          <div className="box hero-calc calc-wide">
+            <div className="box-head">
+              <h2>Your USDG, in GPU hours</h2>
+              <span className="tag">Example</span>
+            </div>
+            <VramCalc />
+          </div>
           <div className="duo">
             <div className="tile">
               <h3>Keep it as vRAM: $1 becomes 1.2</h3>
@@ -116,13 +120,8 @@ export default function Home() {
         </section>
 
         <section id="faq" className="faq">
-          <div className="head">
-            <div>
-              <h2>Questions</h2>
-              <p>The short answers.</p>
-            </div>
-            <TvSet />
-          </div>
+          <h2>Questions</h2>
+          <p>The short answers.</p>
           {FAQ.map(([q, a]) => (
             <details key={q}>
               <summary>{q}</summary>

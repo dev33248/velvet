@@ -23,7 +23,7 @@ export function useOffers(): { offers: Offer[] | null; failed: boolean } {
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-// Two live facts and a running meter under the headline.
+// Three live facts under the headline.
 export function Stats() {
   const { offers } = useOffers();
   const free = offers?.reduce((n, o) => n + o.available, 0);
@@ -38,7 +38,10 @@ export function Stats() {
         <b>{from !== undefined ? `$${(from / 3600).toFixed(5)}` : "…"}</b>
         <span>a second to start{from !== undefined ? `, which is ${money(from)} an hour` : ""}</span>
       </div>
-      <Meter offers={offers} />
+      <div>
+        <b>{offers?.length ?? "…"}</b>
+        <span>kinds of GPU{offers?.length ? `, from ${Math.min(...offers.map((o) => o.memoryGb))} GB to ${Math.max(...offers.map((o) => o.memoryGb))} GB of GPU memory` : ""}</span>
+      </div>
     </div>
   );
 }
@@ -46,7 +49,8 @@ export function Stats() {
 const clock = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
 
 // A demo of per-second billing. It runs on the live price of a real card.
-function Meter({ offers }: { offers: Offer[] | null }) {
+export function Meter() {
+  const { offers } = useOffers();
   const card = offers?.find((o) => o.model === "a100") ?? offers?.filter((o) => o.memoryGb >= 24).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
   const [seconds, setSeconds] = useState(0);
   const [running, setRunning] = useState(true);
