@@ -341,7 +341,7 @@ footer .links a:hover { color: #fff; }
 
 /* Hero side: mascot and live meter. Calculator lives in the vRAM section. */
 .hero-side { display: grid; gap: 22px; justify-items: center; align-self: center; }
-.hero-side .set { width: min(100%, 290px); }
+.hero-side .set { width: min(100%, 380px); }
 .hero-side .meter { width: 100%; padding: 16px 18px; }
 .calc-wide { margin: 22px 0 0; box-shadow: none; }
 .calc-wide .calc2 { grid-template-columns: 1fr 1.2fr; }

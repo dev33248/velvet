@@ -1,5 +1,5 @@
 import { Channels } from "@/components/Channels";
-import { GpuCards, Meter, Stats, VramCalc } from "@/components/Live";
+import { GpuCards, Stats, VramCalc } from "@/components/Live";
 import { Backdrop, Footer, Header } from "@/components/Site";
 import { TvSet } from "@/components/Smile";
 
@@ -55,7 +55,6 @@ export default function Home() {
           </div>
           <div className="hero-side">
             <TvSet />
-            <Meter />
           </div>
         </div>
 
