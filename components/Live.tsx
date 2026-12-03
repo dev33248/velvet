@@ -23,14 +23,11 @@ export function useOffers(): { offers: Offer[] | null; failed: boolean } {
 
 const money = (n: number) => `$${n.toFixed(2)}`;
 
-// Three live facts under the headline.
+// Two live facts and a running meter under the headline.
 export function Stats() {
   const { offers } = useOffers();
   const free = offers?.reduce((n, o) => n + o.available, 0);
   const from = offers?.length ? Math.min(...offers.map((o) => o.usdPerHour)) : undefined;
-  // What the example deposit buys on the cheapest card that suits real work.
-  const card = offers?.filter((o) => o.memoryGb >= 24).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
-  const hours = card ? gpuHours(monthlyVram(5000, 7), card.usdPerHour) : undefined;
   return (
     <div className="stats">
       <div>
@@ -38,12 +35,41 @@ export function Stats() {
         <span>GPUs free right now</span>
       </div>
       <div>
-        <b>{from !== undefined ? money(from) : "…"}</b>
-        <span>an hour to start</span>
+        <b>{from !== undefined ? `$${(from / 3600).toFixed(5)}` : "…"}</b>
+        <span>a second to start{from !== undefined ? `, which is ${money(from)} an hour` : ""}</span>
       </div>
-      <div>
-        <b>{hours ?? "…"}</b>
-        <span>GPU hours a month from a $5,000 deposit, as an example</span>
+      <Meter offers={offers} />
+    </div>
+  );
+}
+
+const clock = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+
+// A demo of per-second billing. It runs on the live price of a real card.
+function Meter({ offers }: { offers: Offer[] | null }) {
+  const card = offers?.find((o) => o.model === "a100") ?? offers?.filter((o) => o.memoryGb >= 24).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
+  const [seconds, setSeconds] = useState(0);
+  const [running, setRunning] = useState(true);
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setSeconds((n) => (n >= 3599 ? 0 : n + 1)), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+
+  return (
+    <div className="meter">
+      <div className="meter-top">
+        <span className={running ? "live" : "live off"}>{card ? `${card.name} at ${money(card.usdPerHour)} an hour` : "Loading a live price"}</span>
+        <span className="tag">Demo</span>
+      </div>
+      <div className="meter-row">
+        <b aria-live="off">{clock(seconds)}</b>
+        <b className="cost">{card ? `$${((card.usdPerHour / 3600) * seconds).toFixed(4)}` : "…"}</b>
+      </div>
+      <div className="meter-row">
+        <span>{running ? "Running. You pay for each second and nothing more." : "Stopped. The charge stops with it."}</span>
+        <button onClick={() => (running ? setRunning(false) : (setSeconds(0), setRunning(true)))}>{running ? "Stop" : "Start again"}</button>
       </div>
     </div>
   );

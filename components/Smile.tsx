@@ -14,7 +14,7 @@ export function Smile() {
     <svg viewBox="0 0 100 100" role="img" aria-label="Velvet">
       <rect width="100" height="100" rx="16" fill="#fff" />
       {CELLS.map(([x, y, c]) => (
-        <rect key={`${x}-${y}`} x={17.5 + x * 13} y={24 + y * 13} width="13.2" height="13.2" fill={c} />
+        <rect key={`${x}-${y}`} className={y === 0 ? "eye" : undefined} x={17.5 + x * 13} y={24 + y * 13} width="13.2" height="13.2" fill={c} />
       ))}
     </svg>
   );
