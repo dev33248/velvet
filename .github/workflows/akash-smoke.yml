@@ -1,0 +1,20 @@
+name: Akash smoke test
+# Rents the smallest machine on Akash, checks it comes up, then closes it.
+# Start it by hand from the Actions tab. Needs the AKASH_MNEMONIC secret.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run akash:smoke
+        env:
+          AKASH_MNEMONIC: ${{ secrets.AKASH_MNEMONIC }}
