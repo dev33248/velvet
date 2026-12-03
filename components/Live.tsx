@@ -99,48 +99,79 @@ export function GpuCards({ limit = 6 }: { limit?: number }) {
   );
 }
 
-// Shows what a deposit could turn into. Every input is the visitor's to change.
-export function VramCalc({ compact = false }: { compact?: boolean }) {
+const PRESETS = [1000, 5000, 10000, 25000];
+const an = (name: string) => (/^(A|H|RTX|8)/.test(name) ? "an" : "a");
+
+// Shows what a USDG deposit could run. Every input is the visitor's to change.
+export function VramCalc() {
   const { offers } = useOffers();
   const [deposit, setDeposit] = useState(5000);
   const [rate, setRate] = useState(7);
+  const [pick, setPick] = useState(0);
   const yieldUsd = monthlyYieldUsd(deposit, rate);
   const vram = monthlyVram(deposit, rate);
 
   const cheapest = (min: number) => offers?.filter((o) => o.memoryGb >= min).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
-  const picks = [cheapest(24), cheapest(80), offers?.find((o) => o.model === "h100")].filter((o, i, all): o is Offer => !!o && all.findIndex((x) => x?.model === o.model) === i);
+  const cards = [cheapest(24), cheapest(80), offers?.find((o) => o.model === "h100")].filter((o, i, all): o is Offer => !!o && all.findIndex((x) => x?.model === o.model) === i);
+  const card = cards[Math.min(pick, cards.length - 1)];
+  const hours = card ? gpuHours(vram, card.usdPerHour) : undefined;
 
   return (
-    <div className={compact ? "calc compact" : "calc"}>
-      <div className="calc-in">
+    <div className="calc2">
+      <div className="c-in">
         <label htmlFor="dep">
-          You deposit <b>${deposit.toLocaleString("en-US")}</b> of USDG
+          You keep <b>${deposit.toLocaleString("en-US")}</b> in USDG
         </label>
         <input id="dep" type="range" min={500} max={50000} step={500} value={deposit} onChange={(e) => setDeposit(Number(e.target.value))} />
-        <label htmlFor="rate">
-          It earns <b>{rate}%</b> a year
-        </label>
-        <input id="rate" type="range" min={1} max={12} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} />
-        <p className="fine">Example rate. Move the slider to match the real one. Rates change and are never guaranteed.</p>
+        <div className="presets">
+          {PRESETS.map((p) => (
+            <button key={p} aria-pressed={deposit === p} onClick={() => setDeposit(p)}>
+              ${p.toLocaleString("en-US")}
+            </button>
+          ))}
+        </div>
+        <div className="rate">
+          <span>earning</span>
+          <button aria-label="Lower the rate" disabled={rate <= 1} onClick={() => setRate(Math.max(1, rate - 0.5))}>
+            -
+          </button>
+          <b>{rate}%</b>
+          <button aria-label="Raise the rate" disabled={rate >= 12} onClick={() => setRate(Math.min(12, rate + 0.5))}>
+            +
+          </button>
+          <span>a year</span>
+        </div>
       </div>
-      <div className="calc-out">
-        <span>Every month you'd get about</span>
-        <div className="big">{vram.toFixed(0)} vRAM</div>
+
+      <div className="c-out">
+        <span>That pays for</span>
+        <div className="big">{hours ?? "…"} hours</div>
         <span>
-          from {money(yieldUsd)} of yield, with the {VRAM_BONUS}x bonus
+          {card ? `on ${an(card.name)} ${card.name}, every month` : "of GPU time, every month"}
         </span>
-        {picks.length > 0 && (
-          <ul>
-            {picks.map((o) => (
-              <li key={o.model}>
-                <b>{gpuHours(vram, o.usdPerHour)} hours</b> on {o.name === "A100" || o.name === "H100" ? "an" : "a"} {o.name}
-              </li>
+        {cards.length > 1 && (
+          <div className="tabs" role="group" aria-label="Which GPU">
+            {cards.map((c, i) => (
+              <button key={c.model} aria-pressed={card?.model === c.model} onClick={() => setPick(i)}>
+                {c.name}
+              </button>
             ))}
-          </ul>
+          </div>
         )}
-        <span className="fine">Your ${deposit.toLocaleString("en-US")} stays yours the whole time.</span>
+        <div className="versus">
+          <div>
+            <i style={{ width: `${100 / VRAM_BONUS}%` }} />
+            <span>Taken as cash</span>
+            <b>{money(yieldUsd)}</b>
+          </div>
+          <div className="win">
+            <i style={{ width: "100%" }} />
+            <span>Kept as vRAM</span>
+            <b>{money(vram)} of compute</b>
+          </div>
+        </div>
+        <p className="fine">Your ${deposit.toLocaleString("en-US")} stays yours and you can take it out any time. Example only. Rates move and aren't guaranteed.</p>
       </div>
     </div>
   );
 }
-

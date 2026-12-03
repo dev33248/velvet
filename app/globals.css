@@ -312,3 +312,29 @@ footer .links a:hover { color: #fff; }
 }
 .stats .meter div { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 .stats .meter .tag { color: #fff; font-size: 12px; }
+
+/* Hero calculator, second version */
+.calc2 { display: grid; }
+.c-in { padding: 16px 18px 18px; display: grid; gap: 10px; }
+.c-in label { font-size: 16px; }
+.c-in label b { font-size: 20px; }
+.c-in input[type="range"] { width: 100%; accent-color: var(--ink); height: 26px; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button { background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; }
+.presets button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.rate { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-top: 4px; }
+.rate button { width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; font-weight: 700; line-height: 1; }
+.rate b { min-width: 46px; text-align: center; font-size: 17px; }
+.c-out { background: var(--ink); color: #fff; padding: 16px 18px 18px; display: grid; gap: 4px; }
+.c-out > span { color: #c6c7dc; font-size: 14px; }
+.c-out .big { font-family: var(--pix); font-size: 84px; line-height: 0.8; color: var(--yellow); margin: 4px 0 2px; }
+.tabs { display: flex; gap: 6px; margin: 10px 0 2px; flex-wrap: wrap; }
+.tabs button { background: none; border: 2px solid #55577a; color: #c6c7dc; border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 700; }
+.tabs button[aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--ink); }
+.versus { display: grid; gap: 6px; margin: 12px 0 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.2); }
+.versus div { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; font-size: 13.5px; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.versus i { position: absolute; inset: 0 auto 0 0; background: rgba(255, 255, 255, 0.16); }
+.versus .win i { background: var(--cyan); }
+.versus span, .versus b { position: relative; }
+.versus .win { color: var(--ink); font-weight: 600; }
+.hero-calc .c-out .fine { color: #9a9cc4; }
