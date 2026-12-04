@@ -6,6 +6,7 @@ import type { SetupId } from "./catalog";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql } from "./store";
 
 const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
+const CEILING = Math.min(Number(process.env.AKASH_CEILING) || 1.2, 1.24); // how far over the list price we'll pay
 const OFFER_LIMIT_MS = 3 * 60_000; // how long to wait for a provider to offer the GPU
 const MAX_DEPOSIT_USD = 50; // the most set aside on Akash for one rental
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +36,9 @@ export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUs
     setup: m.setup as SetupId,
     model: m.gpu_model,
     count: m.gpu_count,
-    maxUsdPerHour: akashUsdPerHour * m.gpu_count * 1.1,
+    // Providers ask 10 to 15% over the list price once CPU, memory and disk
+    // are added. Customers pay 1.25x the list price, so 1.2x never sells at a loss.
+    maxUsdPerHour: akashUsdPerHour * m.gpu_count * CEILING,
     secret: randomBytes(12).toString("hex"),
   };
   try {
