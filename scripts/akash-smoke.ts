@@ -125,6 +125,15 @@ async function main() {
       await sleep(30000);
       have = await bal(DENOM);
       if (i % 4 === 3) log("waiting", `${have} ${DENOM}, ${await bal("uakt")} uakt`);
+      // Akash refuses conversions under its minimum (10 ACT, about $10) and hands the AKT back.
+      const last = (await records().catch(() => []))[0];
+      if (have < BigInt(DEPOSIT) && last?.canceledRecord) {
+        throw new Error(
+          last.canceledRecord.cancelReason === 6
+            ? "Akash turned the conversion down because it's under the 10 ACT minimum, about $10 of AKT. The AKT is back in the wallet. Add more AKT and run again."
+            : `Akash cancelled the conversion (reason ${last.canceledRecord.cancelReason}). The AKT is back in the wallet.`,
+        );
+      }
     }
     log("converted", `${have} ${DENOM}`);
     if (have < BigInt(DEPOSIT)) log("act records", show(await records().catch((e: unknown) => String(e))));
