@@ -57,6 +57,7 @@ export interface LaunchSpec {
   setup: SetupId;
   model: string; // Akash GPU model id, "" for a machine with no GPU (tests only)
   count: number;
+  ramGi?: number; // GPU memory per card, set when the model comes in more than one size
   maxUsdPerHour: number; // the most we will pay providers for the whole machine
   secret: string;
 }
@@ -76,7 +77,7 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
   const img = IMAGES[spec.setup];
   if (!img) throw new Error(`The ${spec.setup} setup can't be launched yet.`);
   const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * 1_000_000) / BLOCKS_PER_HOUR));
-  const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model }] } } } } : {};
+  const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model, ...(spec.ramGi ? { ram: `${spec.ramGi}Gi` } : {}) }] } } } } : {};
   return {
     version: "2.0",
     services: {

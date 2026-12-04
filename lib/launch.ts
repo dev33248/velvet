@@ -31,11 +31,12 @@ async function oneAtATime<T>(sql: Sql, run: () => Promise<T>): Promise<T> {
 export class Capacity extends Error {}
 
 // Places the order on Akash for a machine that was just created.
-export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number): Promise<void> {
+export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number): Promise<void> {
   const spec: LaunchSpec = {
     setup: m.setup as SetupId,
     model: m.gpu_model,
     count: m.gpu_count,
+    ramGi,
     // Providers ask 10 to 15% over the list price once CPU, memory and disk
     // are added. Customers pay 1.25x the list price, so 1.2x never sells at a loss.
     maxUsdPerHour: akashUsdPerHour * m.gpu_count * CEILING,
