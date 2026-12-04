@@ -163,8 +163,9 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
           <h4>What should be on it?</h4>
           <div className="opts">
             {Object.values(SETUPS).map((s) => (
-              <button key={s.id} aria-pressed={setup === s.id} onClick={() => setSetup(s.id)}>
+              <button key={s.id} aria-pressed={setup === s.id} disabled={!s.ready} title={s.ready ? s.blurb : "Opens soon"} onClick={() => setSetup(s.id)}>
                 {s.name}
+                {!s.ready && <i>soon</i>}
               </button>
             ))}
           </div>

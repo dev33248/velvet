@@ -6,14 +6,15 @@ export interface Setup {
   id: SetupId;
   name: string;
   blurb: string;
+  ready: boolean; // false until this setup can be launched
 }
 
 export const SETUPS: Record<SetupId, Setup> = {
-  "chat-model": { id: "chat-model", name: "Chat model server", blurb: "An open model behind an API you can call." },
-  "image-gen": { id: "image-gen", name: "Image generator", blurb: "A web page for making images." },
-  jupyter: { id: "jupyter", name: "Jupyter notebook", blurb: "A notebook in your browser with the GPU attached." },
-  "ubuntu-ssh": { id: "ubuntu-ssh", name: "Ubuntu with SSH", blurb: "A plain Linux machine you log in to." },
-  desktop: { id: "desktop", name: "Browser desktop", blurb: "A full desktop you open in a browser tab." },
+  "chat-model": { id: "chat-model", name: "Chat model server", blurb: "A chat page and API for open models you pick.", ready: true },
+  "image-gen": { id: "image-gen", name: "Image generator", blurb: "A web page for making images.", ready: false },
+  jupyter: { id: "jupyter", name: "Jupyter notebook", blurb: "A notebook in your browser with the GPU attached.", ready: true },
+  "ubuntu-ssh": { id: "ubuntu-ssh", name: "Ubuntu with SSH", blurb: "A plain Linux machine you log in to.", ready: false },
+  desktop: { id: "desktop", name: "Browser desktop", blurb: "A full desktop you open in a browser tab.", ready: true },
 };
 
 // One plain line on what a card of this size is good for.

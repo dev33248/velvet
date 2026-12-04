@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { account, balance, bill, createMachine, credit, limits, markRunning, migrate, stop, toMicro, type Sql } from "../lib/store";
+import { account, balance, bill, claim, createMachine, credit, limits, lock, markClosed, markFailed, markRunning, migrate, release, setAkash, startingMachines, stop, toMicro, unclosedMachines, unlock, type Sql } from "../lib/store";
 
 // A real Postgres engine running in memory, so the SQL itself is tested.
 async function fresh(): Promise<Sql> {
@@ -80,4 +80,38 @@ test("limits count live machines and recent starts", async () => {
   const l = await limits(sql, A, new Date(Date.now() - 3600_000));
   assert.equal(l.live, 1);
   assert.equal(l.recent, 2);
+});
+
+test("a machine can only be held by one request at a time", async () => {
+  const sql = await fresh();
+  const m = await createMachine(sql, { wallet: "0xAA", gpuModel: "t4", gpuName: "T4", count: 1, setup: "jupyter", rateMicroPerHour: 1_000_000 });
+  const t = new Date("2026-01-01T00:00:00Z");
+  assert.ok(await claim(sql, m.id, t, 50));
+  assert.equal(await claim(sql, m.id, new Date(t.getTime() + 10_000), 50), null);
+  assert.ok(await claim(sql, m.id, new Date(t.getTime() + 51_000), 50), "the hold runs out by itself");
+  await release(sql, m.id);
+  assert.ok(await claim(sql, m.id, new Date(t.getTime() + 52_000), 50));
+});
+
+test("the shared lock lets one holder in, then frees up", async () => {
+  const sql = await fresh();
+  const t = new Date("2026-01-01T00:00:00Z");
+  assert.equal(await lock(sql, "akash", t, 45), true);
+  assert.equal(await lock(sql, "akash", new Date(t.getTime() + 5_000), 45), false);
+  await unlock(sql, "akash");
+  assert.equal(await lock(sql, "akash", new Date(t.getTime() + 6_000), 45), true);
+  assert.equal(await lock(sql, "akash", new Date(t.getTime() + 60_000), 45), true, "an old lock runs out");
+});
+
+test("a failed start keeps its note and what Akash knows", async () => {
+  const sql = await fresh();
+  const m = await createMachine(sql, { wallet: "0xAA", gpuModel: "t4", gpuName: "T4", count: 1, setup: "jupyter", rateMicroPerHour: 1_000_000 });
+  await setAkash(sql, m.id, { dseq: "123", stage: "deployed" }, "Order placed.");
+  assert.equal((await startingMachines(sql)).length, 1);
+  await markFailed(sql, m.id, new Date(), "It didn't come up.");
+  const [left] = await unclosedMachines(sql);
+  assert.equal(left.akash_dseq, "123");
+  assert.equal(left.note, "It didn't come up.");
+  await markClosed(sql, m.id);
+  assert.equal((await unclosedMachines(sql)).length, 0);
 });

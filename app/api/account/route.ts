@@ -24,6 +24,8 @@ export async function GET(req: Request) {
         startedAt: m.started_at,
         stoppedAt: m.stopped_at,
         url: m.url,
+        access: m.status === "running" ? m.access : null,
+        note: m.note,
         spentUsd: toUsd(m.spent_micro),
       })),
     });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SETUPS, type SetupId } from "@/lib/catalog";
 
 type Eth = { request(args: { method: string; params?: unknown[] }): Promise<unknown>; on?(event: string, cb: (accounts: string[]) => void): void };
 const eth = () => (typeof window === "undefined" ? undefined : (window as unknown as { ethereum?: Eth }).ethereum);
@@ -49,7 +50,7 @@ export function WalletButton() {
   );
 }
 
-type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; url: string | null; spentUsd: number };
+type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number };
 type Account = { balanceUsd: number; machines: Machine[] };
 
 // The signed-in account for the connected wallet: balance, machines, sign-in.
@@ -98,6 +99,23 @@ export function useAccount() {
 // The page where a customer's balance and rentals live.
 export function Machines() {
   const { address, connect, error, acct, note, setNote, busy, setBusy, load, signIn } = useAccount();
+
+  // While a machine is starting, keep nudging it forward and refresh the list.
+  const starting = (acct?.machines ?? []).filter((m) => m.status === "starting").map((m) => m.id).join(",");
+  useEffect(() => {
+    if (!starting) return;
+    let on = true;
+    const tick = async () => {
+      for (const id of starting.split(",")) await fetch("/api/machines", { method: "POST", body: JSON.stringify({ advance: id }) }).catch(() => null);
+      if (on) await load();
+    };
+    const t = setInterval(tick, 7000);
+    tick();
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [starting]);
 
   async function stopMachine(id: string) {
     setBusy(true);
@@ -165,11 +183,14 @@ export function Machines() {
                   {m.gpu}
                 </h3>
                 <span>
-                  {m.setup}. ${m.usdPerHour.toFixed(2)} an hour. ${m.spentUsd.toFixed(4)} charged so far.
+                  {SETUPS[m.setup as SetupId]?.name ?? m.setup}. ${m.usdPerHour.toFixed(2)} an hour. ${m.spentUsd.toFixed(4)} charged so far.
                 </span>
+                {m.status === "starting" && <span className="mnote">{m.note ?? "Placing your order."} You aren't charged until it's up.</span>}
+                {m.status === "running" && m.access && <span className="mnote">{m.access}</span>}
+                {(m.status === "stopped" || m.status === "failed") && m.note && <span className="mnote">{m.note}</span>}
               </div>
               <em className={m.status === "running" ? "" : "off"}>{m.status}</em>
-              <div>{m.url && <a href={m.url}>Open</a>}</div>
+              <div>{m.status === "running" && m.url && <a href={m.url} target="_blank" rel="noreferrer">Open</a>}</div>
               {m.status === "running" || m.status === "starting" ? (
                 <button className="pill" disabled={busy} onClick={() => stopMachine(m.id)}>
                   Stop

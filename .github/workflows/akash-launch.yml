@@ -1,0 +1,30 @@
+name: Akash launch test
+# Rents a real GPU with one of the ready setups, waits until it answers, then
+# closes it. Start it by hand from the Actions tab. Needs the AKASH_MNEMONIC secret.
+on:
+  workflow_dispatch:
+    inputs:
+      setup:
+        description: jupyter, chat-model or desktop
+        default: jupyter
+      model:
+        description: Akash GPU model, empty for the cheapest one free
+        default: ""
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run akash:launch
+        env:
+          AKASH_MNEMONIC: ${{ secrets.AKASH_MNEMONIC }}
+          SETUP: ${{ inputs.setup }}
+          MODEL: ${{ inputs.model }}
