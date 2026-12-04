@@ -51,7 +51,7 @@ export function WalletButton() {
 }
 
 type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number };
-type Account = { balanceUsd: number; machines: Machine[] };
+type Account = { wallet: string; balanceUsd: number; machines: Machine[] };
 
 // The signed-in account for the connected wallet: balance, machines, sign-in.
 export function useAccount() {
@@ -62,7 +62,17 @@ export function useAccount() {
 
   async function load() {
     const r = await fetch("/api/account");
-    if (r.ok) setAcct(await r.json());
+    if (r.ok) {
+      const j = await r.json();
+      // A sign-in left over from another wallet doesn't count: sign it out so
+      // this wallet signs in for itself and sees its own credit.
+      if (address && j.wallet !== address.toLowerCase()) {
+        await fetch("/api/auth", { method: "DELETE" }).catch(() => null);
+        setAcct(null);
+        return false;
+      }
+      setAcct(j);
+    }
     else if (r.status !== 401) setNote((await r.json().catch(() => ({}))).error ?? "Your account couldn't be loaded.");
     return r.ok;
   }
