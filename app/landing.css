@@ -16,13 +16,13 @@
   --disp: var(--sans);
   background: var(--stage);
   color: var(--paper);
-  min-height: 134vh;
+  min-height: 167vh;
   overflow-x: clip;
-  zoom: 0.75; /* the whole page is drawn at 75% */
+  zoom: 0.6; /* drawn well under full size, so it looks like a browser zoomed out to 75% */
 }
 .lp ::selection { background: var(--go); color: var(--stage); }
 .lp :focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
-.lp-in { max-width: 1520px; margin: 0 auto; padding: 0 32px; }
+.lp-in { max-width: min(1700px, 90%); margin: 0 auto; padding: 0; }
 .lp h1, .lp h2, .lp-time, .lp-cost, .lp-board em, .v-amount b, .v-cost { font-family: var(--disp); }
 
 /* Menu bar */
@@ -184,7 +184,7 @@
   .lp-top nav { display: none; }
   .lp-top .wallet { margin-left: auto; }
   .lp-top .menu { display: block; margin-left: 0; }
-  .lp-in { padding: 0 20px; }
+  .lp-in { max-width: none; padding: 0 20px; }
   .lp-hero { padding: calc(28vh + 48px) 0 0; }
   .lp-hero::before { top: 18vh; }
   .lp-curtain { height: calc(28vh + 80px); }
