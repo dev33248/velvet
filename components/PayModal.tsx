@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createPublicClient, createWalletClient, custom, defineChain, http, parseUnits, toHex } from "viem";
+import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
 
 const env = {
@@ -54,6 +54,15 @@ export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recom
       const amount = parseUnits(rec.totalUsd.toFixed(2), decimals);
       const orderId = toHex(crypto.getRandomValues(new Uint8Array(32)));
 
+      // Check the wallet can actually pay before asking it to sign anything.
+      const [gasMoney, held] = await Promise.all([
+        reader.getBalance({ address: account }),
+        reader.readContract({ address: env.usdg!, abi: erc20, functionName: "balanceOf", args: [account] }),
+      ]);
+      if (held < amount)
+        throw new Error(`This wallet holds $${formatUnits(held, decimals)} of USDG on ${env.chainName}, and this needs $${rec.totalUsd.toFixed(2)}. Add USDG or pick a smaller amount.`);
+      if (gasMoney === 0n) throw new Error(`This wallet has no ETH on ${env.chainName} to pay the network fee. Send it a little ETH and try again.`);
+
       setNote("Step 1 of 2: allow Velvet to take this payment.");
       const a = await wallet.writeContract({ account, address: env.usdg!, abi: erc20, functionName: "approve", args: [env.pay!, amount] });
       await reader.waitForTransactionReceipt({ hash: a });
@@ -71,7 +80,13 @@ export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recom
       setStep("done");
     } catch (e) {
       const msg = e instanceof Error ? e.message.split("\n")[0] : "The payment didn't go through.";
-      setError(/rejected|denied/i.test(msg) ? "You cancelled the request in your wallet. Nothing was charged." : msg);
+      setError(
+        /rejected|denied/i.test(msg)
+          ? "You cancelled the request in your wallet. Nothing was charged."
+          : /insufficient funds/i.test(e instanceof Error ? e.message : "")
+            ? `This wallet doesn't have enough ETH on ${env.chainName} for the network fee. Send it a little ETH and try again.`
+            : msg,
+      );
       setStep("idle");
     }
   }
