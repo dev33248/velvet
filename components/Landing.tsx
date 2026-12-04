@@ -13,6 +13,20 @@ function picks(offers: Offer[]): Offer[] {
   return [byPrice[0], byPrice[Math.floor(byPrice.length / 2)], byPrice[byPrice.length - 1]];
 }
 
+// Numbers that tick without the text around them shifting: each digit gets
+// the same width whatever it is.
+function Digits({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((c, i) => (
+        <span key={i} className={/\d/.test(c) ? "d" : undefined}>
+          {c}
+        </span>
+      ))}
+    </>
+  );
+}
+
 // The hero: a meter that bills the visitor's own time on the page, at live prices.
 export function Meter() {
   const { offers } = useOffers();
@@ -32,11 +46,11 @@ export function Meter() {
   return (
     <div className="lp-meter" aria-live="off">
       <p>You've been on this page for</p>
-      <div className="lp-time">{clock(secs)}</div>
+      <div className="lp-time"><Digits text={clock(secs)} /></div>
       <p>
         On {/^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a"} {gpu.name}, that would have cost
       </p>
-      <div className="lp-cost">${cost.toFixed(4)}</div>
+      <div className="lp-cost"><Digits text={`$${cost.toFixed(4)}`} /></div>
       <div className="lp-picks" role="group" aria-label="Choose a GPU for the meter">
         {list.map((o, i) => (
           <button key={`${o.model}-${o.memoryGb}`} aria-pressed={i === pick} onClick={() => setPick(i)}>
@@ -56,18 +70,28 @@ export function NowShowing() {
   if (!offers) return <p className="lp-quiet">Loading live prices.</p>;
   const rows = [...offers].sort((a, b) => a.usdPerHour - b.usdPerHour).slice(0, 5);
   return (
-    <ul className="lp-board">
-      {rows.map((o) => (
-        <li key={`${o.model}-${o.memoryGb}`}>
-          <a href={`/market?gpu=${o.model}`}>
-            <b>{o.name}</b>
-            <span>{o.memoryGb} GB of GPU memory</span>
-            <span className="per-s">${(o.usdPerHour / 3600).toFixed(5)} a second</span>
-            <em>${o.usdPerHour.toFixed(2)}</em>
-            <span className="hr">an hour</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className="lp-board">
+      <div className="lp-board-head" aria-hidden="true">
+        <span>GPU</span>
+        <span>GPU memory</span>
+        <span>A second</span>
+        <span>An hour</span>
+      </div>
+      <ul>
+        {rows.map((o) => (
+          <li key={`${o.model}-${o.memoryGb}`}>
+            <a href={`/market?gpu=${o.model}`}>
+              <b>
+                <i className={o.available > 0 ? "on" : undefined} />
+                {o.name}
+              </b>
+              <span>{o.memoryGb} GB</span>
+              <span className="per-s">${(o.usdPerHour / 3600).toFixed(5)}</span>
+              <em>${o.usdPerHour.toFixed(2)}</em>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
