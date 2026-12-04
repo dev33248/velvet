@@ -66,10 +66,10 @@ async function main() {
   let have = BigInt(balances.find((b) => b.denom === DENOM)?.amount ?? "0");
 
   // Deployments are paid in ACT, which is made by burning AKT. If the wallet
-  // only holds AKT, convert it here and keep 1 AKT back for network fees.
+  // only holds AKT, convert it here and keep 0.25 AKT back for network fees.
   if (have < BigInt(DEPOSIT) && DENOM === ACT_DENOM) {
     const akt = BigInt(balances.find((b) => b.denom === "uakt")?.amount ?? "0");
-    const burn = akt - BigInt(process.env.AKASH_FEE_RESERVE || "1000000");
+    const burn = akt - BigInt(process.env.AKASH_FEE_RESERVE || "250000");
     if (burn <= 0n) throw new Error(`The wallet has ${akt} uakt, which isn't enough to convert to ACT and still pay fees.`);
     log("convert", `burning ${burn} uakt to make ACT`);
     await sdk.akash.bme.v1.mintACT({ owner, to: owner, coinsToBurn: { denom: "uakt", amount: burn.toString() } });
