@@ -61,8 +61,25 @@ async function main() {
 
   const { balances } = await sdk.cosmos.bank.v1beta1.getAllBalances({ address: owner });
   log("balances", balances.map((b) => `${b.amount} ${b.denom}`).join(", ") || "empty");
-  const have = BigInt(balances.find((b) => b.denom === DENOM)?.amount ?? "0");
-  if (have < BigInt(DEPOSIT)) throw new Error(`Need at least ${DEPOSIT} ${DENOM} for the deposit, wallet has ${have}.`);
+  const bal = async (denom: string) =>
+    BigInt((await sdk.cosmos.bank.v1beta1.getAllBalances({ address: owner })).balances.find((x) => x.denom === denom)?.amount ?? "0");
+  let have = BigInt(balances.find((b) => b.denom === DENOM)?.amount ?? "0");
+
+  // Deployments are paid in ACT, which is made by burning AKT. If the wallet
+  // only holds AKT, convert it here and keep 1 AKT back for network fees.
+  if (have < BigInt(DEPOSIT) && DENOM === ACT_DENOM) {
+    const akt = BigInt(balances.find((b) => b.denom === "uakt")?.amount ?? "0");
+    const burn = akt - BigInt(process.env.AKASH_FEE_RESERVE || "1000000");
+    if (burn <= 0n) throw new Error(`The wallet has ${akt} uakt, which isn't enough to convert to ACT and still pay fees.`);
+    log("convert", `burning ${burn} uakt to make ACT`);
+    await sdk.akash.bme.v1.mintACT({ owner, to: owner, coinsToBurn: { denom: "uakt", amount: burn.toString() } });
+    for (let i = 0; i < 18 && have < BigInt(DEPOSIT); i++) {
+      await sleep(10000);
+      have = await bal(DENOM);
+    }
+    log("converted", `${have} ${DENOM}`);
+  }
+  if (have < BigInt(DEPOSIT)) throw new Error(`Need at least ${DEPOSIT} ${DENOM} for the deposit, wallet has ${have}. Add more AKT and run again.`);
 
   const pricing = { web: { denom: DENOM, amount: 10000 } };
   const sdl: SDLInput = yaml`
