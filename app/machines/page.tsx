@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Backdrop, Footer, Header } from "@/components/Site";
-import { Machines } from "@/components/Wallet";
+import { Machines } from "@/components/Machines";
 
 export const metadata: Metadata = {
   title: "My machines | Velvet",

@@ -10,7 +10,6 @@ import { useAccount } from "./Wallet";
 
 const MEMORY = [0, 16, 24, 48, 80];
 const BUDGETS = [1, 5, 10, 25, 50];
-const METHODS: PayMethod[] = ["USDG", "NVDA", "AMD", "vRAM"];
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 export function Market() {
@@ -115,7 +114,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const [setup, setSetup] = useState<SetupId>("jupyter");
   const [count, setCount] = useState(1);
   const [budget, setBudget] = useState(5);
-  const [method, setMethod] = useState<PayMethod>("USDG");
+  const method: PayMethod = "USDG";
   const [paying, setPaying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [msg, setMsg] = useState("");
@@ -160,29 +159,42 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
           <span className="live">{offer.available} free</span>
         </div>
         <div className="body">
+          <div className="rate-line">
+            <b>{money(perHour)}</b>
+            <span>
+              an hour, billed by the second
+              <br />
+              {offer.memoryGb * count} GB of GPU memory
+            </span>
+          </div>
+
           <h4>What should be on it?</h4>
           <div className="opts">
-            {Object.values(SETUPS).map((s) => (
-              <button key={s.id} aria-pressed={setup === s.id} disabled={!s.ready} title={s.ready ? s.blurb : "Opens soon"} onClick={() => setSetup(s.id)}>
-                {s.name}
-                {!s.ready && <i>soon</i>}
-              </button>
-            ))}
+            {Object.values(SETUPS)
+              .filter((s) => s.ready)
+              .map((s) => (
+                <button key={s.id} aria-pressed={setup === s.id} title={s.blurb} onClick={() => setSetup(s.id)}>
+                  {s.name}
+                </button>
+              ))}
           </div>
 
-          <h4>How many?</h4>
-          <div className="step">
-            <button aria-label="One fewer" disabled={count <= 1} onClick={() => setCount(count - 1)}>
-              -
-            </button>
-            <b>{count}</b>
-            <button aria-label="One more" disabled={count >= max} onClick={() => setCount(count + 1)}>
-              +
-            </button>
-            <span>{offer.memoryGb * count} GB GPU memory in total</span>
-          </div>
+          {max > 1 && (
+            <>
+              <h4>How many cards?</h4>
+              <div className="step">
+                <button aria-label="One fewer" disabled={count <= 1} onClick={() => setCount(count - 1)}>
+                  -
+                </button>
+                <b>{count}</b>
+                <button aria-label="One more" disabled={count >= max} onClick={() => setCount(count + 1)}>
+                  +
+                </button>
+              </div>
+            </>
+          )}
 
-          <h4>Add credit</h4>
+          <h4>{credit > 0 ? "Add more credit (optional)" : "How much credit to add?"}</h4>
           <div className="opts">
             {BUDGETS.map((b) => (
               <button key={b} aria-pressed={budget === b} onClick={() => setBudget(b)}>
@@ -191,31 +203,15 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
             ))}
             <input type="number" min={1} max={5000} placeholder="Other" aria-label="A different amount in dollars" value={BUDGETS.includes(budget) ? "" : budget} onChange={(e) => setBudget(Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} />
           </div>
+          <p className="fine" style={{ margin: "10px 0 14px" }}>
+            {empty ? "Add any amount to start." : `${money(budget)} runs this for about ${span(hours)}.`} Paid in USDG on Robinhood Chain. Stop any time and keep what's left.
+          </p>
 
-          <h4>Pay with</h4>
-          <div className="opts">
-            {METHODS.map((m) => (
-              <button key={m} aria-pressed={method === m} onClick={() => setMethod(m)}>
-                {m}
-                {m !== "USDG" && <i>soon</i>}
-              </button>
-            ))}
-          </div>
-
-          <div className="sum">
-            <span>
-              Pay as you go: {money(perHour)} an hour, billed by the second.
-              <br />
-              {empty ? "Add any amount to start." : `${money(budget)} runs for about ${span(hours)}. Stop any time and keep what's left.`}
-            </span>
-            <b>{money(budget)}</b>
-          </div>
           {a.acct && (
             <p className="have">
               You have <b>{money(credit)}</b> of credit{credit > 0 ? `, enough for about ${span(credit / perHour)} on this.` : "."}
             </p>
           )}
-          {method !== "USDG" && <p className="err">Paying with {method} opens soon. Choose USDG for now.</p>}
           {(msg || a.note || a.error) && <p className="err">{msg || a.note || a.error}</p>}
           {!a.acct && !a.address ? (
             <button className="btn" onClick={a.connect}>

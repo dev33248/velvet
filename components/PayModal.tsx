@@ -26,7 +26,8 @@ const velvetPay = [
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
 
-export function PayModal({ rec, onClose, onPaid, payer, method = "USDG" }: { rec: Recommendation; onClose: () => void; onPaid?: () => void; payer?: string; method?: PayMethod }) {
+export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USDG" }: { rec?: Recommendation; amountUsd?: number; onClose: () => void; onPaid?: () => void; payer?: string; method?: PayMethod }) {
+  const totalUsd = amountUsd ?? rec?.totalUsd ?? 0;
   const canPay = ready && method === "USDG";
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const [note, setNote] = useState("");
@@ -56,7 +57,7 @@ export function PayModal({ rec, onClose, onPaid, payer, method = "USDG" }: { rec
         await wallet.addChain({ chain });
       }
       const decimals = await reader.readContract({ address: env.usdg!, abi: erc20, functionName: "decimals" });
-      const amount = parseUnits(rec.totalUsd.toFixed(2), decimals);
+      const amount = parseUnits(totalUsd.toFixed(2), decimals);
       const orderId = toHex(crypto.getRandomValues(new Uint8Array(32)));
 
       // Check the wallet can actually pay before asking it to sign anything.
@@ -65,7 +66,7 @@ export function PayModal({ rec, onClose, onPaid, payer, method = "USDG" }: { rec
         reader.readContract({ address: env.usdg!, abi: erc20, functionName: "balanceOf", args: [account] }),
       ]);
       if (held < amount)
-        throw new Error(`This wallet holds $${formatUnits(held, decimals)} of USDG on ${env.chainName}, and this needs $${rec.totalUsd.toFixed(2)}. Add USDG or pick a smaller amount.`);
+        throw new Error(`This wallet holds $${formatUnits(held, decimals)} of USDG on ${env.chainName}, and this needs $${totalUsd.toFixed(2)}. Add USDG or pick a smaller amount.`);
       if (gasMoney === 0n) throw new Error(`This wallet has no ETH on ${env.chainName} to pay the network fee. Send it a little ETH and try again.`);
 
       setNote("Step 1 of 2: allow Velvet to take this payment.");
@@ -104,18 +105,24 @@ export function PayModal({ rec, onClose, onPaid, payer, method = "USDG" }: { rec
         </div>
         <div className="body">
           <div className="card" style={{ width: "100%", marginBottom: 14 }}>
-            <h3>
-              {rec.count > 1 ? `${rec.count} x ` : ""}
-              {rec.gpu.name}
-            </h3>
-            <dl>
-              <dt>Setup</dt>
-              <dd>{rec.setup.name}</dd>
-              <dt>Runs for</dt>
-              <dd>about {rec.hours} hours</dd>
-            </dl>
+            {rec ? (
+              <>
+                <h3>
+                  {rec.count > 1 ? `${rec.count} x ` : ""}
+                  {rec.gpu.name}
+                </h3>
+                <dl>
+                  <dt>Setup</dt>
+                  <dd>{rec.setup.name}</dd>
+                  <dt>Runs for</dt>
+                  <dd>about {rec.hours} hours</dd>
+                </dl>
+              </>
+            ) : (
+              <small>Credit works on any GPU. What you don't use stays in your account.</small>
+            )}
             <div className="total" style={{ marginBottom: 0 }}>
-              ${rec.totalUsd.toFixed(2)} in {method}
+              ${totalUsd.toFixed(2)} in {method}
             </div>
           </div>
           {!ready && <p>Payments open at launch. Nothing can be charged from this page yet.</p>}

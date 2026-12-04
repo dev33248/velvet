@@ -19,11 +19,26 @@ export function Header() {
       </a>
       <nav>
         <a href="/market">Marketplace</a>
-        <a href="/#vram">vRAM</a>
         <a href="/machines">My machines</a>
+        <a href="/#how">How it works</a>
+        <a href="/#vram">vRAM</a>
         <a href="/#faq">FAQ</a>
       </nav>
       <WalletButton />
+      <details className="menu">
+        <summary aria-label="Menu">
+          <i />
+          <i />
+          <i />
+        </summary>
+        <div>
+          <a href="/market">Marketplace</a>
+          <a href="/machines">My machines</a>
+          <a href="/#how">How it works</a>
+          <a href="/#vram">vRAM</a>
+          <a href="/#faq">FAQ</a>
+        </div>
+      </details>
     </header>
   );
 }
@@ -34,11 +49,11 @@ export function Footer() {
       <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
       <span className="links">
         <a href="/market">Marketplace</a>
-        <a href="/#vram">vRAM</a>
         <a href="/machines">My machines</a>
+        <a href="/#vram">vRAM</a>
         <a href="/#faq">FAQ</a>
       </span>
-      <span>vRAM figures are examples, not promises.</span>
+      <span>vRAM isn't live yet. Its figures are examples, not promises.</span>
     </footer>
   );
 }

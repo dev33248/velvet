@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-// The four things Velvet does, shown one at a time like flicking TV channels.
+// What Velvet does today, and what is next, shown one at a time like flicking TV channels.
 const BEATS: [string, string][] = [
   ["GPUs by", "the second."],
-  ["Paid with", "GPU stocks."],
-  ["Funded by", "your yield."],
-  ["Picked", "for you."],
+  ["No minimum.", "No account."],
+  ["Stop any", "second."],
+  ["Next: paid", "by your yield."],
 ];
-const FULL = "GPUs by the second, paid with GPU stocks, funded by your yield, picked for you.";
+const FULL = "GPUs by the second. No minimum, no account. Stop any second. Next: paid by your yield.";
 
 export function Channels() {
   const [i, setI] = useState(0);

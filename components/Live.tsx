@@ -39,9 +39,28 @@ export function Stats() {
         <span>a second to start{from !== undefined ? `, which is ${money(from)} an hour` : ""}</span>
       </div>
       <div>
-        <b>{offers?.length ?? "…"}</b>
-        <span>kinds of GPU{offers?.length ? `, from ${Math.min(...offers.map((o) => o.memoryGb))} GB to ${Math.max(...offers.map((o) => o.memoryGb))} GB of GPU memory` : ""}</span>
+        <b>$0</b>
+        <span>minimum. Add any amount and stop whenever you like</span>
       </div>
+    </div>
+  );
+}
+
+// The cheapest few GPUs on one line, each linking into the marketplace.
+export function PriceStrip({ limit = 4 }: { limit?: number }) {
+  const { offers, failed } = useOffers();
+  if (failed || (offers && !offers.length)) return null;
+  const top = offers ? [...offers].sort((a, b) => a.usdPerHour - b.usdPerHour).slice(0, limit) : [];
+  return (
+    <div className="strip" aria-label="Live prices">
+      {!offers && <span className="quiet">Loading live prices.</span>}
+      {top.map((o) => (
+        <a key={`${o.model}-${o.memoryGb}`} href={`/market?gpu=${o.model}`}>
+          <b>{o.name}</b>
+          <span>{o.memoryGb} GB</span>
+          <em>{money(o.usdPerHour)}/hr</em>
+        </a>
+      ))}
     </div>
   );
 }
