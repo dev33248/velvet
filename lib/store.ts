@@ -49,6 +49,8 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS note text`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS busy_until timestamptz`,
   `CREATE TABLE IF NOT EXISTS locks (name text PRIMARY KEY, until timestamptz NOT NULL)`,
+  // People who asked to be told when vRAM opens.
+  `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
 export async function migrate(sql: Sql) {
