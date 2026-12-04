@@ -8,7 +8,8 @@
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
     "akash:smoke": "tsx scripts/akash-smoke.ts",
-    "akash:launch": "tsx scripts/akash-launch.ts"
+    "akash:launch": "tsx scripts/akash-launch.ts",
+    "akash:bids": "tsx scripts/akash-bids.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
