@@ -1,0 +1,13 @@
+{
+  "contract": "VelvetPay",
+  "chain": "Robinhood Chain",
+  "chainId": 4663,
+  "address": "0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5",
+  "transaction": "0x6e0f8a9aa0128af6066044ab1ffd1b9b2db3111135c81d2bbc3e84ebbcb4cbe7",
+  "block": 129758194,
+  "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+  "owner": "0x710C7a554f1A71b41523386261201C58B8c24A14",
+  "treasury": "0x710C7a554f1A71b41523386261201C58B8c24A14",
+  "compiler": "solc 0.8.28, optimizer 200 runs, evm paris",
+  "deployed": "2026-12-04"
+}
