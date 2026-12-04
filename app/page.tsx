@@ -6,22 +6,7 @@ import { Smile } from "@/components/Smile";
 import { WalletButton } from "@/components/Wallet";
 
 const PAY_CONTRACT = "0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5";
-const FIRST_PAYMENT = "0x048e459db78a50e1a21add68210ab04eba28a4213cd3d185d6fbe1f4cb08cfce";
 const EXPLORER = "https://robin.etherscan.io";
-const BARS = ["grey", "yellow", "cyan", "green", "magenta", "red", "blue"];
-
-const STEPS = [
-  ["Add credit", "Connect a wallet and add any amount of USDG. A dollar is enough to try it."],
-  ["Start", "Pick a GPU and what should be on it. A provider takes the order and loads it. Nothing is charged while it starts."],
-  ["Open", "Open the link and you're in, with the card attached. Press Stop when you're done and keep the credit you didn't use."],
-];
-
-const FACTS = [
-  ["Payments go onchain", "Your USDG goes through one public contract on Robinhood Chain. Anyone can read it."],
-  ["The clock is honest", "It starts when your machine answers and stops when you press Stop."],
-  ["Nothing to sign up for", "A wallet signature signs you in. No form, no email, no sales call."],
-  ["No GPU, no charge", "If no provider offers the card, the order cancels by itself and you pay nothing."],
-];
 
 const VRAM_STEPS = [
   ["Deposit", "Put in USDG. It goes into a lending vault and stays yours. Take it out whenever you want."],
@@ -46,7 +31,6 @@ export default function Home() {
       <header className="lp-top">
         <a href="/" className="lp-brand" aria-label="Velvet home">
           <Smile />
-          <span>Velvet</span>
         </a>
         <nav>
           <a href="/market">Marketplace</a>
@@ -72,11 +56,7 @@ export default function Home() {
       </header>
 
       <div className="lp-hero">
-        <div className="lp-curtain" aria-hidden="true">
-          {BARS.map((b) => (
-            <i key={b} className={b} />
-          ))}
-        </div>
+        <div className="lp-curtain" aria-hidden="true" />
         <div className="lp-in lp-hero-grid">
           <div>
             <h1>
@@ -100,75 +80,85 @@ export default function Home() {
 
       <div className="lp-in">
         <section id="how" className="lp-sec">
-          <h2>Three steps, then you're on a GPU.</h2>
-          <ol className="lp-steps">
-            {STEPS.map(([t, d]) => (
-              <li key={t}>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </li>
-            ))}
+          <div className="lp-head">
+            <h2>Three steps, then you're on a GPU.</h2>
+            <p>No form, no email and no sales call. A wallet signature signs you in, and nothing is charged until the machine answers.</p>
+          </div>
+          <ol className="lp-how">
+            <li>
+              <div className="vig" aria-hidden="true">
+                <div className="v-amount">
+                  <b>$1.00</b>
+                  <span>USDG</span>
+                </div>
+                <div className="v-btn">Add credit</div>
+              </div>
+              <h3>Add credit</h3>
+              <p>Connect a wallet and add any amount of USDG. A dollar is enough to try it.</p>
+            </li>
+            <li>
+              <div className="vig" aria-hidden="true">
+                <div className="v-row on">
+                  <span>RTX 3090</span>
+                  <b>$0.20</b>
+                </div>
+                <div className="v-row">
+                  <span>A100</span>
+                  <b>$2.07</b>
+                </div>
+                <div className="v-status">
+                  <i className="v-spin" />
+                  Finding a provider
+                </div>
+              </div>
+              <h3>Start</h3>
+              <p>Pick a GPU and what should be on it. A provider takes the order and loads it.</p>
+            </li>
+            <li>
+              <div className="vig" aria-hidden="true">
+                <div className="v-run">
+                  <i />
+                  Running
+                  <span>00:01:08</span>
+                </div>
+                <div className="v-cost">$0.0038</div>
+                <div className="v-btn">Open Jupyter</div>
+              </div>
+              <h3>Open</h3>
+              <p>Open the link and you're in, with the card attached. Press Stop when you're done and keep the credit you didn't use.</p>
+            </li>
           </ol>
         </section>
 
-        <section className="lp-sec lp-split">
+        <section className="lp-sec">
+          <div className="lp-head">
+            <h2>On the market now.</h2>
+            <p>Prices follow the market and update every couple of minutes. You pay in USDG today. NVDA and AMD stock tokens are next.</p>
+          </div>
+          <NowShowing />
+          <a className="lp-btn quiet lp-more" href="/market">
+            See every GPU
+          </a>
+        </section>
+
+        <section id="vram" className="lp-sec lp-vram">
           <div>
-            <h2>It already ran.</h2>
-            <p className="lp-lede">The first rental on Velvet was on 4 December 2026. This is its ticket, and the payment is public.</p>
-            <ul className="lp-facts">
-              {FACTS.map(([t, d]) => (
+            <h2>Next, your yield pays the bill.</h2>
+            <p className="lp-lede">vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
+            <ol className="lp-flow">
+              {VRAM_STEPS.map(([t, d]) => (
                 <li key={t}>
                   <h3>{t}</h3>
                   <p>{d}</p>
                 </li>
               ))}
-            </ul>
-          </div>
-          <div className="lp-ticket">
-            <div className="stub">
-              <span>Admit one</span>
-              <b>RTX 3090</b>
-              <span>24 GB, Jupyter notebook</span>
+            </ol>
+            <div className="lp-notify">
+              <h3>Want in when it opens?</h3>
+              <Notify />
             </div>
-            <dl>
-              <dt>Paid</dt>
-              <dd>$1.00 in USDG</dd>
-              <dt>Ran for</dt>
-              <dd>68 seconds</dd>
-              <dt>Charged</dt>
-              <dd>$0.0038</dd>
-              <dt>Left over</dt>
-              <dd>$0.9962 of credit</dd>
-            </dl>
-            <a href={`${EXPLORER}/tx/${FIRST_PAYMENT}`} target="_blank" rel="noreferrer">
-              See the payment onchain
-            </a>
           </div>
-        </section>
-
-        <section className="lp-sec">
-          <div className="lp-headrow">
-            <h2>On the market now.</h2>
-            <a className="lp-btn quiet" href="/market">
-              See every GPU
-            </a>
-          </div>
-          <NowShowing />
-          <p className="lp-quiet">Prices follow the market and update every couple of minutes. You pay in USDG today. NVDA and AMD stock tokens are next.</p>
-        </section>
-
-        <section id="vram" className="lp-sec">
-          <h2>Next, your yield pays the bill.</h2>
-          <p className="lp-lede">vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
-          <ol className="lp-steps">
-            {VRAM_STEPS.map(([t, d]) => (
-              <li key={t}>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="lp-paper">
+          <div className="lp-calc">
             <div className="box hero-calc calc-wide">
               <div className="box-head">
                 <h2>Your USDG, in GPU hours</h2>
@@ -176,10 +166,6 @@ export default function Home() {
               </div>
               <VramCalc />
             </div>
-          </div>
-          <div className="lp-notify">
-            <h3>Want in when vRAM opens?</h3>
-            <Notify />
           </div>
         </section>
 
@@ -195,6 +181,18 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="lp-sec">
+          <div className="lp-close">
+            <div>
+              <h2>Start with a dollar.</h2>
+              <p>Add it, press start, and stop whenever you like.</p>
+              <a className="lp-btn" href="/market">
+                Rent a GPU
+              </a>
+            </div>
+          </div>
+        </section>
+
         <div className="lp-foot">
           <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
           <span>
@@ -205,11 +203,6 @@ export default function Home() {
           </span>
           <span>vRAM figures are examples, not promises.</span>
         </div>
-      </div>
-      <div className="lp-hem" aria-hidden="true">
-        {BARS.map((b) => (
-          <i key={b} className={b} />
-        ))}
       </div>
     </main>
   );
