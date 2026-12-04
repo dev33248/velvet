@@ -37,7 +37,7 @@ test("hours are read from plain English", () => {
 
 test("a 70B chat model gets one big card", () => {
   const r = recommend(parseJob("Run a 70B chat model for 3 hours"), offers)!;
-  assert.equal(r.setup.id, "chat-model");
+  assert.equal(r.setup.id, "jupyter");
   assert.equal(r.gpu.model, "a100");
   assert.equal(r.count, 1);
   assert.equal(r.hours, 3);

@@ -64,7 +64,7 @@ export function parseJob(text: string): Job {
   if (/sdxl|stable diffusion|image|picture|art\b|comfy/.test(t)) return { setup: "image-gen", hours, wantsModel, memoryGb: 16, why: "Image models like SDXL run well with 16 GB of GPU memory." };
   if (b !== undefined || /llm|llama|mistral|qwen|deepseek|gemma|chat ?bot|chat model|inference|ollama|vllm/.test(t)) {
     const size = b ?? 8;
-    return { setup: "chat-model", hours, wantsModel, memoryGb: Math.ceil(size * 0.75 + 4), why: `A ${size}B model in its compressed form needs about ${Math.ceil(size * 0.75 + 4)} GB of GPU memory.` };
+    return { setup: "jupyter", hours, wantsModel, memoryGb: Math.ceil(size * 0.75 + 4), why: `A ${size}B model in its compressed form needs about ${Math.ceil(size * 0.75 + 4)} GB of GPU memory.` };
   }
   if (/jupyter|notebook|data science|pytorch|tensorflow|kaggle/.test(t)) return { setup: "jupyter", hours, wantsModel, memoryGb: 16, why: "16 GB of GPU memory covers most notebook work." };
   if (/desktop|blender|render|game|gaming|windows/.test(t)) return { setup: "desktop", hours, wantsModel, memoryGb: 24, why: "Rendering and desktop work run smoothly with 24 GB of GPU memory." };
