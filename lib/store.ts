@@ -41,6 +41,14 @@ export const SCHEMA = [
      created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE UNIQUE INDEX IF NOT EXISTS ledger_ref ON ledger (kind, ref) WHERE ref IS NOT NULL`,
   `CREATE INDEX IF NOT EXISTS ledger_wallet ON ledger (wallet, id DESC)`,
+  // Real rentals: what Akash knows about the machine, how to get in, a short
+  // note for the customer, and a short hold so two requests don't act at once.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS akash jsonb`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS akash_closed boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS access text`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS note text`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS busy_until timestamptz`,
+  `CREATE TABLE IF NOT EXISTS locks (name text PRIMARY KEY, until timestamptz NOT NULL)`,
 ];
 
 export async function migrate(sql: Sql) {
@@ -88,17 +96,78 @@ export async function createMachine(sql: Sql, m: NewMachine): Promise<Row> {
 }
 
 // The clock starts here, when the machine is actually up.
-export async function markRunning(sql: Sql, id: string, now: Date, url: string | null = null, dseq: string | null = null) {
+export async function markRunning(sql: Sql, id: string, now: Date, url: string | null = null, dseq: string | null = null, access: string | null = null) {
   const r = await sql(
-    `UPDATE machines SET status = 'running', started_at = $2, billed_until = $2, url = $3, akash_dseq = $4
+    `UPDATE machines SET status = 'running', started_at = $2, billed_until = $2, url = $3, akash_dseq = $4, access = $5, note = NULL
      WHERE id = $1 AND status = 'starting' RETURNING *`,
-    [id, now.toISOString(), url, dseq],
+    [id, now.toISOString(), url, dseq, access],
   );
   return r[0] ?? null;
 }
 
-export async function markFailed(sql: Sql, id: string, now: Date) {
-  await sql(`UPDATE machines SET status = 'failed', stopped_at = $2 WHERE id = $1 AND status = 'starting'`, [id, now.toISOString()]);
+export async function markFailed(sql: Sql, id: string, now: Date, note: string | null = null) {
+  await sql(`UPDATE machines SET status = 'failed', stopped_at = $2, note = $3 WHERE id = $1 AND status = 'starting'`, [id, now.toISOString(), note]);
+}
+
+// Saves what Akash knows about a machine, and optionally a note for the customer.
+export async function setAkash(sql: Sql, id: string, akash: unknown, note?: string) {
+  await sql(`UPDATE machines SET akash = $2::jsonb, akash_dseq = $3, note = coalesce($4, note) WHERE id = $1`, [
+    id,
+    JSON.stringify(akash),
+    (akash as { dseq?: string })?.dseq ?? null,
+    note ?? null,
+  ]);
+}
+
+export async function setNote(sql: Sql, id: string, note: string) {
+  await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
+}
+
+export async function markClosed(sql: Sql, id: string) {
+  await sql(`UPDATE machines SET akash_closed = true WHERE id = $1`, [id]);
+}
+
+// Takes a short hold on one machine. Returns the row, or null when another
+// request already holds it.
+export async function claim(sql: Sql, id: string, now: Date, seconds: number): Promise<Row | null> {
+  const r = await sql(
+    `UPDATE machines SET busy_until = $3 WHERE id = $1 AND (busy_until IS NULL OR busy_until < $2) RETURNING *`,
+    [id, now.toISOString(), new Date(now.getTime() + seconds * 1000).toISOString()],
+  );
+  return r[0] ?? null;
+}
+
+export async function release(sql: Sql, id: string) {
+  await sql(`UPDATE machines SET busy_until = NULL WHERE id = $1`, [id]);
+}
+
+// A named lock shared by every server instance. It expires by itself, so a
+// crashed request can't hold it forever.
+export async function lock(sql: Sql, name: string, now: Date, seconds: number): Promise<boolean> {
+  const r = await sql(
+    `INSERT INTO locks (name, until) VALUES ($1, $3)
+     ON CONFLICT (name) DO UPDATE SET until = $3 WHERE locks.until < $2 RETURNING name`,
+    [name, now.toISOString(), new Date(now.getTime() + seconds * 1000).toISOString()],
+  );
+  return r.length === 1;
+}
+
+export async function unlock(sql: Sql, name: string) {
+  await sql(`UPDATE locks SET until = to_timestamp(0) WHERE name = $1`, [name]);
+}
+
+export async function machine(sql: Sql, id: string, wallet?: string): Promise<Row | null> {
+  const r = wallet ? await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2`, [id, w(wallet)]) : await sql(`SELECT * FROM machines WHERE id = $1`, [id]);
+  return r[0] ?? null;
+}
+
+export async function startingMachines(sql: Sql): Promise<Row[]> {
+  return sql(`SELECT * FROM machines WHERE status = 'starting' ORDER BY created_at`);
+}
+
+// Machines that are over on our side but may still be rented on Akash.
+export async function unclosedMachines(sql: Sql): Promise<Row[]> {
+  return sql(`SELECT * FROM machines WHERE status IN ('stopped','failed') AND akash_dseq IS NOT NULL AND NOT akash_closed ORDER BY created_at LIMIT 20`);
 }
 
 // Charges a running machine for the seconds since it was last charged.
@@ -160,7 +229,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url,
+    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
     [w(wallet)],

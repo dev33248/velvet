@@ -1,0 +1,271 @@
+// Renting and closing real machines on Akash. Server only.
+//
+// A launch is split into short steps so no single request has to wait for
+// the whole thing: deploy() places the order, advance() takes the best offer
+// and hands the provider the setup, then keeps checking until the machine
+// answers. close() ends the rental and returns the unused deposit.
+import https from "node:https";
+import {
+  ACT_DENOM,
+  JwtTokenManager,
+  createChainNodeSDK,
+  createStargateClient,
+  generateManifest,
+  generateManifestVersion,
+  manifestToSortedJSON,
+  type SDLInput,
+} from "@akashnetwork/chain-sdk";
+import { Secp256k1HdWallet } from "@cosmjs/amino";
+import type { SetupId } from "./catalog";
+
+// Public endpoints from github.com/akash-network/net (mainnet/meta.json).
+const list = (v: string | undefined, d: string[]) => (v ? v.split(",").map((x) => x.trim()) : d);
+const RPCS = () =>
+  list(process.env.AKASH_RPC, ["https://rpc.akt.dev/rpc", "https://rpc.akashnet.net:443", "https://akash-rpc.publicnode.com:443", "https://akash-rpc.polkachu.com:443"]);
+const GRPCS = () => list(process.env.AKASH_GRPC, ["https://akash-grpc.publicnode.com:443", "https://akash.lavenderfive.com:443"]);
+
+const BLOCKS_PER_HOUR = 590; // Akash makes a block about every 6.1 seconds
+const MIN_DEPOSIT = 5_000_000; // Akash's minimum, 5 ACT
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// What each ready setup runs. Only setups listed here can be launched.
+interface Image {
+  image: string;
+  port: number;
+  env?: (secret: string) => string[];
+  path?: (secret: string) => string; // added to the address the customer opens
+  access: (secret: string) => string; // one plain line on how to get in
+}
+export const IMAGES: Partial<Record<SetupId, Image>> = {
+  jupyter: {
+    image: "quay.io/jupyter/pytorch-notebook:cuda12-latest",
+    port: 8888,
+    env: (s) => [`JUPYTER_TOKEN=${s}`],
+    path: (s) => `/lab?token=${s}`,
+    access: () => "The link signs you in. Don't share it.",
+  },
+  "chat-model": {
+    image: "ghcr.io/open-webui/open-webui:ollama",
+    port: 8080,
+    access: () => "Create the first account when it opens. That account owns the machine.",
+  },
+  desktop: {
+    image: "lscr.io/linuxserver/webtop:ubuntu-xfce",
+    port: 3000,
+    env: (s) => ["CUSTOM_USER=velvet", `PASSWORD=${s}`],
+    access: (s) => `Sign in as velvet with the password ${s}`,
+  },
+};
+export const canLaunch = (setup: string): boolean => setup in IMAGES;
+
+export interface LaunchSpec {
+  setup: SetupId;
+  model: string; // Akash GPU model id, "" for a machine with no GPU (tests only)
+  count: number;
+  maxUsdPerHour: number; // the most we will pay providers for the whole machine
+  secret: string;
+}
+export interface AkashState {
+  spec: LaunchSpec;
+  dseq: string;
+  stage: "deployed" | "leased";
+  provider?: string;
+  host?: string;
+  gseq?: number;
+  oseq?: number;
+  at: number; // when the order was placed, ms
+}
+
+export function buildSdl(spec: LaunchSpec): SDLInput {
+  const img = IMAGES[spec.setup];
+  if (!img) throw new Error(`The ${spec.setup} setup can't be launched yet.`);
+  const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * 1_000_000) / BLOCKS_PER_HOUR));
+  const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model }] } } } } : {};
+  return {
+    version: "2.0",
+    services: {
+      app: {
+        image: img.image,
+        ...(img.env ? { env: img.env(spec.secret) } : {}),
+        expose: [{ port: img.port, as: 80, to: [{ global: true }] }],
+      },
+    },
+    profiles: {
+      compute: {
+        app: {
+          resources: {
+            cpu: { units: spec.model ? 4 * spec.count : 1 },
+            memory: { size: spec.model ? `${16 * spec.count}Gi` : "2Gi" },
+            storage: [{ size: spec.model ? "60Gi" : "10Gi" }],
+            ...gpu,
+          },
+        },
+      },
+      placement: { dcloud: { pricing: { app: { denom: ACT_DENOM, amount: perBlock } } } },
+    },
+    deployment: { app: { dcloud: { profile: "app", count: 1 } } },
+  } as unknown as SDLInput;
+}
+
+async function manifest(spec: LaunchSpec) {
+  const built = generateManifest(buildSdl(spec));
+  if (!built.ok) throw new Error(`Akash rejected the machine description: ${JSON.stringify(built.value)}`);
+  return { ...built.value, hash: await generateManifestVersion(built.value.groups) };
+}
+
+type Sdk = ReturnType<typeof createChainNodeSDK>;
+let cached: Promise<{ sdk: Sdk; owner: string; wallet: Secp256k1HdWallet }> | null = null;
+
+// Connects once per server instance, using the first endpoints that answer.
+export function client() {
+  cached ??= connect().catch((e) => {
+    cached = null;
+    throw e;
+  });
+  return cached;
+}
+
+async function connect() {
+  const mnemonic = process.env.AKASH_MNEMONIC;
+  if (!mnemonic) throw new Error("AKASH_MNEMONIC is not set.");
+  const wallet = await Secp256k1HdWallet.fromMnemonic(mnemonic, { prefix: "akash" });
+  const [{ address: owner }] = await wallet.getAccounts();
+  let rpc = "";
+  for (const u of RPCS()) {
+    try {
+      const r = await fetch(`${u.replace(/\/$/, "")}/status`, { signal: AbortSignal.timeout(6000), cache: "no-store" });
+      if ((await r.json())?.result?.node_info?.network) {
+        rpc = u;
+        break;
+      }
+    } catch {}
+  }
+  if (!rpc) throw new Error("None of the Akash RPC endpoints answered.");
+  for (const u of GRPCS()) {
+    try {
+      const sdk = createChainNodeSDK({ query: { baseUrl: u }, tx: { signer: createStargateClient({ baseUrl: rpc, signerMnemonic: mnemonic }) } });
+      await sdk.cosmos.bank.v1beta1.getBalance({ address: owner, denom: ACT_DENOM });
+      return { sdk, owner, wallet };
+    } catch {}
+  }
+  throw new Error("None of the Akash gRPC endpoints answered.");
+}
+
+// How much compute credit Velvet's own Akash wallet holds, in dollars.
+export async function actBalanceUsd(): Promise<number> {
+  const { sdk, owner } = await client();
+  const r = await sdk.cosmos.bank.v1beta1.getBalance({ address: owner, denom: ACT_DENOM });
+  return Number(r.balance?.amount ?? "0") / 1_000_000;
+}
+
+// Places the order. depositUsd is how much to set aside for the rental; the
+// unused part comes back when the machine is closed.
+export async function deploy(spec: LaunchSpec, depositUsd: number): Promise<AkashState> {
+  const { sdk, owner } = await client();
+  const { groupSpecs, hash } = await manifest(spec);
+  const deposit = Math.max(MIN_DEPOSIT, Math.round(depositUsd * 1_000_000));
+  const latest = await sdk.cosmos.base.tendermint.v1beta1.getLatestBlock({});
+  const dseq = latest.block!.header!.height;
+  await sdk.akash.deployment.v1beta4.createDeployment({
+    id: { owner, dseq },
+    groups: groupSpecs,
+    hash,
+    deposit: { amount: { denom: ACT_DENOM, amount: String(deposit) }, sources: [1] },
+    reclamation: undefined,
+  });
+  return { spec, dseq: dseq.toString(), stage: "deployed", at: Date.now() };
+}
+
+// Providers use self-signed certificates, so the usual check is off here.
+// The request is signed for one provider and carries nothing reusable.
+function providerRequest(method: string, url: string, token: string, body?: string): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      url,
+      {
+        method,
+        rejectUnauthorized: false,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(body ? { "Content-Length": Buffer.byteLength(body) } : {}) },
+        timeout: 20000,
+      },
+      (res) => {
+        let text = "";
+        res.on("data", (c) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, text }));
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("The provider took too long to answer.")));
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+async function token(wallet: Secp256k1HdWallet, owner: string) {
+  const now = Math.floor(Date.now() / 1000);
+  return new JwtTokenManager(wallet).generateToken({ iss: owner, iat: now, nbf: now, exp: now + 600, version: "v1", leases: { access: "full" } });
+}
+
+export type Step =
+  | { state: AkashState; ready: false; waiting: string }
+  | { state: AkashState; ready: true; url: string; access: string };
+
+// Moves a launch forward by one step. Call it every few seconds until ready.
+export async function advance(state: AkashState): Promise<Step> {
+  const { sdk, owner, wallet } = await client();
+  const dseq = BigInt(state.dseq);
+
+  if (state.stage === "deployed") {
+    const { bids } = await sdk.akash.market.v1beta5.getBids({ filters: { owner, dseq, gseq: 0, oseq: 0, provider: "", state: "open", bseq: 0 } });
+    if (!bids.length) return { state, ready: false, waiting: "Waiting for a provider to offer this GPU." };
+    const best = bids.map((b) => b.bid!).sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
+    const bidId = best.id!;
+    await sdk.akash.market.v1beta5.createLease({ bidId });
+    const { provider } = await sdk.akash.provider.v1beta4.getProvider({ owner: bidId.provider });
+    const host = provider!.hostUri.replace(/\/$/, "");
+    const next: AkashState = { ...state, stage: "leased", provider: bidId.provider, host, gseq: bidId.gseq, oseq: bidId.oseq };
+    const { groups } = await manifest(state.spec);
+    let put = { status: 0, text: "" };
+    for (let i = 0; i < 3 && put.status !== 200 && put.status !== 201 && put.status !== 204; i++) {
+      if (i) await sleep(3000);
+      put = await providerRequest("PUT", `${host}/deployment/${state.dseq}/manifest`, await token(wallet, owner), manifestToSortedJSON(groups)).catch((e) => ({ status: 0, text: String(e) }));
+    }
+    if (put.status >= 300 || put.status === 0) throw new Error(`The provider refused the setup (${put.status} ${put.text.slice(0, 160)}).`);
+    return { state: next, ready: false, waiting: "Provider found. Loading your setup onto the machine." };
+  }
+
+  const st = await providerRequest("GET", `${state.host}/lease/${state.dseq}/${state.gseq}/${state.oseq}/status`, await token(wallet, owner));
+  if (st.status === 200) {
+    const app = JSON.parse(st.text)?.services?.app;
+    const uri: string | undefined = app?.uris?.[0];
+    if (app && app.available >= 1 && uri) {
+      const img = IMAGES[state.spec.setup]!;
+      // The provider says it's up; make sure the setup itself answers before the clock starts.
+      const live = await fetch(`http://${uri}/`, { redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" }).then(
+        (r) => r.status < 500,
+        () => false,
+      );
+      if (live) return { state, ready: true, url: `http://${uri}${img.path ? img.path(state.spec.secret) : ""}`, access: img.access(state.spec.secret) };
+    }
+  }
+  return { state, ready: false, waiting: "Loading your setup onto the machine. Big setups take a few minutes." };
+}
+
+// Ends the rental. Safe to call twice: a rental that's already closed is fine.
+export async function close(dseq: string): Promise<void> {
+  const { sdk, owner } = await client();
+  try {
+    await sdk.akash.deployment.v1beta4.closeDeployment({ id: { owner, dseq: BigInt(dseq) } });
+  } catch (e) {
+    if (!(await isOpen(dseq).catch(() => true))) return;
+    throw e;
+  }
+}
+
+// Whether Akash still has this rental running. It closes by itself when the
+// deposit runs out.
+export async function isOpen(dseq: string): Promise<boolean> {
+  const { sdk, owner } = await client();
+  const r = await sdk.akash.deployment.v1beta4.getDeployment({ id: { owner, dseq: BigInt(dseq) } });
+  return r.deployment?.state === 1;
+}

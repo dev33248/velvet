@@ -1,0 +1,110 @@
+// Ties the Akash steps to the billing records: place the order, move it
+// forward, and close it. Used by the machines route and the sweep.
+import { randomBytes } from "node:crypto";
+import { actBalanceUsd, advance, close, deploy, isOpen, type AkashState, type LaunchSpec } from "./akash";
+import type { SetupId } from "./catalog";
+import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql } from "./store";
+
+const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
+const MAX_DEPOSIT_USD = 50; // the most set aside on Akash for one rental
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// Velvet signs every Akash transaction with one wallet, and a wallet can only
+// send one at a time. This makes the transactions take turns.
+async function oneAtATime<T>(sql: Sql, run: () => Promise<T>): Promise<T> {
+  for (let i = 0; i < 16; i++) {
+    if (await lock(sql, "akash", new Date(), 45)) {
+      try {
+        return await run();
+      } finally {
+        await unlock(sql, "akash");
+      }
+    }
+    await sleep(1500);
+  }
+  throw new Error("Akash is busy with other orders.");
+}
+
+export class Capacity extends Error {}
+
+// Places the order on Akash for a machine that was just created.
+export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number): Promise<void> {
+  const spec: LaunchSpec = {
+    setup: m.setup as SetupId,
+    model: m.gpu_model,
+    count: m.gpu_count,
+    maxUsdPerHour: akashUsdPerHour * m.gpu_count * 1.1,
+    secret: randomBytes(12).toString("hex"),
+  };
+  try {
+    const have = await actBalanceUsd();
+    // Set aside enough to cover the customer's whole balance, within what we hold.
+    const deposit = Math.min(MAX_DEPOSIT_USD, Math.max(5, balanceUsd), have - 0.5);
+    if (deposit < 5) throw new Capacity("We're at capacity right now. Try again a little later.");
+    const state = await oneAtATime(sql, () => deploy(spec, deposit));
+    await setAkash(sql, m.id, state, "Order placed. Waiting for a provider to offer this GPU.");
+  } catch (e) {
+    console.error("launch failed", m.id, e);
+    await markFailed(sql, m.id, new Date(), e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged.");
+    throw e;
+  }
+}
+
+// Ends the Akash rental for a machine that's over. Returns false when it
+// couldn't be closed, so the sweep tries again.
+export async function shut(sql: Sql, m: Row): Promise<boolean> {
+  if (!m.akash_dseq) return true;
+  try {
+    await oneAtATime(sql, () => close(m.akash_dseq));
+    await markClosed(sql, m.id);
+    return true;
+  } catch (e) {
+    console.error("close failed", m.id, m.akash_dseq, e);
+    return false;
+  }
+}
+
+// Moves one starting machine forward. Safe to call from several places.
+export async function step(sql: Sql, id: string): Promise<void> {
+  const m = await claim(sql, id, new Date(), 50);
+  if (!m) return;
+  try {
+    if (m.status !== "starting") return;
+    const state = m.akash as AkashState | null;
+    const fail = async (note: string) => {
+      await markFailed(sql, id, new Date(), note);
+      await shut(sql, m);
+    };
+    if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
+    if (Date.now() - state.at > START_LIMIT_MS) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
+    try {
+      const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state)) : await advance(state);
+      if (!r.ready) return void (await setAkash(sql, id, r.state, r.waiting));
+      await setAkash(sql, id, r.state);
+      // If the customer stopped it while it was loading, don't leave it rented.
+      if (!(await markRunning(sql, id, new Date(), r.url, state.dseq, r.access))) await shut(sql, m);
+    } catch (e) {
+      console.error("advance failed", id, e);
+      // A provider that accepted the order and then refused the setup won't recover.
+      if (/refused the setup/.test(text(e))) await fail("The provider couldn't run this setup, so we cancelled it. You weren't charged. Try again.");
+    }
+  } finally {
+    await release(sql, id);
+  }
+}
+
+// Stops billing and ends the rental.
+export async function halt(sql: Sql, id: string, wallet?: string, note?: string): Promise<Row | null> {
+  const m = await stop(sql, id, new Date(), wallet);
+  if (!m) return null;
+  if (note) await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
+  await shut(sql, m);
+  return m;
+}
+
+// True when Akash has ended a rental we still think is running.
+export async function gone(m: Row): Promise<boolean> {
+  if (!m.akash_dseq) return false;
+  return !(await isOpen(m.akash_dseq).catch(() => true));
+}
