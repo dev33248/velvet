@@ -1,7 +1,11 @@
 /* The landing page. Everything here is scoped under .lp so it can't leak
    into the marketplace or My machines. */
 
+@font-face { font-family: "Outfit"; src: url("/fonts/Outfit.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
 .lp {
+  --sans: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--sans);
   --stage: #040405;
   --raised: #0c0c10;
   --lift: #15151b;
@@ -9,12 +13,12 @@
   --mute: #8d8e9b;
   --rule: rgba(255, 255, 255, 0.1);
   --go: #e6e619;
-  --disp: "Sora", -apple-system, "Segoe UI", sans-serif;
+  --disp: var(--sans);
   background: var(--stage);
   color: var(--paper);
-  min-height: 125vh;
+  min-height: 134vh;
   overflow-x: clip;
-  zoom: 0.8; /* the whole page is drawn at 80% */
+  zoom: 0.75; /* the whole page is drawn at 75% */
 }
 .lp ::selection { background: var(--go); color: var(--stage); }
 .lp :focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
@@ -45,8 +49,8 @@
 @keyframes lp-in { from { opacity: 0; transform: translateY(16px); } }
 
 .lp-hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 72px; align-items: end; animation: lp-in 0.9s 0.85s ease-out both; }
-.lp h1 { margin: 0 0 30px; font-weight: 300; font-size: clamp(60px, 9.6vw, 160px); line-height: 0.94; letter-spacing: -0.06em; }
-.lp-hero-grid > div:first-child > p { margin: 0 0 36px; max-width: 30em; font-size: 21px; line-height: 1.55; color: #cfcfd6; }
+.lp h1 { margin: 0 0 30px; font-weight: 500; font-size: clamp(60px, 9.6vw, 160px); line-height: 0.98; letter-spacing: -0.04em; }
+.lp-hero-grid > div:first-child > p { margin: 0 0 36px; max-width: 30em; font-size: 24px; line-height: 1.55; color: #cfcfd6; }
 .lp-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .lp-btn, .lp .pill { display: inline-block; background: var(--go); color: #040405; border: 1.5px solid var(--go); border-radius: 999px; padding: 16px 30px; font-size: 17px; font-weight: 700; box-shadow: none; transition: background 0.15s, color 0.15s, border-color 0.15s; }
 .lp-btn:hover, .lp .pill:hover { background: var(--paper); border-color: var(--paper); transform: none; box-shadow: none; }
@@ -55,10 +59,10 @@
 
 .lp-meter { background: var(--raised); border: 1px solid var(--rule); border-radius: 28px; padding: 30px 32px 28px; }
 .lp-meter p { margin: 0; font-size: 16px; color: var(--mute); }
-.lp-time, .lp-cost { line-height: 0.95; letter-spacing: -0.05em; white-space: nowrap; }
-.lp-time .d, .lp-cost .d { display: inline-block; width: 0.64em; text-align: center; }
-.lp-time { font-size: 54px; font-weight: 300; margin: 6px 0 24px; color: var(--paper); }
-.lp-cost { font-size: clamp(64px, 6.8vw, 104px); font-weight: 300; color: var(--go); margin: 8px 0 28px; }
+.lp-time, .lp-cost { line-height: 0.95; letter-spacing: -0.03em; white-space: nowrap; }
+.lp-time .d, .lp-cost .d { display: inline-block; width: 0.6em; text-align: center; }
+.lp-time { font-size: 56px; font-weight: 400; margin: 6px 0 24px; color: var(--paper); }
+.lp-cost { font-size: clamp(68px, 7.2vw, 112px); font-weight: 500; color: var(--go); margin: 8px 0 28px; }
 .lp-picks { display: flex; gap: 8px; flex-wrap: wrap; }
 .lp-picks button { display: grid; gap: 2px; text-align: left; background: none; border: 1px solid var(--rule); border-radius: 14px; padding: 10px 14px; color: var(--paper); font-size: 15px; font-weight: 600; transition: border-color 0.15s; }
 .lp-picks button span { font-size: 13px; font-weight: 400; color: var(--mute); }
@@ -68,9 +72,9 @@
 
 /* Sections */
 .lp-sec { padding: 190px 0 0; scroll-margin-top: 20px; }
-.lp h2 { margin: 0; font-weight: 300; font-size: clamp(40px, 5.6vw, 92px); line-height: 1; letter-spacing: -0.055em; max-width: 10em; }
+.lp h2 { margin: 0; font-weight: 500; font-size: clamp(40px, 5.6vw, 92px); line-height: 1.02; letter-spacing: -0.035em; max-width: 10em; }
 .lp-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 72px; align-items: end; margin-bottom: 56px; }
-.lp-head p, .lp-lede { margin: 0; font-size: 19px; line-height: 1.6; color: var(--mute); max-width: 30em; }
+.lp-head p, .lp-lede { margin: 0; font-size: 21px; line-height: 1.6; color: var(--mute); max-width: 30em; }
 .lp-lede { margin: 26px 0 0; }
 .lp-more { margin-top: 28px; }
 
@@ -78,14 +82,14 @@
 .lp-how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: s; }
 .lp-how li { counter-increment: s; background: var(--raised); border: 1px solid var(--rule); border-radius: 28px; padding: 14px 14px 32px; }
 .lp-how h3 { margin: 26px 18px 8px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 12px; }
-.lp-how h3::before { content: counter(s); font-family: var(--disp); font-weight: 400; font-size: 24px; color: var(--c); }
+.lp-how h3::before { content: counter(s); font-family: var(--disp); font-weight: 500; font-size: 24px; color: var(--c); }
 .lp-how p { margin: 0 18px; font-size: 16.5px; line-height: 1.6; color: var(--mute); }
 .lp-how li:nth-child(1) { --c: #e6e619; }
 .lp-how li:nth-child(2) { --c: #19e0e6; }
 .lp-how li:nth-child(3) { --c: #2ee02e; }
 .vig { height: 240px; border-radius: 18px; background: var(--stage); border: 1px solid var(--rule); border-top: 4px solid var(--c); padding: 22px; display: grid; align-content: center; gap: 12px; font-size: 15px; }
 .v-amount { display: flex; align-items: baseline; justify-content: space-between; background: var(--lift); border-radius: 14px; padding: 16px 18px; }
-.v-amount b { font-size: 44px; font-weight: 300; letter-spacing: -0.05em; line-height: 1; }
+.v-amount b { font-size: 46px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
 .v-amount span { color: var(--mute); font-weight: 600; }
 .v-btn { background: var(--c); color: #040405; font-weight: 700; text-align: center; border-radius: 999px; padding: 12px; }
 .v-row { display: flex; justify-content: space-between; background: var(--lift); border: 1px solid transparent; border-radius: 12px; padding: 12px 16px; color: var(--mute); }
@@ -97,7 +101,7 @@
 .v-run { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 .v-run i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); }
 .v-run span { margin-left: auto; color: var(--mute); font-variant-numeric: tabular-nums; }
-.v-cost { font-size: 60px; font-weight: 300; letter-spacing: -0.05em; line-height: 1; }
+.v-cost { font-size: 62px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
 
 /* Live prices */
 .lp-board { background: var(--raised); border: 1px solid var(--rule); border-radius: 28px; padding: 10px 14px 14px; }
@@ -113,7 +117,7 @@
 .lp-board b i { width: 9px; height: 9px; border-radius: 50%; background: #3a3a44; }
 .lp-board b i.on { background: #2ee02e; box-shadow: 0 0 10px #2ee02e; }
 .lp-board span { font-size: 17px; color: var(--mute); font-variant-numeric: tabular-nums; }
-.lp-board em { font-style: normal; font-size: 42px; font-weight: 300; letter-spacing: -0.05em; line-height: 1; }
+.lp-board em { font-style: normal; font-size: 44px; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
 .lp-board a:hover em { color: var(--go); }
 .lp-quiet { margin: 0; padding: 30px 22px; font-size: 17px; color: var(--mute); }
 
@@ -148,7 +152,7 @@
 .lp-calc .presets button, .lp-calc .rate button { background: none; border: 1px solid var(--rule); color: var(--paper); }
 .lp-calc .presets button[aria-pressed="true"] { background: var(--paper); color: #040405; border-color: var(--paper); }
 .lp-calc .c-out { background: #000; border-top: 1px solid var(--rule); padding: 24px; }
-.lp-calc .c-out .big { font-family: var(--disp); font-weight: 300; font-size: 92px; letter-spacing: -0.055em; line-height: 0.95; }
+.lp-calc .c-out .big { font-family: var(--disp); font-weight: 500; font-size: 96px; letter-spacing: -0.035em; line-height: 0.95; }
 .lp-calc .tabs button { border-width: 1px; border-color: var(--rule); }
 .lp-calc .fine { color: var(--mute); }
 
@@ -175,7 +179,7 @@
 .lp-foot a { text-decoration: underline; }
 
 @media (max-width: 900px) {
-  .lp { zoom: 0.9; min-height: 112vh; }
+  .lp { zoom: 0.88; min-height: 114vh; }
   .lp-top { padding: 12px 18px; gap: 14px; }
   .lp-top nav { display: none; }
   .lp-top .wallet { margin-left: auto; }
