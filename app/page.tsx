@@ -1,5 +1,5 @@
 import "./landing.css";
-import { Meter, NowShowing } from "@/components/Landing";
+import { Meter, NowShowing, Reveal, Steps } from "@/components/Landing";
 import { VramCalc } from "@/components/Live";
 import { Notify } from "@/components/Notify";
 import { Smile } from "@/components/Smile";
@@ -28,6 +28,7 @@ const FAQ = [
 export default function Home() {
   return (
     <main className="lp">
+      <Reveal />
       <header className="lp-top">
         <a href="/" className="lp-brand" aria-label="Velvet home">
           <Smile />
@@ -56,13 +57,18 @@ export default function Home() {
       </header>
 
       <div className="lp-hero">
-        <div className="lp-curtain" aria-hidden="true" />
+        <div className="lp-curtain" aria-hidden="true">
+          <i />
+        </div>
         <div className="lp-in lp-hero-grid">
           <div>
             <h1>
-              GPUs by
-              <br />
-              the second.
+              <span>
+                <b>GPUs by</b>
+              </span>
+              <span>
+                <b>the second.</b>
+              </span>
             </h1>
             <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
             <div className="lp-cta">
@@ -78,71 +84,38 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="lp-in">
-        <section id="how" className="lp-sec">
-          <div className="lp-head">
+      <div id="how" className="lp-band alt">
+        <div className="lp-in">
+          <i className="lp-rule" data-rv />
+          <div className="lp-head" data-rv>
             <h2>Three steps, then you're on a GPU.</h2>
             <p>No form, no email and no sales call. A wallet signature signs you in, and nothing is charged until the machine answers.</p>
           </div>
-          <ol className="lp-how">
-            <li>
-              <div className="vig" aria-hidden="true">
-                <div className="v-amount">
-                  <b>$1.00</b>
-                  <span>USDG</span>
-                </div>
-                <div className="v-btn">Add credit</div>
-              </div>
-              <h3>Add credit</h3>
-              <p>Connect a wallet and add any amount of USDG. A dollar is enough to try it.</p>
-            </li>
-            <li>
-              <div className="vig" aria-hidden="true">
-                <div className="v-row on">
-                  <span>RTX 3090</span>
-                  <b>$0.20</b>
-                </div>
-                <div className="v-row">
-                  <span>A100</span>
-                  <b>$2.07</b>
-                </div>
-                <div className="v-status">
-                  <i className="v-spin" />
-                  Finding a provider
-                </div>
-              </div>
-              <h3>Start</h3>
-              <p>Pick a GPU and what should be on it. A provider takes the order and loads it.</p>
-            </li>
-            <li>
-              <div className="vig" aria-hidden="true">
-                <div className="v-run">
-                  <i />
-                  Running
-                  <span>00:01:08</span>
-                </div>
-                <div className="v-cost">$0.0038</div>
-                <div className="v-btn">Open Jupyter</div>
-              </div>
-              <h3>Open</h3>
-              <p>Open the link and you're in, with the card attached. Press Stop when you're done and keep the credit you didn't use.</p>
-            </li>
-          </ol>
-        </section>
+          <Steps />
+        </div>
+      </div>
 
-        <section className="lp-sec">
-          <div className="lp-head">
+      <div className="lp-band">
+        <div className="lp-in">
+          <i className="lp-rule" data-rv />
+          <div className="lp-head" data-rv>
             <h2>On the market now.</h2>
             <p>Prices follow the market and update every couple of minutes. You pay in USDG today. NVDA and AMD stock tokens are next.</p>
           </div>
-          <NowShowing />
-          <a className="lp-btn quiet lp-more" href="/market">
+          <div data-rv>
+            <NowShowing />
+          </div>
+          <a className="lp-btn quiet lp-more" href="/market" data-rv>
             See every GPU
           </a>
-        </section>
+        </div>
+      </div>
 
-        <section id="vram" className="lp-sec lp-vram">
-          <div>
+      <div id="vram" className="lp-band alt">
+        <div className="lp-in">
+          <i className="lp-rule" data-rv />
+          <div className="lp-vram">
+          <div data-rv>
             <h2>Next, your yield pays the bill.</h2>
             <p className="lp-lede">vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
             <ol className="lp-flow">
@@ -158,7 +131,7 @@ export default function Home() {
               <Notify />
             </div>
           </div>
-          <div className="lp-calc">
+          <div className="lp-calc" data-rv style={{ ["--d" as string]: "0.15s" }}>
             <div className="box hero-calc calc-wide">
               <div className="box-head">
                 <h2>Your USDG, in GPU hours</h2>
@@ -167,11 +140,16 @@ export default function Home() {
               <VramCalc />
             </div>
           </div>
-        </section>
+          </div>
+        </div>
+      </div>
 
-        <section id="faq" className="lp-sec lp-faq">
-          <h2>Questions.</h2>
-          <div>
+      <div id="faq" className="lp-band">
+        <div className="lp-in">
+          <i className="lp-rule" data-rv />
+          <div className="lp-faq">
+          <h2 data-rv>Questions.</h2>
+          <div data-rv style={{ ["--d" as string]: "0.1s" }}>
             {FAQ.map(([q, a]) => (
               <details key={q}>
                 <summary>{q}</summary>
@@ -179,10 +157,13 @@ export default function Home() {
               </details>
             ))}
           </div>
-        </section>
+          </div>
+        </div>
+      </div>
 
-        <section className="lp-sec">
-          <div className="lp-close">
+      <div className="lp-band last">
+        <div className="lp-in">
+          <div className="lp-close" data-rv>
             <div>
               <h2>Start with a dollar.</h2>
               <p>Add it, press start, and stop whenever you like.</p>
@@ -191,8 +172,10 @@ export default function Home() {
               </a>
             </div>
           </div>
-        </section>
+        </div>
+      </div>
 
+      <div className="lp-in">
         <div className="lp-foot">
           <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
           <span>
