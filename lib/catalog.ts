@@ -1,6 +1,6 @@
-// The five ready setups a customer can launch. The image names are filled in
+// The setups a customer can launch. The image names are filled in
 // when the Akash deploy step is wired up.
-export type SetupId = "chat-model" | "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop";
+export type SetupId = "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop";
 
 export interface Setup {
   id: SetupId;
@@ -10,7 +10,6 @@ export interface Setup {
 }
 
 export const SETUPS: Record<SetupId, Setup> = {
-  "chat-model": { id: "chat-model", name: "Chat model server", blurb: "A chat page and API for open models you pick.", ready: true },
   "image-gen": { id: "image-gen", name: "Image generator", blurb: "A web page for making images.", ready: false },
   jupyter: { id: "jupyter", name: "Jupyter notebook", blurb: "A notebook in your browser with the GPU attached.", ready: true },
   "ubuntu-ssh": { id: "ubuntu-ssh", name: "Ubuntu with SSH", blurb: "A plain Linux machine you log in to.", ready: false },

@@ -44,11 +44,6 @@ export const IMAGES: Partial<Record<SetupId, Image>> = {
     path: (s) => `/lab?token=${s}`,
     access: () => "The link signs you in. Don't share it.",
   },
-  "chat-model": {
-    image: "ghcr.io/open-webui/open-webui:ollama",
-    port: 8080,
-    access: () => "Create the first account when it opens. That account owns the machine.",
-  },
   desktop: {
     image: "lscr.io/linuxserver/webtop:ubuntu-xfce",
     port: 3000,

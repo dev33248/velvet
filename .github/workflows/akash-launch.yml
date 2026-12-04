@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       setup:
-        description: jupyter, chat-model or desktop
+        description: jupyter or desktop
         default: jupyter
       model:
         description: Akash GPU model, empty for the cheapest one free
