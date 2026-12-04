@@ -16,12 +16,15 @@ async function main() {
   const setup = (process.env.SETUP || "jupyter") as SetupId;
   if (!canLaunch(setup)) throw new Error(`${setup} can't be launched yet.`);
   const offers = (await fetchOffers()).filter((o) => o.available > 0).sort((a, b) => a.usdPerHour - b.usdPerHour);
-  const offer = process.env.MODEL ? offers.find((o) => o.model === process.env.MODEL) : offers[0];
+  // With no model named, take the GPU with the most cards free among the cheaper half.
+  const pick = offers.slice(0, Math.ceil(offers.length / 2)).sort((a, b) => b.available - a.available)[0];
+  const offer = process.env.MODEL ? offers.find((o) => o.model === process.env.MODEL) : pick;
+  const mult = Number(process.env.PRICE_MULT) || 1.1;
   if (!offer) throw new Error("That GPU isn't free right now.");
   log("gpu", `${offer.name}, ${offer.available} free, providers ask about $${offer.akashUsdPerHour.toFixed(3)} an hour`);
   log("credit", `$${(await actBalanceUsd()).toFixed(2)} of ACT in the wallet`);
 
-  const spec: LaunchSpec = { setup, model: offer.model, count: 1, maxUsdPerHour: offer.akashUsdPerHour * 1.1, secret: randomBytes(12).toString("hex") };
+  const spec: LaunchSpec = { setup, model: offer.model, count: 1, maxUsdPerHour: offer.akashUsdPerHour * mult, secret: randomBytes(12).toString("hex") };
   const began = Date.now();
   let state = await deploy(spec, 5);
   log("order", `placed, dseq ${state.dseq}`);
@@ -29,6 +32,7 @@ async function main() {
     let said = "";
     for (;;) {
       if (Date.now() - began > 12 * 60_000) throw new Error("The machine didn't come up within 12 minutes.");
+      if (state.stage === "deployed" && Date.now() - began > 3 * 60_000) throw new Error(`No provider offered this GPU within 3 minutes at up to $${spec.maxUsdPerHour.toFixed(3)} an hour.`);
       await sleep(8000);
       const r = await advance(state);
       state = r.state;

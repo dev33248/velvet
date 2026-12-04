@@ -10,6 +10,9 @@ on:
       model:
         description: Akash GPU model, empty for the cheapest one free
         default: ""
+      price_mult:
+        description: how far above the usual asking price we'll go
+        default: "1.1"
 permissions:
   contents: read
 jobs:
@@ -28,3 +31,4 @@ jobs:
           AKASH_MNEMONIC: ${{ secrets.AKASH_MNEMONIC }}
           SETUP: ${{ inputs.setup }}
           MODEL: ${{ inputs.model }}
+          PRICE_MULT: ${{ inputs.price_mult }}

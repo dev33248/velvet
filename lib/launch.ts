@@ -6,6 +6,7 @@ import type { SetupId } from "./catalog";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql } from "./store";
 
 const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
+const OFFER_LIMIT_MS = 3 * 60_000; // how long to wait for a provider to offer the GPU
 const MAX_DEPOSIT_USD = 50; // the most set aside on Akash for one rental
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -77,6 +78,7 @@ export async function step(sql: Sql, id: string): Promise<void> {
       await shut(sql, m);
     };
     if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
+    if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) return void (await fail("No provider offered this GPU just now, so we cancelled the order. You weren't charged. Try again or pick another GPU."));
     if (Date.now() - state.at > START_LIMIT_MS) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
     try {
       const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state)) : await advance(state);
