@@ -13,13 +13,15 @@ async function main() {
   const { sdk, owner } = await client();
   const offers = await fetchOffers();
   const models = (process.env.MODELS || "a100").split(",").map((m) => m.trim());
-  for (const model of models) {
-    const offer = offers.find((o) => o.model === model);
+  for (const entry of models) {
+    // "a100:40" checks the 40 GB size of a card that comes in more than one.
+    const [model, ram] = entry.split(":");
+    const offer = offers.find((o) => o.model === model && (!ram || o.memoryGb === Number(ram)));
     if (!offer) {
       console.log(`[${model}] not on the price list right now`);
       continue;
     }
-    const spec: LaunchSpec = { setup: "jupyter", model, count: 1, maxUsdPerHour: offer.akashUsdPerHour * 3, secret: "x" };
+    const spec: LaunchSpec = { setup: "jupyter", model, count: 1, ramGi: ram ? Number(ram) : undefined, maxUsdPerHour: offer.akashUsdPerHour * 3, secret: "x" };
     const state = await deploy(spec, 5);
     try {
       let prices: number[] = [];
@@ -30,7 +32,7 @@ async function main() {
         if (prices.length && i >= 3) break;
       }
       console.log(
-        `[${model}] list price $${offer.akashUsdPerHour.toFixed(3)}/hr, ${offer.available} shown free, Velvet charges $${offer.usdPerHour.toFixed(3)}/hr. ` +
+        `[${entry}] list price $${offer.akashUsdPerHour.toFixed(3)}/hr, ${offer.available} shown free, Velvet charges $${offer.usdPerHour.toFixed(3)}/hr. ` +
           (prices.length ? `${prices.length} offers: ${prices.map((p) => `$${p.toFixed(3)}`).join(", ")}` : "no offers in 90 seconds"),
       );
     } finally {

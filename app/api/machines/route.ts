@@ -46,7 +46,9 @@ export async function POST(req: Request) {
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
 
     // The price always comes from the live market, never from the browser.
-    const offer = (await fetchOffers()).filter((o) => o.model === body.model).sort((a, b) => b.memoryGb - a.memoryGb)[0];
+    // Some cards come in two sizes at different prices, so the size is part of the order.
+    const sizes = (await fetchOffers()).filter((o) => o.model === body.model).sort((a, b) => a.usdPerHour - b.usdPerHour);
+    const offer = sizes.length > 1 ? sizes.find((o) => o.memoryGb === Number(body.memoryGb)) : sizes[0];
     if (!offer || offer.available < count) return no(409, "That GPU just ran out. Pick another.");
 
     const have = await balance(sql, wallet);
@@ -55,13 +57,13 @@ export async function POST(req: Request) {
     if (l.live >= MAX_LIVE) return no(429, `You can run ${MAX_LIVE} machines at a time. Stop one first.`);
     if (l.recent >= MAX_STARTS_PER_HOUR) return no(429, "That's a lot of starts in one hour. Try again a little later.");
 
-    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: offer.name, count, setup, rateMicroPerHour: toMicro(offer.usdPerHour * count) });
+    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(offer.usdPerHour * count) });
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
       return NextResponse.json({ id: m.id, status: "running", dryRun: true });
     }
     try {
-      await begin(sql, m, offer.akashUsdPerHour, toUsd(have));
+      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined);
     } catch (e) {
       return no(503, e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged. Try again.");
     }
