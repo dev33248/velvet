@@ -19,8 +19,16 @@ import {
 } from "@akashnetwork/chain-sdk";
 import { Secp256k1HdWallet } from "@cosmjs/amino";
 
-const RPC = process.env.AKASH_RPC || "https://rpc.akashnet.net:443";
-const GRPC = process.env.AKASH_GRPC || "https://grpc.akashnet.net:443";
+// Public endpoints from github.com/akash-network/net (mainnet/meta.json).
+// The test tries each in turn and uses the first one that answers.
+const list = (v: string | undefined, d: string[]) => (v ? v.split(",").map((x) => x.trim()) : d);
+const RPCS = list(process.env.AKASH_RPC, [
+  "https://rpc.akt.dev/rpc",
+  "https://rpc.akashnet.net:443",
+  "https://akash-rpc.publicnode.com:443",
+  "https://akash-rpc.polkachu.com:443",
+]);
+const GRPCS = list(process.env.AKASH_GRPC, ["https://akash-grpc.publicnode.com:443", "https://akash.lavenderfive.com:443"]);
 const DENOM = process.env.AKASH_DENOM || ACT_DENOM;
 const DEPOSIT = process.env.AKASH_DEPOSIT || "5000000"; // 5 units
 const mnemonic = process.env.AKASH_MNEMONIC;
@@ -53,13 +61,41 @@ async function main() {
   if (!mnemonic) throw new Error("Set AKASH_MNEMONIC first.");
   const wallet = await Secp256k1HdWallet.fromMnemonic(mnemonic, { prefix: "akash" });
   const [{ address: owner }] = await wallet.getAccounts();
-  const sdk = createChainNodeSDK({
-    query: { baseUrl: GRPC },
-    tx: { signer: createStargateClient({ baseUrl: RPC, signerMnemonic: mnemonic }) },
-  });
   log("wallet", owner);
 
-  const { balances } = await sdk.cosmos.bank.v1beta1.getAllBalances({ address: owner });
+  let RPC = "";
+  for (const u of RPCS) {
+    try {
+      const r = await fetch(`${u.replace(/\/$/, "")}/status`, { signal: AbortSignal.timeout(8000) });
+      const chain = (await r.json())?.result?.node_info?.network;
+      if (chain) {
+        RPC = u;
+        log("rpc", `${u} (${chain})`);
+        break;
+      }
+    } catch (e) {
+      log("rpc skipped", `${u}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  if (!RPC) throw new Error("None of the Akash RPC endpoints answered.");
+
+  let sdk: ReturnType<typeof createChainNodeSDK> | undefined;
+  let balances: { denom: string; amount: string }[] = [];
+  for (const u of GRPCS) {
+    try {
+      const s = createChainNodeSDK({
+        query: { baseUrl: u },
+        tx: { signer: createStargateClient({ baseUrl: RPC, signerMnemonic: mnemonic }) },
+      });
+      balances = (await s.cosmos.bank.v1beta1.getAllBalances({ address: owner })).balances;
+      sdk = s;
+      log("grpc", u);
+      break;
+    } catch (e) {
+      log("grpc skipped", `${u}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  if (!sdk) throw new Error("None of the Akash gRPC endpoints answered.");
   log("balances", balances.map((b) => `${b.amount} ${b.denom}`).join(", ") || "empty");
   const bal = async (denom: string) =>
     BigInt((await sdk.cosmos.bank.v1beta1.getAllBalances({ address: owner })).balances.find((x) => x.denom === denom)?.amount ?? "0");
