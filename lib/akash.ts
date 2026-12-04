@@ -74,6 +74,7 @@ export interface AkashState {
   gseq?: number;
   oseq?: number;
   at: number; // when the order was placed, ms
+  costUsdPerHour?: number; // what the provider charges us
 }
 
 export function buildSdl(spec: LaunchSpec): SDLInput {
@@ -223,7 +224,7 @@ export async function advance(state: AkashState): Promise<Step> {
     await sdk.akash.market.v1beta5.createLease({ bidId });
     const { provider } = await sdk.akash.provider.v1beta4.getProvider({ owner: bidId.provider });
     const host = provider!.hostUri.replace(/\/$/, "");
-    const next: AkashState = { ...state, stage: "leased", provider: bidId.provider, host, gseq: bidId.gseq, oseq: bidId.oseq };
+    const next: AkashState = { ...state, stage: "leased", provider: bidId.provider, host, gseq: bidId.gseq, oseq: bidId.oseq, costUsdPerHour: (Number(best.price?.amount ?? 0) * BLOCKS_PER_HOUR) / 1_000_000 };
     const { groups } = await manifest(state.spec);
     let put = { status: 0, text: "" };
     for (let i = 0; i < 3 && put.status !== 200 && put.status !== 201 && put.status !== 204; i++) {
