@@ -1,0 +1,25 @@
+name: Akash price check
+# Asks providers what they'd charge for each GPU without renting anything.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: comma-separated Akash GPU models
+        default: a100,rtx4090,rtx4080,rtx3090,h100
+permissions:
+  contents: read
+jobs:
+  bids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run akash:bids
+        env:
+          AKASH_MNEMONIC: ${{ secrets.AKASH_MNEMONIC }}
+          MODELS: ${{ inputs.models }}
