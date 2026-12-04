@@ -150,7 +150,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
     notes: [],
   };
 
-  if (paying) return <PayModal rec={rec} method={method} onClose={() => setPaying(false)} onPaid={a.load} />;
+  if (paying) return <PayModal rec={rec} method={method} payer={a.acct?.wallet} onClose={() => setPaying(false)} onPaid={a.load} />;
 
   return (
     <div className="veil" role="dialog" aria-modal="true" aria-label={`Rent ${offer.name}`} onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -217,7 +217,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
           )}
           {method !== "USDG" && <p className="err">Paying with {method} opens soon. Choose USDG for now.</p>}
           {(msg || a.note || a.error) && <p className="err">{msg || a.note || a.error}</p>}
-          {!a.address ? (
+          {!a.acct && !a.address ? (
             <button className="btn" onClick={a.connect}>
               Connect wallet
             </button>

@@ -23,11 +23,16 @@ interface AkashModel {
   price?: { weightedAverage?: number; avg?: number; med?: number } | null;
 }
 
+// GPUs Akash lists as free but that got no offers from any provider when
+// checked on 2026-12-04. Hidden until a price check shows real offers again.
+const hidden = () => (process.env.HIDDEN_GPUS ?? "rtx4080,rtx4090").split(",").map((x) => x.trim()).filter(Boolean);
+
 // Turns Akash's price list into the offers Velvet can sell.
 export function toOffers(models: AkashModel[], mk = markup()): GpuOffer[] {
   const best = new Map<string, GpuOffer>();
   for (const m of models) {
     const name = GPU_NAMES[m.model];
+    if (hidden().includes(m.model)) continue;
     const price = m.price?.weightedAverage ?? m.price?.avg ?? m.price?.med;
     const memoryGb = parseInt(m.ram, 10);
     const available = m.availability?.available ?? 0;

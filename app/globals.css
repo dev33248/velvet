@@ -360,3 +360,12 @@ footer .links a:hover { color: #fff; }
 .btn.alt { background: #fff; margin-top: 8px; }
 
 .mnote { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+
+.wallets { display: grid; gap: 8px; margin-top: 10px; }
+.wallets button { display: flex; align-items: center; gap: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; text-align: left; }
+.wallets button:hover { background: var(--cyan); }
+.wallets img { border-radius: 6px; }
+.howto { display: grid; gap: 8px; justify-items: start; margin-top: 12px; padding: 12px; border: 2px solid var(--ink); border-radius: 12px; background: var(--soft); font-size: 13.5px; }
+.howto code { font-size: 12px; overflow-wrap: anywhere; background: #fff; border-radius: 6px; padding: 4px 6px; }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--ink); border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { eth as chosenWallet } from "./Wallet";
 import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
 
@@ -25,7 +26,7 @@ const velvetPay = [
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
 
-export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recommendation; onClose: () => void; onPaid?: () => void; method?: PayMethod }) {
+export function PayModal({ rec, onClose, onPaid, payer, method = "USDG" }: { rec: Recommendation; onClose: () => void; onPaid?: () => void; payer?: string; method?: PayMethod }) {
   const canPay = ready && method === "USDG";
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const [note, setNote] = useState("");
@@ -33,7 +34,7 @@ export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recom
 
   async function pay() {
     setError("");
-    const eth = (window as unknown as { ethereum?: Parameters<typeof custom>[0] }).ethereum;
+    const eth = chosenWallet() as Parameters<typeof custom>[0] | undefined;
     if (!eth) return setError("No wallet found. Open this page in a browser with a wallet installed.");
     setStep("working");
     try {
@@ -46,6 +47,9 @@ export function PayModal({ rec, onClose, onPaid, method = "USDG" }: { rec: Recom
       const wallet = createWalletClient({ chain, transport: custom(eth) });
       const reader = createPublicClient({ chain, transport: http(env.rpc) });
       const [account] = await wallet.requestAddresses();
+      // Credit goes to whoever pays, so the paying wallet must be the signed-in one.
+      if (payer && account.toLowerCase() !== payer.toLowerCase())
+        throw new Error(`Your wallet is on ${account.slice(0, 6)}…${account.slice(-4)}, but you're signed in as ${payer.slice(0, 6)}…${payer.slice(-4)}. Switch to that account in your wallet and try again.`);
       try {
         await wallet.switchChain({ id: chain.id });
       } catch {
