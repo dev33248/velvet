@@ -103,17 +103,31 @@ async function main() {
 
   // Deployments are paid in ACT, which is made by burning AKT. If the wallet
   // only holds AKT, convert it here and keep 0.25 AKT back for network fees.
+  // The conversion is queued and settles a little later, so a second run
+  // waits for a queued one instead of burning again.
+  const show = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
+  const records = async () =>
+    (await sdk.akash.bme.v1.getLedgerRecords({ filters: { source: owner }, pagination: { limit: 5, reverse: true } })).records;
   if (have < BigInt(DEPOSIT) && DENOM === ACT_DENOM) {
+    log("act status", show(await sdk.akash.bme.v1.getStatus().catch((e: unknown) => String(e))));
+    log("act params", show(await sdk.akash.bme.v1.getParams().catch((e: unknown) => String(e))));
+    log("act records", show(await records().catch((e: unknown) => String(e))));
     const akt = BigInt(balances.find((b) => b.denom === "uakt")?.amount ?? "0");
     const burn = akt - BigInt(process.env.AKASH_FEE_RESERVE || "250000");
-    if (burn <= 0n) throw new Error(`The wallet has ${akt} uakt, which isn't enough to convert to ACT and still pay fees.`);
-    log("convert", `burning ${burn} uakt to make ACT`);
-    await sdk.akash.bme.v1.mintACT({ owner, to: owner, coinsToBurn: { denom: "uakt", amount: burn.toString() } });
-    for (let i = 0; i < 18 && have < BigInt(DEPOSIT); i++) {
-      await sleep(10000);
+    if (burn >= 1000000n) {
+      log("convert", `burning ${burn} uakt to make ACT`);
+      const res = await sdk.akash.bme.v1.mintACT({ owner, to: owner, coinsToBurn: { denom: "uakt", amount: burn.toString() } });
+      log("convert reply", show(res));
+    } else {
+      log("convert", `only ${akt} uakt left, waiting for an earlier conversion to settle`);
+    }
+    for (let i = 0; i < 24 && have < BigInt(DEPOSIT); i++) {
+      await sleep(30000);
       have = await bal(DENOM);
+      if (i % 4 === 3) log("waiting", `${have} ${DENOM}, ${await bal("uakt")} uakt`);
     }
     log("converted", `${have} ${DENOM}`);
+    if (have < BigInt(DEPOSIT)) log("act records", show(await records().catch((e: unknown) => String(e))));
   }
   if (have < BigInt(DEPOSIT)) throw new Error(`Need at least ${DEPOSIT} ${DENOM} for the deposit, wallet has ${have}. Add more AKT and run again.`);
 
