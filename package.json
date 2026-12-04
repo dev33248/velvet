@@ -9,7 +9,8 @@
     "test": "tsx --test tests/*.test.ts",
     "akash:smoke": "tsx scripts/akash-smoke.ts",
     "akash:launch": "tsx scripts/akash-launch.ts",
-    "akash:bids": "tsx scripts/akash-bids.ts"
+    "akash:bids": "tsx scripts/akash-bids.ts",
+    "deploy:pay": "tsx scripts/deploy-pay.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -26,6 +27,7 @@
     "@types/node": "^20.14.0",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
+    "solc": "^0.8.28",
     "tsx": "^4.19.0",
     "typescript": "^5.5.4"
   }

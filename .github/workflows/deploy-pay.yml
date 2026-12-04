@@ -1,0 +1,31 @@
+name: Deploy VelvetPay
+# Deploys the payment contract to Robinhood Chain. Start it by hand from the
+# Actions tab. Needs the DEPLOYER_PRIVATE_KEY secret, with a little ETH in
+# that wallet for the deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      treasury:
+        description: where customer payments go, empty for the deployer wallet
+        default: ""
+      dry:
+        description: 1 to estimate only, without sending anything
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy:pay
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          TREASURY: ${{ inputs.treasury }}
+          DRY: ${{ inputs.dry }}
