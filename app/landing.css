@@ -50,7 +50,7 @@
 
 .lp-hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 72px; align-items: end; animation: lp-in 0.9s 0.85s ease-out both; }
 .lp h1 { margin: 0 0 30px; font-weight: 500; font-size: clamp(60px, 9.6vw, 160px); line-height: 0.98; letter-spacing: -0.04em; }
-.lp-hero-grid > div:first-child > p { margin: 0 0 36px; max-width: 30em; font-size: 24px; line-height: 1.55; color: #cfcfd6; }
+.lp-hero-grid > div:first-child > p { margin: 0 0 36px; max-width: 30em; font-size: 21px; line-height: 1.55; color: #cfcfd6; }
 .lp-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .lp-btn, .lp .pill { display: inline-block; background: var(--go); color: #040405; border: 1.5px solid var(--go); border-radius: 999px; padding: 16px 30px; font-size: 17px; font-weight: 700; box-shadow: none; transition: background 0.15s, color 0.15s, border-color 0.15s; }
 .lp-btn:hover, .lp .pill:hover { background: var(--paper); border-color: var(--paper); transform: none; box-shadow: none; }
@@ -74,7 +74,7 @@
 .lp-sec { padding: 190px 0 0; scroll-margin-top: 20px; }
 .lp h2 { margin: 0; font-weight: 500; font-size: clamp(40px, 5.6vw, 92px); line-height: 1.02; letter-spacing: -0.035em; max-width: 10em; }
 .lp-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 72px; align-items: end; margin-bottom: 56px; }
-.lp-head p, .lp-lede { margin: 0; font-size: 21px; line-height: 1.6; color: var(--mute); max-width: 30em; }
+.lp-head p, .lp-lede { margin: 0; font-size: 19px; line-height: 1.6; color: var(--mute); max-width: 30em; }
 .lp-lede { margin: 26px 0 0; }
 .lp-more { margin-top: 28px; }
 
