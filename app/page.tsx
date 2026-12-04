@@ -1,29 +1,31 @@
-import { Channels } from "@/components/Channels";
-import { PriceStrip, Stats, VramCalc } from "@/components/Live";
+import "./landing.css";
+import { Meter, NowShowing } from "@/components/Landing";
+import { VramCalc } from "@/components/Live";
 import { Notify } from "@/components/Notify";
-import { Backdrop, Footer, Header } from "@/components/Site";
-import { TvStage } from "@/components/Stage";
+import { Smile } from "@/components/Smile";
+import { WalletButton } from "@/components/Wallet";
 
 const PAY_CONTRACT = "0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5";
 const FIRST_PAYMENT = "0x048e459db78a50e1a21add68210ab04eba28a4213cd3d185d6fbe1f4cb08cfce";
 const EXPLORER = "https://robin.etherscan.io";
+const BARS = ["grey", "yellow", "cyan", "green", "magenta", "red", "blue"];
 
-const RENT_STEPS = [
-  ["Add credit", "Connect a wallet and add any amount of USDG. $1 is enough to try it."],
-  ["Start", "Pick a GPU and a setup. A provider takes the order and loads it. You aren't charged while it starts."],
-  ["Open", "Open the link and you're in, with the GPU attached. Press Stop when you're done and keep the credit you didn't use."],
+const STEPS = [
+  ["Add credit", "Connect a wallet and add any amount of USDG. A dollar is enough to try it."],
+  ["Start", "Pick a GPU and what should be on it. A provider takes the order and loads it. Nothing is charged while it starts."],
+  ["Open", "Open the link and you're in, with the card attached. Press Stop when you're done and keep the credit you didn't use."],
 ];
 
-const TRUST = [
+const FACTS = [
   ["Payments go onchain", "Your USDG goes through one public contract on Robinhood Chain. Anyone can read it."],
-  ["Seconds, not hours", "The clock starts when your machine answers and stops when you press Stop."],
-  ["Real GPUs", "Machines come from independent providers on Akash. If nobody offers the GPU, the order cancels and you pay nothing."],
-  ["No account, no card", "A wallet signature signs you in. There's no form, no email and no sales call."],
+  ["The clock is honest", "It starts when your machine answers and stops when you press Stop."],
+  ["Nothing to sign up for", "A wallet signature signs you in. No form, no email, no sales call."],
+  ["No GPU, no charge", "If no provider offers the card, the order cancels by itself and you pay nothing."],
 ];
 
 const VRAM_STEPS = [
   ["Deposit", "Put in USDG. It goes into a lending vault and stays yours. Take it out whenever you want."],
-  ["Earn", "Your deposit earns interest. Keep that interest as vRAM and every $1 becomes 1.2 vRAM. Or withdraw it as cash at 1 to 1."],
+  ["Earn", "Your deposit earns interest. Keep that interest as vRAM and every $1 becomes 1.2 vRAM, or withdraw it as cash at 1 to 1."],
   ["Compute", "Spend vRAM on any GPU in the marketplace. 1 vRAM is $1 of GPU time."],
 ];
 
@@ -40,162 +42,175 @@ const FAQ = [
 
 export default function Home() {
   return (
-    <>
-      <Backdrop />
-      <main className="wrap">
-        <Header />
-
-        <div className="hero">
+    <main className="lp">
+      <header className="lp-top">
+        <a href="/" className="lp-brand" aria-label="Velvet home">
+          <Smile />
+          <span>Velvet</span>
+        </a>
+        <nav>
+          <a href="/market">Marketplace</a>
+          <a href="/machines">My machines</a>
+          <a href="#how">How it works</a>
+          <a href="#vram">vRAM</a>
+        </nav>
+        <WalletButton />
+        <details className="menu">
+          <summary aria-label="Menu">
+            <i />
+            <i />
+            <i />
+          </summary>
           <div>
-            <Channels />
-            <p>Rent a real GPU on Robinhood Chain and pay only for the seconds it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
-            <div className="row">
-              <a className="pill" href="/market">
+            <a href="/market">Marketplace</a>
+            <a href="/machines">My machines</a>
+            <a href="#how">How it works</a>
+            <a href="#vram">vRAM</a>
+            <a href="#faq">Questions</a>
+          </div>
+        </details>
+      </header>
+
+      <div className="lp-hero">
+        <div className="lp-curtain" aria-hidden="true">
+          {BARS.map((b) => (
+            <i key={b} className={b} />
+          ))}
+        </div>
+        <div className="lp-in lp-hero-grid">
+          <div>
+            <h1>
+              GPUs by
+              <br />
+              the second.
+            </h1>
+            <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
+            <div className="lp-cta">
+              <a className="lp-btn" href="/market">
                 Rent a GPU
               </a>
-              <a className="pill ghost" href="#how">
+              <a className="lp-btn quiet" href="#how">
                 How it works
               </a>
             </div>
-            <div className="chips-pay" aria-label="Ways to pay">
-              <span>Pay with</span>
-              <b>USDG</b>
-              <i>Next: NVDA, AMD and vRAM</i>
-            </div>
           </div>
-          <div className="hero-side">
-            <TvStage />
-          </div>
+          <Meter />
         </div>
+      </div>
 
-        <Stats />
-
-        <section id="how">
-          <div className="head">
-            <div>
-              <h2>Rent in three steps.</h2>
-              <p>From a wallet to a running GPU, with nothing to fill in.</p>
-            </div>
-            <a className="pill" href="/market">
-              Open the marketplace
-            </a>
-          </div>
-          <div className="grid3">
-            {RENT_STEPS.map(([t, d], i) => (
-              <div className="tile" key={t}>
-                <div className="n">{i + 1}</div>
+      <div className="lp-in">
+        <section id="how" className="lp-sec">
+          <h2>Three steps, then you're on a GPU.</h2>
+          <ol className="lp-steps">
+            {STEPS.map(([t, d]) => (
+              <li key={t}>
                 <h3>{t}</h3>
                 <p>{d}</p>
-              </div>
+              </li>
             ))}
-          </div>
-          <PriceStrip />
+          </ol>
         </section>
 
-        <section id="proof">
-          <h2>It already works.</h2>
-          <p>The first rental ran on 4 December 2026. These are its real numbers, and the payment is public.</p>
-          <div className="receipt">
+        <section className="lp-sec lp-split">
+          <div>
+            <h2>It already ran.</h2>
+            <p className="lp-lede">The first rental on Velvet was on 4 December 2026. This is its ticket, and the payment is public.</p>
+            <ul className="lp-facts">
+              {FACTS.map(([t, d]) => (
+                <li key={t}>
+                  <h3>{t}</h3>
+                  <p>{d}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="lp-ticket">
+            <div className="stub">
+              <span>Admit one</span>
+              <b>RTX 3090</b>
+              <span>24 GB, Jupyter notebook</span>
+            </div>
             <dl>
               <dt>Paid</dt>
               <dd>$1.00 in USDG</dd>
-              <dt>GPU</dt>
-              <dd>RTX 3090, 24 GB</dd>
-              <dt>Setup</dt>
-              <dd>Jupyter notebook</dd>
               <dt>Ran for</dt>
               <dd>68 seconds</dd>
               <dt>Charged</dt>
               <dd>$0.0038</dd>
+              <dt>Left over</dt>
+              <dd>$0.9962 of credit</dd>
             </dl>
-            <a className="pill ghost" href={`${EXPLORER}/tx/${FIRST_PAYMENT}`} target="_blank" rel="noreferrer">
+            <a href={`${EXPLORER}/tx/${FIRST_PAYMENT}`} target="_blank" rel="noreferrer">
               See the payment onchain
             </a>
           </div>
-          <div className="grid4 trust">
-            {TRUST.map(([t, d]) => (
-              <div className="tile" key={t}>
-                <h3>{t}</h3>
-                <p>{d}</p>
-              </div>
-            ))}
-          </div>
-          <p className="fine">
-            Payment contract:{" "}
-            <a href={`${EXPLORER}/address/${PAY_CONTRACT}`} target="_blank" rel="noreferrer">
-              {PAY_CONTRACT}
+        </section>
+
+        <section className="lp-sec">
+          <div className="lp-headrow">
+            <h2>On the market now.</h2>
+            <a className="lp-btn quiet" href="/market">
+              See every GPU
             </a>
-          </p>
-        </section>
-
-        <section id="pay">
-          <h2>How you pay</h2>
-          <p>One way today, with two more on the way.</p>
-          <div className="paynow">
-            <div className="tile now">
-              <div className="n">USDG</div>
-              <h3>Live now</h3>
-              <p>The dollar stablecoin on Robinhood Chain. Add any amount as credit and spend it by the second.</p>
-            </div>
-            <div className="tile">
-              <h3>Next: NVDA and AMD</h3>
-              <p>Pay for GPUs with the stock tokens of the companies that make them, without selling first.</p>
-            </div>
-            <div className="tile">
-              <h3>Then: vRAM</h3>
-              <p>Compute credits earned from the interest on your USDG. More on that below.</p>
-            </div>
           </div>
+          <NowShowing />
+          <p className="lp-quiet">Prices follow the market and update every couple of minutes. You pay in USDG today. NVDA and AMD stock tokens are next.</p>
         </section>
 
-        <section id="vram" className="vram">
-          <h2>Next: yield in, compute out.</h2>
-          <p>Not live yet. vRAM will turn the interest on your USDG into GPU time. You keep your dollars, and what they earn pays the bill.</p>
-          <div className="grid3">
-            {VRAM_STEPS.map(([t, d], i) => (
-              <div className="tile" key={t}>
-                <div className="n">{i + 1}</div>
+        <section id="vram" className="lp-sec">
+          <h2>Next, your yield pays the bill.</h2>
+          <p className="lp-lede">vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
+          <ol className="lp-steps">
+            {VRAM_STEPS.map(([t, d]) => (
+              <li key={t}>
                 <h3>{t}</h3>
                 <p>{d}</p>
-              </div>
+              </li>
             ))}
-          </div>
-          <div className="box hero-calc calc-wide">
-            <div className="box-head">
-              <h2>Your USDG, in GPU hours</h2>
-              <span className="tag">Example</span>
-            </div>
-            <VramCalc />
-          </div>
-          <div className="duo">
-            <div className="tile">
-              <h3>Keep it as vRAM: $1 becomes 1.2</h3>
-              <p>Interest you keep as credits is worth 20% more compute. That's the reward for spending it here.</p>
-            </div>
-            <div className="tile">
-              <h3>Or take the cash: $1 stays $1</h3>
-              <p>Not building this month? Withdraw your interest as normal. Nothing is locked.</p>
+          </ol>
+          <div className="lp-paper">
+            <div className="box hero-calc calc-wide">
+              <div className="box-head">
+                <h2>Your USDG, in GPU hours</h2>
+                <span className="tag">Example</span>
+              </div>
+              <VramCalc />
             </div>
           </div>
-          <div className="notify-wrap">
+          <div className="lp-notify">
             <h3>Want in when vRAM opens?</h3>
             <Notify />
           </div>
         </section>
 
-        <section id="faq" className="faq">
-          <h2>Questions</h2>
-          <p>The short answers.</p>
-          {FAQ.map(([q, a]) => (
-            <details key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
+        <section id="faq" className="lp-sec lp-faq">
+          <h2>Questions.</h2>
+          <div>
+            {FAQ.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
-        <Footer />
-      </main>
-    </>
+        <div className="lp-foot">
+          <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
+          <span>
+            Payment contract{" "}
+            <a href={`${EXPLORER}/address/${PAY_CONTRACT}`} target="_blank" rel="noreferrer">
+              {PAY_CONTRACT.slice(0, 8)}…{PAY_CONTRACT.slice(-6)}
+            </a>
+          </span>
+          <span>vRAM figures are examples, not promises.</span>
+        </div>
+      </div>
+      <div className="lp-hem" aria-hidden="true">
+        {BARS.map((b) => (
+          <i key={b} className={b} />
+        ))}
+      </div>
+    </main>
   );
 }
