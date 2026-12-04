@@ -30,23 +30,21 @@
 .lp-top nav a:hover { opacity: 1; }
 .lp-top .wallet { margin-left: 0; border: 1.5px solid var(--paper); border-radius: 999px; padding: 8px 16px; font-size: 14px; }
 
-/* Hero: seven velvet drapes in the colours of a TV test card, and a meter. */
+/* Hero: the TV test card across the top, and a meter. */
 .lp-hero { position: relative; padding: calc(36vh + 64px) 0 96px; }
-.lp-hero::before { content: ""; position: absolute; left: -5%; right: -5%; top: 26vh; height: 30vh; background: linear-gradient(90deg, #b9b9c4, #e6c419, #19c8e6, #2ec84a, #e619d2, #e62222, #2222d6); filter: blur(90px); opacity: 0.28; pointer-events: none; }
+.lp-hero::before { content: ""; position: absolute; left: -5%; right: -5%; top: 26vh; height: 30vh; background: linear-gradient(90deg, #2222d6, #141414, #e619d2, #141414, #19e0e6, #141414, #c9c9c9); filter: blur(90px); opacity: 0.3; pointer-events: none; }
 .lp-curtain { position: absolute; top: -70px; left: 0; right: 0; height: calc(36vh + 70px); display: flex; filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.65)); animation: lp-rise 1.5s cubic-bezier(0.76, 0, 0.2, 1) both; }
-.lp-curtain i { flex: 1; --c: #888;
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0.1) 70%, rgba(0, 0, 0, 0.5)),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.08) 17%, rgba(255, 255, 255, 0.26) 33%, rgba(255, 255, 255, 0.04) 47%, rgba(0, 0, 0, 0.52) 68%, rgba(255, 255, 255, 0.1) 86%, rgba(0, 0, 0, 0.6) 100%) 0 0 / 33.34% 100%,
-    var(--c);
-  -webkit-mask: linear-gradient(#000, #000) top / 100% calc(100% - 22px) no-repeat, radial-gradient(ellipse 50% 100% at 50% 0, #000 97%, transparent) bottom / 33.34% 23px repeat-x;
-  mask: linear-gradient(#000, #000) top / 100% calc(100% - 22px) no-repeat, radial-gradient(ellipse 50% 100% at 50% 0, #000 97%, transparent) bottom / 33.34% 23px repeat-x;
-}
-.lp-curtain::after { content: ""; position: absolute; inset: 0; mix-blend-mode: overlay; opacity: 0.5; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); }
-.lp .grey { --c: #b9b9c4; }
-.lp .yellow { --c: #e6c419; }
-.lp .cyan { --c: #19c8e6; }
-.lp .green { --c: #2ec84a; }
+/* The classic TV test card: seven flat bars with the short row underneath. */
+.lp-curtain { background:
+  linear-gradient(90deg, #2222d6 0 14.286%, #141414 0 28.571%, #e619d2 0 42.857%, #141414 0 57.143%, #19e0e6 0 71.429%, #141414 0 85.714%, #c9c9c9 0) bottom / 100% 14% no-repeat,
+  linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0) top / 100% 86% no-repeat; }
+.lp-curtain i { display: none; }
+.lp-curtain::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 5px); }
+.lp-curtain::after { content: ""; position: absolute; inset: 0; mix-blend-mode: overlay; opacity: 0.5; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E"); }
+.lp .grey { --c: #c9c9c9; }
+.lp .yellow { --c: #e6e619; }
+.lp .cyan { --c: #19e0e6; }
+.lp .green { --c: #2ee02e; }
 .lp .magenta { --c: #e619d2; }
 .lp .red { --c: #e62222; }
 .lp .blue { --c: #2222d6; }
