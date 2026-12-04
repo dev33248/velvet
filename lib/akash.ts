@@ -146,8 +146,11 @@ async function connect() {
     try {
       const sdk = createChainNodeSDK({ query: { baseUrl: u }, tx: { signer: createStargateClient({ baseUrl: rpc, signerMnemonic: mnemonic }) } });
       await sdk.cosmos.bank.v1beta1.getBalance({ address: owner, denom: ACT_DENOM });
+      console.log("akash connected", rpc, u);
       return { sdk, owner, wallet };
-    } catch {}
+    } catch (e) {
+      console.log("akash grpc skipped", u, e instanceof Error ? e.message : e);
+    }
   }
   throw new Error("None of the Akash gRPC endpoints answered.");
 }
@@ -218,7 +221,15 @@ export async function advance(state: AkashState): Promise<Step> {
 
   if (state.stage === "deployed") {
     const { bids } = await sdk.akash.market.v1beta5.getBids({ filters: { owner, dseq, gseq: 0, oseq: 0, provider: "", state: "open", bseq: 0 } });
-    if (!bids.length) return { state, ready: false, waiting: "Waiting for a provider to offer this GPU." };
+    if (!bids.length) {
+      const all = await sdk.akash.market.v1beta5.getBids({ filters: { owner, dseq, gseq: 0, oseq: 0, provider: "", state: "", bseq: 0 } }).then(
+        (r) => r.bids.length,
+        (e) => `error ${e instanceof Error ? e.message : e}`,
+      );
+      const open = await isOpen(state.dseq).catch((e) => `error ${e instanceof Error ? e.message : e}`);
+      console.log("akash no open bids", state.dseq, "bids in any state:", all, "order open:", open, "age s:", Math.round((Date.now() - state.at) / 1000));
+      return { state, ready: false, waiting: "Waiting for a provider to offer this GPU." };
+    }
     const best = bids.map((b) => b.bid!).sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
     const bidId = best.id!;
     await sdk.akash.market.v1beta5.createLease({ bidId });
