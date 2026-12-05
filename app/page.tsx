@@ -1,6 +1,5 @@
 import "./landing.css";
-import { Meter, NowShowing, Reveal, Steps } from "@/components/Landing";
-import { VramCalc } from "@/components/Live";
+import { Meter, NowShowing, Reveal, Steps, YieldCalc } from "@/components/Landing";
 import { Notify } from "@/components/Notify";
 import { Smile } from "@/components/Smile";
 import { WalletButton } from "@/components/Wallet";
@@ -132,13 +131,7 @@ export default function Home() {
             </div>
           </div>
           <div className="lp-calc" data-rv style={{ ["--d" as string]: "0.15s" }}>
-            <div className="box hero-calc calc-wide">
-              <div className="box-head">
-                <h2>Your USDG, in GPU hours</h2>
-                <span className="tag">Example</span>
-              </div>
-              <VramCalc />
-            </div>
+            <YieldCalc />
           </div>
           </div>
         </div>
