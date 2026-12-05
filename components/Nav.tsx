@@ -9,6 +9,7 @@ const LINKS: [string, string][] = [
   ["/#how", "How it works"],
   ["/#vram", "vRAM"],
   ["/agents", "Agents"],
+  ["/docs", "Docs"],
 ];
 
 // The menu bar links, with the page you're on marked.
