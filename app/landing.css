@@ -183,13 +183,14 @@
 .yc-marks button:hover { color: var(--ink); }
 .yc-marks button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 
-.yc-out { display: grid; grid-template-columns: 210px 1fr; gap: 34px; align-items: center; margin-top: 18px; padding: 28px; background: var(--raised); border: 1.5px solid var(--ink); border-radius: 24px; }
-.yc-dial { width: 100%; }
-.yc-dial .track { fill: none; stroke: var(--lift); stroke-width: 20; }
-.yc-dial .fill { fill: none; stroke-width: 20; stroke-linecap: round; }
-.yc-dial text { text-anchor: middle; font-family: var(--sans); fill: var(--ink); }
-.yc-dial .pct { font-size: 46px; font-weight: 500; letter-spacing: -0.03em; }
-.yc-dial .cap { font-size: 14px; fill: var(--mute); }
+.yc-out { display: grid; grid-template-columns: 230px 1fr; gap: 40px; align-items: center; margin-top: 18px; padding: 28px; background: var(--raised); border: 1.5px solid var(--ink); border-radius: 24px; }
+.yc-month { display: grid; gap: 4px; }
+.yc-days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 14px; }
+.yc-days i { position: relative; aspect-ratio: 1; border-radius: 8px; background: var(--lift); border: 1.5px solid transparent; overflow: hidden; transition: border-color 0.2s; }
+.yc-days i.on { border-color: var(--ink); }
+.yc-days i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c); }
+.yc-month > b { font-size: 40px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+.yc-month > span { font-size: 15px; color: var(--mute); }
 .yc-result > span { display: block; font-size: 17px; color: var(--mute); }
 .yc-result > b { display: block; font-size: 104px; font-weight: 500; letter-spacing: -0.045em; line-height: 0.95; margin: 2px 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .yc-result > b i { font-style: normal; font-size: 0.42em; letter-spacing: -0.02em; color: var(--mute); }
@@ -258,7 +259,7 @@
   .lp-yc { padding: 24px 20px; border-radius: 26px; }
   .yc-top > div:first-child b { font-size: 60px; }
   .yc-out { grid-template-columns: 1fr; padding: 20px; gap: 14px; }
-  .yc-dial { max-width: 180px; justify-self: center; }
+  .yc-month { max-width: 240px; }
   .yc-result > b { font-size: 76px; }
   .yc-flow { grid-template-columns: 1fr; }
   .yc-flow > i { justify-self: center; }

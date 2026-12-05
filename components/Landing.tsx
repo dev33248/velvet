@@ -263,6 +263,7 @@ const toT = (d: number) => Math.log(d / MIN) / Math.log(MAX / MIN);
 const MARKS = [500, 1000, 5000, 10000, 25000, 100000];
 const short = (n: number) => (n >= 1000 ? `$${n / 1000}k` : `$${n}`);
 const HOURS_IN_MONTH = 730;
+const DAY_COLOURS = ["#e6e619", "#19e0e6", "#2ee02e", "#e619d2", "#e62222", "#2222d6", "#c9c9c9"];
 
 // vRAM calculator: how much GPU time the interest on a USDG deposit pays for.
 export function YieldCalc() {
@@ -282,11 +283,11 @@ export function YieldCalc() {
   const vram = monthlyVram(deposit, rate);
   const hours = gpuHours(vram, card.usdPerHour);
   const shownHours = useGlide(hours);
-  const share = Math.min(1, hours / HOURS_IN_MONTH);
-  const shownShare = useGlide(share);
+  // The month as thirty days: how many of them this GPU could run around the clock.
+  const days = Math.min(30, hours / (HOURS_IN_MONTH / 30));
+  const shownDays = useGlide(days);
+  const daysText = days >= 30 ? "All 30 days" : `${days < 10 ? days.toFixed(1) : Math.round(days)} ${days === 1 ? "day" : "days"}`;
   const perDay = hours / 30.4;
-  const R = 86;
-  const C = 2 * Math.PI * R;
 
   return (
     <div className="lp-yc">
@@ -331,23 +332,20 @@ export function YieldCalc() {
       </div>
 
       <div className="yc-out">
-        <svg viewBox="0 0 200 200" className="yc-dial" role="img" aria-label={`${Math.round(share * 100)} percent of the month`}>
-          <defs>
-            <linearGradient id="yc-g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#19e0e6" />
-              <stop offset="0.5" stopColor="#2222d6" />
-              <stop offset="1" stopColor="#e619d2" />
-            </linearGradient>
-          </defs>
-          <circle cx="100" cy="100" r={R} className="track" />
-          <circle cx="100" cy="100" r={R} className="fill" stroke="url(#yc-g)" strokeDasharray={`${C * shownShare} ${C}`} transform="rotate(-90 100 100)" />
-          <text x="100" y="98" className="pct">
-            {Math.round(shownShare * 100)}%
-          </text>
-          <text x="100" y="122" className="cap">
-            of the month
-          </text>
-        </svg>
+        <div className="yc-month" role="img" aria-label={`${daysText} of nonstop GPU time every month`}>
+          <div className="yc-days">
+            {Array.from({ length: 30 }, (_, d) => {
+              const fill = Math.max(0, Math.min(1, shownDays - d));
+              return (
+                <i key={d} className={fill > 0 ? "on" : undefined} style={{ ["--c" as string]: DAY_COLOURS[(d + Math.floor(d / 6)) % DAY_COLOURS.length] }}>
+                  <b style={{ height: `${fill * 100}%` }} />
+                </i>
+              );
+            })}
+          </div>
+          <b>{daysText}</b>
+          <span>{days >= 30 ? "every day of the month, nonstop" : "of the month, running nonstop"}</span>
+        </div>
         <div className="yc-result">
           <span>That pays for</span>
           <b>
