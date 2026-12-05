@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 type Eth = { request(args: { method: string; params?: unknown[] }): Promise<unknown>; on?(event: string, cb: (accounts: string[]) => void): void };
@@ -76,8 +76,25 @@ function connect() {
   if (state.chosen) return connectWith({ provider: state.chosen });
   if (state.wallets.length > 1) return set({ picking: true, error: "" });
   const only = state.wallets[0] ?? (injected() ? { provider: injected()! } : null);
-  if (!only) return set({ error: "No wallet found. Open this page in a browser with a wallet installed." });
+  if (!only) return set({ picking: true, error: "" });
   return connectWith(only);
+}
+
+// Every pop-up closes on Escape and holds the page still behind it.
+export function useModal(onClose: () => void, open = true) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = was;
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
 }
 
 // Reads the connected wallet without prompting, and connects on request.
@@ -95,29 +112,67 @@ export function useWallet() {
 export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 // Shown when more than one wallet is installed, so the visitor picks which to use.
+// With no wallet in this browser, it offers to reopen the page inside a wallet app.
 function Picker() {
+  useModal(() => set({ picking: false }), state.picking);
   if (!state.picking || typeof document === "undefined") return null;
+  const here = window.location.href;
+  const phone = window.matchMedia("(pointer: coarse)").matches;
+  const apps: [string, string][] = [
+    ["MetaMask", `https://metamask.app.link/dapp/${here.replace(/^https?:\/\//, "")}`],
+    ["Coinbase Wallet", `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(here)}`],
+    ["Trust Wallet", `https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(here)}`],
+  ];
   return createPortal(
     <div className="veil" style={{ zIndex: 1000 }} role="dialog" aria-modal="true" aria-label="Choose a wallet" onClick={(e) => e.target === e.currentTarget && set({ picking: false })}>
       <div className="box modal">
         <div className="box-head">
-          <h2>Choose a wallet</h2>
+          <h2>{state.wallets.length ? "Choose a wallet" : phone ? "Open Velvet in your wallet" : "You need a wallet"}</h2>
         </div>
         <div className="body">
-          <p className="quiet">Velvet remembers your choice on this device.</p>
-          <div className="wallets">
-            {state.wallets.map((w) => (
-              <button key={w.rdns} onClick={() => connectWith(w)}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={w.icon} alt="" width={28} height={28} />
-                {w.name}
-              </button>
-            ))}
-          </div>
+          {state.wallets.length ? (
+            <>
+              <p className="quiet">Velvet remembers your choice on this device.</p>
+              <div className="wallets">
+                {state.wallets.map((w) => (
+                  <button key={w.rdns} onClick={() => connectWith(w)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.icon} alt="" width={28} height={28} />
+                    {w.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : phone ? (
+            <>
+              <p className="quiet">This browser has no wallet. Open this page inside your wallet app's browser and connect from there.</p>
+              <div className="wallets">
+                {apps.map(([name, href]) => (
+                  <a key={name} href={href}>
+                    Open in {name}
+                  </a>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="quiet">
+              This browser has no wallet. Install one such as{" "}
+              <a href="https://metamask.io/download" target="_blank" rel="noreferrer">
+                MetaMask
+              </a>{" "}
+              or{" "}
+              <a href="https://rabby.io" target="_blank" rel="noreferrer">
+                Rabby
+              </a>
+              , then reload this page.
+            </p>
+          )}
+          <button className="ghost" onClick={() => set({ picking: false })}>
+            Not now
+          </button>
         </div>
       </div>
-    </div>
-    ,
+    </div>,
     document.body,
   );
 }

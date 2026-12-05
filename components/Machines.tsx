@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
 import { PayModal } from "./PayModal";
-import { short, useAccount, type Machine } from "./Wallet";
+import { short, useAccount, useModal, type Machine } from "./Wallet";
 
 const TOPUPS = [1, 5, 10, 25, 50];
 const setupName = (m: Machine) => SETUPS[m.setup as SetupId]?.name ?? m.setup;
@@ -159,6 +159,7 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
 export function Machines() {
   const { address, connect, error, ready, acct, note, setNote, busy, setBusy, load, signIn } = useAccount();
   const [topup, setTopup] = useState<number | null>(null);
+  useModal(() => setTopup(null), topup !== null);
   const [amount, setAmount] = useState(5);
   const [paying, setPaying] = useState(false);
 

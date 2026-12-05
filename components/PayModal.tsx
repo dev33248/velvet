@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { eth as chosenWallet } from "./Wallet";
+import { eth as chosenWallet, useModal } from "./Wallet";
 import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
 
@@ -30,6 +30,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USD
   const totalUsd = amountUsd ?? rec?.totalUsd ?? 0;
   const canPay = ready && method === "USDG";
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
+  useModal(() => step !== "working" && onClose());
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 

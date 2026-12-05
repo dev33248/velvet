@@ -174,3 +174,45 @@ html { background: #f3f1ea; }
 .ap .ag-code code { font: inherit; }
 .ap .ag-rules { margin: 0; padding: 20px 24px 20px 42px; background: var(--raised); border: 1px solid var(--rule); border-radius: 22px; display: grid; gap: 8px; font-size: 16px; line-height: 1.55; }
 @media (max-width: 900px) { .ap .ag-steps { grid-template-columns: 1fr; } }
+
+/* ---- Finishing pass ---- */
+.veil .wallets a { display: flex; align-items: center; border: 1.5px solid var(--rule); border-radius: 14px; padding: 14px; font-size: 15px; font-weight: 600; color: var(--paper); transition: border-color 0.15s, background 0.15s; }
+.veil .wallets a:hover { background: var(--lift); border-color: var(--paper); }
+.veil .quiet { color: var(--mute); line-height: 1.55; }
+.veil .quiet a { color: var(--paper); text-decoration: underline; }
+/* Price list while it loads */
+.ap .rows.skel li { grid-template-columns: 1fr 120px; pointer-events: none; }
+.ap .rows.skel h3, .ap .rows.skel span, .ap .rows.skel i { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--lift) 25%, #f6f4ee 50%, var(--lift) 75%); background-size: 200% 100%; animation: ap-shine 1.3s linear infinite; }
+.ap .rows.skel h3 { width: 130px; height: 22px; margin-bottom: 8px; }
+.ap .rows.skel span { width: min(320px, 80%); height: 15px; }
+.ap .rows.skel i { height: 38px; }
+@keyframes ap-shine { to { background-position: -200% 0; } }
+
+@media (max-width: 900px) {
+  /* Each GPU: name and stock on top, price and the Rent button underneath. */
+  .ap .rows li { grid-template-columns: 1fr auto; grid-template-areas: "info free" "price rent"; gap: 14px 12px; padding: 18px 14px; }
+  .ap .rows li > div:first-child { grid-area: info; }
+  .ap .rows li > em { grid-area: free; align-self: start; padding-top: 4px; }
+  .ap .rows li > .price { grid-area: price; align-self: center; }
+  .ap .rows li > .pill { grid-area: rent; padding: 12px 30px; }
+  .ap .seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 999px; }
+  .ap .seg::-webkit-scrollbar { display: none; }
+  .ap .seg button { flex: none; padding: 9px 12px; white-space: nowrap; }
+  .ap .head { margin-bottom: 26px; }
+  .ap .head .pill { width: 100%; text-align: center; }
+  .ap .use { gap: 10px; }
+  .ap .use .pill { flex: 1 1 100%; text-align: center; padding: 14px 22px; }
+  .ap .use .pill.ghost, .ap .use .stop { flex: 1 1 0; padding: 12px 18px; margin-left: 0; }
+  .ap .past li { padding: 16px 14px; }
+  .ap .ag-code { margin: 0 -6px; border-radius: 18px; padding: 18px; font-size: 12px; }
+  /* Pop-ups rise from the bottom of the screen and fill its width. */
+  .veil { place-items: end stretch; padding: 0; }
+  .veil .box.modal, .veil .helper { width: 100%; }
+  .veil .box.modal { border-radius: 26px 26px 0 0; border-bottom: 0; max-height: 92dvh; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); animation: ap-sheet 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .veil .helper .box { border-radius: 26px 26px 0 0; }
+  .veil .opts button, .veil .opts input { min-height: 44px; }
+  .veil .opts input, .veil .ask input { font-size: 17px; }
+  .veil .step button { width: 44px; height: 44px; }
+  .veil .modal .ghost { padding: 14px; }
+}
+@keyframes ap-sheet { from { transform: translateY(40px); opacity: 0; } }

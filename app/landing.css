@@ -428,3 +428,29 @@
   .lp-digits .cur { -webkit-text-stroke: 3px var(--ink); text-shadow: 0 2px 0 rgba(11, 11, 16, 0.85); }
   .lp-digits .pt { border-width: 2px; box-shadow: 0 2px 0 rgba(11, 11, 16, 0.85); }
 }
+
+/* ---- Finishing pass: current page, footer links, phone fixes ---- */
+.lp-top nav a[aria-current="page"] { opacity: 1; font-weight: 600; }
+.lp-top .menu > div a[aria-current="page"] { background: var(--lift); }
+.lp-brand svg { border-radius: 10px; }
+.lp-foot-links { display: flex; gap: 26px; flex-wrap: wrap; }
+.lp-foot a { text-decoration: none; transition: color 0.15s; }
+.lp-foot a:hover { color: var(--paper); }
+.lp button, .lp a, .veil button, .veil a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (max-width: 900px) {
+  .lp-hero-grid, .lp-head, .lp-vram, .lp-faq { grid-template-columns: minmax(0, 1fr); }
+  .lp-vram > *, .lp-faq > * { min-width: 0; }
+  .lp-band { padding: 84px 0 104px; }
+  .lp-band.alt { border-radius: 40px; }
+  .lp-rule { margin-bottom: 64px; }
+  .lp-digits .sseg { filter: drop-shadow(0 2px 0 rgba(11, 11, 16, 0.85)); }
+  .lp-digits .sseg rect { stroke-width: 2; }
+  .lp-digits .cur { -webkit-text-stroke: 2.5px var(--ink); text-shadow: 0 3px 0 rgba(11, 11, 16, 0.85); }
+  .lp-digits .pt { border-width: 1.5px; box-shadow: 0 2px 0 rgba(11, 11, 16, 0.85); }
+  .lp-notify .notify input { font-size: 19px; }
+  .lp-notify .notify .lp-btn, .lp-notify .notify button { width: 100%; }
+  .lp-top .wallet { padding: 11px 18px; }
+  .lp-top .menu > div a { padding: 14px 14px; }
+  .lp-foot { flex-direction: column; gap: 14px; }
+}
+.lp-foot { background: none; border-radius: 0; }

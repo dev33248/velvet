@@ -6,7 +6,7 @@ import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
 import { PayModal, type PayMethod } from "./PayModal";
-import { useAccount } from "./Wallet";
+import { useAccount, useModal } from "./Wallet";
 
 const MEMORY = [0, 16, 24, 48, 80];
 const BUDGETS = [1, 5, 10, 25, 50];
@@ -18,6 +18,7 @@ export function Market() {
   const [sort, setSort] = useState<"price" | "memory">("price");
   const [picked, setPicked] = useState<Offer | null>(null);
   const [chat, setChat] = useState(false);
+  useModal(() => setChat(false), chat);
 
   // /market?gpu=h100 opens that card's order form straight away.
   useEffect(() => {
@@ -62,7 +63,19 @@ export function Market() {
         </div>
 
         {failed && <p className="quiet">The price list can't be loaded right now. Try again in a minute.</p>}
-        {!failed && !offers && <p className="quiet">Loading live prices.</p>}
+        {!failed && !offers && (
+          <ul className="rows skel" aria-label="Loading live prices">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <div>
+                  <h3>&nbsp;</h3>
+                  <span>&nbsp;</span>
+                </div>
+                <i />
+              </li>
+            ))}
+          </ul>
+        )}
         {offers && shown.length === 0 && <p className="quiet">Nothing that size is free right now. Try a smaller size or check back soon.</p>}
         {shown.length > 0 && (
           <ul className="rows">
@@ -111,6 +124,7 @@ function span(hours: number): string {
 }
 
 function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+  useModal(onClose);
   const [setup, setSetup] = useState<SetupId>("jupyter");
   const [count, setCount] = useState(1);
   const [budget, setBudget] = useState(5);
