@@ -411,3 +411,20 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-hero-side p, .lp-hero-side .lp-cta, .lp-read { animation: none !important; }
 }
+
+/* The readout sits on the test card: white digits over the seven bars. */
+.lp-digits { position: relative; overflow: hidden; isolation: isolate; border-width: 2px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0 2px, transparent 2px 5px),
+    linear-gradient(90deg, #2222d6 0 14.286%, #141414 0 28.571%, #e619d2 0 42.857%, #141414 0 57.143%, #19e0e6 0 71.429%, #141414 0 85.714%, #c9c9c9 0) bottom / 100% 13% no-repeat,
+    linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0) top / 100% 87% no-repeat; }
+.lp-digits .sseg { filter: drop-shadow(0 5px 0 rgba(11, 11, 16, 0.85)); }
+.lp-digits .sseg rect { fill: rgba(11, 11, 16, 0.2); stroke: transparent; stroke-width: 2.5; }
+.lp-digits .sseg rect.lit { fill: #fff; stroke: var(--ink); }
+.lp-digits .cur { color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 rgba(11, 11, 16, 0.85); }
+.lp-digits .pt { background: #fff; border: 3px solid var(--ink); box-shadow: 0 5px 0 rgba(11, 11, 16, 0.85); }
+@media (max-width: 900px) {
+  .lp-digits .sseg { filter: drop-shadow(0 2px 0 rgba(11, 11, 16, 0.85)); }
+  .lp-digits .cur { -webkit-text-stroke: 3px var(--ink); text-shadow: 0 2px 0 rgba(11, 11, 16, 0.85); }
+  .lp-digits .pt { border-width: 2px; box-shadow: 0 2px 0 rgba(11, 11, 16, 0.85); }
+}
