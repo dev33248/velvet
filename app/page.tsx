@@ -17,6 +17,7 @@ const FAQ = [
   ["What happens to unused credit?", "It stays in your account for next time. Withdrawing credit back to your wallet isn't available yet."],
   ["What happens to my files when I stop?", "They're deleted with the machine. Save or download your work before you stop, or before your credit runs out."],
   ["Which wallet and chain do I need?", "Any Ethereum wallet on Robinhood Chain, with USDG to pay and a little ETH for the network fee."],
+  ["Can an AI agent rent a GPU?", "Yes. An agent with a wallet key can sign in, pay in USDG, rent and stop over plain web requests, with no account or API key. The steps are on the Agents page."],
   ["What is vRAM, and is it live?", "vRAM is Velvet's compute credit, where the interest on a USDG deposit pays for GPU time. It isn't live yet. Renting with USDG comes first, then stock payments, then vRAM."],
 ];
 

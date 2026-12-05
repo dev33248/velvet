@@ -4,11 +4,11 @@ const SHAPE = "M99.7 1.6 L99.2 0.9 L98.8 0.5 L97.9 0.2 L96.9 0 L76.9 0 L74.9 0.1
 export function Mark() {
   return (
     <svg viewBox="0 0 100 100" role="img" aria-label="Velvet">
-      <rect width="100" height="100" rx="24" fill="#0b0b10" />
+      <rect width="100" height="100" rx="24" fill="#ffffff" />
       <clipPath id="velvet-mark">
         <path transform="translate(19.00 25.21) scale(0.62)" d={SHAPE} />
       </clipPath>
-      <g clipPath="url(#velvet-mark)"><rect x="19.00" y="25.21" width="9.16" height="49.58" fill="#c9c9c9" /><rect x="27.86" y="25.21" width="9.16" height="49.58" fill="#e6e619" /><rect x="36.71" y="25.21" width="9.16" height="49.58" fill="#19e0e6" /><rect x="45.57" y="25.21" width="9.16" height="49.58" fill="#2ee02e" /><rect x="54.43" y="25.21" width="9.16" height="49.58" fill="#e619d2" /><rect x="63.29" y="25.21" width="9.16" height="49.58" fill="#e62222" /><rect x="72.14" y="25.21" width="9.16" height="49.58" fill="#3a3af0" /></g>
+      <g clipPath="url(#velvet-mark)"><rect x="19.00" y="25.21" width="9.16" height="49.58" fill="#a6a6ac" /><rect x="27.86" y="25.21" width="9.16" height="49.58" fill="#e6e619" /><rect x="36.71" y="25.21" width="9.16" height="49.58" fill="#19e0e6" /><rect x="45.57" y="25.21" width="9.16" height="49.58" fill="#2ee02e" /><rect x="54.43" y="25.21" width="9.16" height="49.58" fill="#e619d2" /><rect x="63.29" y="25.21" width="9.16" height="49.58" fill="#e62222" /><rect x="72.14" y="25.21" width="9.16" height="49.58" fill="#3a3af0" /></g>
     </svg>
   );
 }
