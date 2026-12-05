@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { VRAM_BONUS, gpuHours, monthlyVram, monthlyYieldUsd } from "@/lib/vram";
 import { useOffers, type Offer } from "./Live";
 
 const FALLBACK: Offer[] = [{ model: "rtx3090", name: "RTX 3090", memoryGb: 24, available: 0, usdPerHour: 0.2 }];
@@ -170,6 +171,8 @@ export function Steps() {
   }, [seen]);
 
   const on = (i: number) => step === i;
+  // The panels rise in once, when first seen, and then stay.
+  const cls = (i: number) => `rise${seen ? " in" : ""}${on(i) ? " on" : ""}`;
   const k = Math.min(1, t / 1.3); // how far through the first part of the step
   const amount = on(0) ? k : 1;
   const found = !on(1) || t > 2;
@@ -177,7 +180,7 @@ export function Steps() {
 
   return (
     <ol className="lp-how" ref={ref}>
-      <li className={on(0) ? "on" : undefined} data-rv style={{ ["--d" as string]: "0s" }}>
+      <li className={cls(0)} style={{ ["--d" as string]: "0s" }}>
         <div className="vig" aria-hidden="true">
           <div className="v-amount">
             <b>${amount.toFixed(2)}</b>
@@ -188,7 +191,7 @@ export function Steps() {
         <h3>Add credit</h3>
         <p>Connect a wallet and add any amount of USDG. A dollar is enough to try it.</p>
       </li>
-      <li className={on(1) ? "on" : undefined} data-rv style={{ ["--d" as string]: "0.12s" }}>
+      <li className={cls(1)} style={{ ["--d" as string]: "0.12s" }}>
         <div className="vig" aria-hidden="true">
           <div className={`v-row${!on(1) || t > 0.7 ? " on" : ""}`}>
             <span>RTX 3090</span>
@@ -206,7 +209,7 @@ export function Steps() {
         <h3>Start</h3>
         <p>Pick a GPU and what should be on it. A provider takes the order and loads it.</p>
       </li>
-      <li className={on(2) ? "on" : undefined} data-rv style={{ ["--d" as string]: "0.24s" }}>
+      <li className={cls(2)} style={{ ["--d" as string]: "0.24s" }}>
         <div className="vig" aria-hidden="true">
           <div className="v-run">
             <i />
@@ -222,5 +225,163 @@ export function Steps() {
         <p>Open the link and you're in, with the card attached. Press Stop when you're done and keep the credit you didn't use.</p>
       </li>
     </ol>
+  );
+}
+
+// A number that glides to its new value when it changes.
+function useGlide(target: number) {
+  const [v, setV] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setV(target);
+    const a = from.current;
+    const t0 = performance.now();
+    let f = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / 350);
+      const x = a + (target - a) * (1 - Math.pow(1 - k, 3));
+      from.current = x;
+      setV(x);
+      if (k < 1) f = requestAnimationFrame(tick);
+    };
+    f = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(f);
+  }, [target]);
+  return v;
+}
+
+// The deposit slider moves in bigger steps as the amount grows, so small
+// deposits are as easy to set as large ones.
+const MIN = 500;
+const MAX = 100000;
+const toDeposit = (t: number) => {
+  const raw = MIN * Math.pow(MAX / MIN, t);
+  const step = raw < 2000 ? 100 : raw < 10000 ? 500 : raw < 30000 ? 1000 : 5000;
+  return Math.min(MAX, Math.max(MIN, Math.round(raw / step) * step));
+};
+const toT = (d: number) => Math.log(d / MIN) / Math.log(MAX / MIN);
+const MARKS = [500, 1000, 5000, 10000, 25000, 100000];
+const short = (n: number) => (n >= 1000 ? `$${n / 1000}k` : `$${n}`);
+const HOURS_IN_MONTH = 730;
+
+// vRAM calculator: how much GPU time the interest on a USDG deposit pays for.
+export function YieldCalc() {
+  const { offers } = useOffers();
+  // The slider keeps its own position, so dragging and arrow keys always move it.
+  const [pos, setPos] = useState(() => Math.round(toT(5000) * 1000));
+  const deposit = toDeposit(pos / 1000);
+  const setDeposit = (d: number) => setPos(Math.round(toT(d) * 1000));
+  const [rate, setRate] = useState(7);
+  const [pick, setPick] = useState(0);
+
+  const cheapest = (min: number) => offers?.filter((o) => o.memoryGb >= min).sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
+  const cards = [cheapest(24), cheapest(80), offers?.find((o) => o.model === "h100")].filter((o, i, all): o is Offer => !!o && all.findIndex((x) => x?.model === o.model && x?.memoryGb === o.memoryGb) === i);
+  const card = cards[Math.min(pick, cards.length - 1)] ?? FALLBACK[0];
+
+  const interest = monthlyYieldUsd(deposit, rate);
+  const vram = monthlyVram(deposit, rate);
+  const hours = gpuHours(vram, card.usdPerHour);
+  const shownHours = useGlide(hours);
+  const share = Math.min(1, hours / HOURS_IN_MONTH);
+  const shownShare = useGlide(share);
+  const perDay = hours / 30.4;
+  const R = 86;
+  const C = 2 * Math.PI * R;
+
+  return (
+    <div className="lp-yc">
+      <div className="yc-top">
+        <div>
+          <span>You deposit</span>
+          <b>${deposit.toLocaleString("en-US")}</b>
+        </div>
+        <div className="yc-rate">
+          <span>earning</span>
+          <div>
+            <button aria-label="Lower the rate" disabled={rate <= 1} onClick={() => setRate(Math.max(1, rate - 0.5))}>
+              −
+            </button>
+            <b>{rate}%</b>
+            <button aria-label="Raise the rate" disabled={rate >= 12} onClick={() => setRate(Math.min(12, rate + 0.5))}>
+              +
+            </button>
+          </div>
+          <span>a year</span>
+        </div>
+      </div>
+
+      <div className="yc-slide" style={{ ["--p" as string]: `${pos / 10}%` }}>
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          step={5}
+          value={pos}
+          onChange={(e) => setPos(Number(e.target.value))}
+          aria-label="How much USDG you deposit"
+          aria-valuetext={`$${deposit.toLocaleString("en-US")}`}
+        />
+        <div className="yc-marks">
+          {MARKS.map((m) => (
+            <button key={m} style={{ left: `${toT(m) * 100}%` }} aria-pressed={deposit === m} onClick={() => setDeposit(m)}>
+              {short(m)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="yc-out">
+        <svg viewBox="0 0 200 200" className="yc-dial" role="img" aria-label={`${Math.round(share * 100)} percent of the month`}>
+          <defs>
+            <linearGradient id="yc-g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#19e0e6" />
+              <stop offset="0.5" stopColor="#2222d6" />
+              <stop offset="1" stopColor="#e619d2" />
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r={R} className="track" />
+          <circle cx="100" cy="100" r={R} className="fill" stroke="url(#yc-g)" strokeDasharray={`${C * shownShare} ${C}`} transform="rotate(-90 100 100)" />
+          <text x="100" y="98" className="pct">
+            {Math.round(shownShare * 100)}%
+          </text>
+          <text x="100" y="122" className="cap">
+            of the month
+          </text>
+        </svg>
+        <div className="yc-result">
+          <span>That pays for</span>
+          <b>
+            {Math.round(shownHours).toLocaleString("en-US")} <i>hours</i>
+          </b>
+          <span>
+            a month on {/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"} {card.name}
+            {hours >= 30 ? `, about ${perDay >= 23.5 ? "all day" : `${perDay.toFixed(1)} hours a day`}` : ""}
+          </span>
+          {cards.length > 1 && (
+            <div className="yc-tabs" role="group" aria-label="Which GPU">
+              {cards.map((c, i) => (
+                <button key={`${c.model}-${c.memoryGb}`} aria-pressed={card === c} onClick={() => setPick(i)}>
+                  {c.name}
+                  <span>${c.usdPerHour.toFixed(2)}/hr</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="yc-flow">
+        <div>
+          <span>Interest a month</span>
+          <b>${interest.toFixed(2)}</b>
+        </div>
+        <i aria-hidden="true">×{VRAM_BONUS}</i>
+        <div className="win">
+          <span>Kept as vRAM</span>
+          <b>${vram.toFixed(2)} of GPU time</b>
+        </div>
+      </div>
+      <p className="yc-fine">Your ${deposit.toLocaleString("en-US")} stays yours and you can take it out any time. This is an example. Rates move and aren't guaranteed.</p>
+    </div>
   );
 }
