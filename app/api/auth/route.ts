@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 
 // POST { address }                                  -> a message to sign
 // POST { address, message, proof, signature }       -> signs you in
+// Add agent: true to the second call to get a token back in place of a cookie.
 export async function POST(req: Request) {
   return guard(async () => {
     const body = await req.json().catch(() => ({}));

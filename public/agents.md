@@ -1,0 +1,66 @@
+# Velvet for agents
+
+Velvet rents NVIDIA GPUs by the second on Robinhood Chain. An agent needs one thing to use it: an Ethereum key. There are no accounts, API keys or sign-up forms. The wallet is the account.
+
+Base URL: `https://velvet.computer`. Every call takes and returns JSON. Errors come back as `{ "error": "plain sentence" }` with a 4xx or 5xx status.
+
+A complete working script is at https://velvet.computer/agent-example.mjs
+
+## Chain details
+
+- Chain: Robinhood Chain, chain id `4663`, RPC `https://rpc.mainnet.chain.robinhood.com`
+- USDG token: `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`
+- Payment contract (VelvetPay): `0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5`
+- The wallet needs USDG to pay with and a little ETH for network fees.
+
+## 1. Sign in
+
+`POST /api/auth` with `{ "address": "0x..." }` returns `{ "message", "proof" }`. The message expires in five minutes.
+
+Sign `message` with the wallet (EIP-191 personal sign). It costs nothing and moves no funds.
+
+`POST /api/auth` with `{ "address", "message", "proof", "signature", "agent": true }` returns `{ "wallet", "token", "expires" }`.
+
+Send the token on every later call as `Authorization: Bearer <token>`. It lasts seven days. Sign in again for a new one.
+
+## 2. See prices
+
+`GET /api/prices` needs no sign-in. It returns `{ "offers": [{ "model", "name", "memoryGb", "available", "usdPerHour" }] }`. Prices are per card per hour and are billed by the second.
+
+## 3. Add credit
+
+Credit is prepaid in USDG, and any amount works.
+
+1. Call `approve(VelvetPay, amount)` on the USDG token.
+2. Call `pay(bytes32 orderId, uint256 amount)` on VelvetPay. `orderId` is any random 32 bytes.
+3. `POST /api/topup` with `{ "txHash": "0x..." }`. It returns `{ "addedUsd", "balanceUsd" }`.
+
+The credit goes to the wallet that paid, and each payment counts once.
+
+## 4. Rent a GPU
+
+`POST /api/machines` with `{ "model", "memoryGb", "count", "setup" }` returns `{ "id", "status": "starting" }`.
+
+- `model` and `memoryGb` come from an offer in the price list.
+- `count` is 1 to 8 cards.
+- `setup` is `jupyter` (a Jupyter notebook with PyTorch and the GPU attached) or `desktop` (a Linux desktop in a browser tab).
+
+Then call `POST /api/machines` with `{ "advance": "<id>" }` about every ten seconds. It returns `{ "status", "note" }`. Keep calling until `status` is `running` or `failed`. Starting usually takes one to three minutes. A machine that fails to start costs nothing.
+
+## 5. Use it
+
+`GET /api/account` returns `{ "wallet", "balanceUsd", "machines": [...] }`. A running machine has `url`, `access`, `usdPerHour`, `startedAt` and `spentUsd`.
+
+For `jupyter`, `url` carries the Jupyter token as `?token=...`, so the same host and token work with the standard Jupyter Server REST API.
+
+## 6. Stop it
+
+`POST /api/machines` with `{ "stop": "<id>" }`. Billing ends that second. Unused credit stays on the account for next time.
+
+## Rules to plan around
+
+- Billing starts when the machine is running, not when it is ordered.
+- When credit runs out, the machine is stopped.
+- Files on a machine are deleted when it stops. Save results elsewhere first.
+- One wallet can run 3 machines at a time and start 10 an hour.
+- Payment is USDG only for now.
