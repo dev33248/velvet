@@ -363,3 +363,42 @@
 
 .lp.rv-on .lp-how li.rise { opacity: 0; transform: translateY(46px); }
 .lp.rv-on .lp-how li.rise.in { opacity: 1; transform: none; }
+
+/* ---- Hero, third take: the price of your time on the page, in giant digits.
+   Seven bars on the test card, seven segments in each digit. ---- */
+.lp-hero { padding: calc(30vh + 96px) 0 150px; }
+.lp-hero::before { top: 20vh; }
+.lp-curtain { height: calc(30vh + 80px); }
+@keyframes lp-roll { to { transform: translateY(calc(30vh + 320px)); } }
+.lp-hero-in { position: relative; }
+.lp-hero-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 60px; align-items: end; }
+.lp-hero-top h1 { margin: 0; font-size: clamp(60px, 7.6vw, 150px); white-space: nowrap; }
+.lp-hero-side p { margin: 0 0 26px; font-size: 21px; line-height: 1.55; color: #3c3d47; animation: lp-in 0.8s 1.2s ease-out both; }
+.lp-hero-side .lp-cta { animation: lp-in 0.8s 1.32s ease-out both; }
+
+.lp-read { margin-top: 70px; animation: lp-in 0.9s 1.45s ease-out both; }
+.lp-digits { display: flex; align-items: flex-end; gap: 2.4%; padding: 48px 56px; background: var(--raised); border: 1.5px solid var(--ink); border-radius: 44px; box-shadow: 0 50px 110px -60px rgba(11, 11, 16, 0.55); }
+.lp-digits .cur { align-self: flex-start; font-size: clamp(60px, 7vw, 150px); font-weight: 500; line-height: 0.8; letter-spacing: -0.04em; margin-right: 0.6%; }
+.lp-digits .sseg { flex: 1 1 0; min-width: 0; height: auto; overflow: visible; }
+.lp-digits .sseg rect { fill: var(--lift); stroke: transparent; stroke-width: 2; transition: fill 0.1s, stroke 0.1s; }
+.lp-digits .sseg rect.lit { fill: var(--c); stroke: var(--ink); }
+.lp-digits .pt { flex: none; width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: var(--ink); margin: 0 -0.8% 0.5%; }
+.lp-read-foot { display: flex; justify-content: space-between; align-items: center; gap: 30px; flex-wrap: wrap; margin-top: 26px; }
+.lp-read-foot p { margin: 0; font-size: 21px; color: var(--mute); }
+.lp-read-foot p b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .lp-hero { padding: calc(22vh + 44px) 0 90px; }
+  .lp-curtain { height: calc(22vh + 80px); }
+  .lp-hero::before { top: 12vh; }
+  .lp-hero-top { grid-template-columns: 1fr; gap: 22px; }
+  .lp-hero-top h1 { white-space: normal; font-size: clamp(54px, 15vw, 90px); }
+  .lp-read { margin-top: 40px; }
+  .lp-digits { padding: 22px 18px; border-radius: 26px; gap: 1.2%; }
+  .lp-digits .sseg rect { stroke-width: 3; }
+  .lp-digits .cur { font-size: 34px; }
+  .lp-read-foot p { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-hero-side p, .lp-hero-side .lp-cta, .lp-read { animation: none !important; }
+}
