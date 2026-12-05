@@ -332,20 +332,6 @@ export function YieldCalc() {
       </div>
 
       <div className="yc-out">
-        <div className="yc-month" role="img" aria-label={`${daysText} of nonstop GPU time every month`}>
-          <div className="yc-days">
-            {Array.from({ length: 30 }, (_, d) => {
-              const fill = Math.max(0, Math.min(1, shownDays - d));
-              return (
-                <i key={d} className={fill > 0 ? "on" : undefined} style={{ ["--c" as string]: DAY_COLOURS[(d + Math.floor(d / 6)) % DAY_COLOURS.length] }}>
-                  <b style={{ height: `${fill * 100}%` }} />
-                </i>
-              );
-            })}
-          </div>
-          <b>{daysText}</b>
-          <span>{days >= 30 ? "every day of the month, nonstop" : "of the month, running nonstop"}</span>
-        </div>
         <div className="yc-result">
           <span>That pays for</span>
           <b>
@@ -355,16 +341,31 @@ export function YieldCalc() {
             a month on {/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"} {card.name}
             {hours >= 30 ? `, about ${perDay >= 23.5 ? "all day" : `${perDay.toFixed(1)} hours a day`}` : ""}
           </span>
-          {cards.length > 1 && (
-            <div className="yc-tabs" role="group" aria-label="Which GPU">
-              {cards.map((c, i) => (
-                <button key={`${c.model}-${c.memoryGb}`} aria-pressed={card === c} onClick={() => setPick(i)}>
-                  {c.name}
-                  <span>${c.usdPerHour.toFixed(2)}/hr</span>
-                </button>
-              ))}
-            </div>
-          )}
+        </div>
+        {cards.length > 1 && (
+          <div className="yc-tabs" role="group" aria-label="Which GPU">
+            {cards.map((c, i) => (
+              <button key={`${c.model}-${c.memoryGb}`} aria-pressed={card === c} onClick={() => setPick(i)}>
+                {c.name}
+                <span>${c.usdPerHour.toFixed(2)}/hr</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="yc-ruler" role="img" aria-label={`${daysText} of nonstop GPU time every month`}>
+          <div className="track">
+            <i style={{ width: `${(shownDays / 30) * 100}%` }} />
+            <b style={{ left: `${(shownDays / 30) * 100}%` }} className={shownDays > 22 ? "flip" : undefined}>
+              {daysText} nonstop
+            </b>
+          </div>
+          <div className="weeks" aria-hidden="true">
+            <span>Day 1</span>
+            <span>1 week</span>
+            <span>2 weeks</span>
+            <span>3 weeks</span>
+            <span>Full month</span>
+          </div>
         </div>
       </div>
 
