@@ -454,3 +454,4 @@
   .lp-foot { flex-direction: column; gap: 14px; }
 }
 .lp-foot { background: none; border-radius: 0; }
+.lp-brand svg { width: 50px; height: 40px; border-radius: 0; }
