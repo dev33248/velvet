@@ -4,8 +4,6 @@ import { Notify } from "@/components/Notify";
 import { Smile } from "@/components/Smile";
 import { WalletButton } from "@/components/Wallet";
 
-const PAY_CONTRACT = "0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5";
-const EXPLORER = "https://robin.etherscan.io";
 
 const VRAM_STEPS = [
   ["Deposit", "Put in USDG. It goes into a lending vault and stays yours. Take it out whenever you want."],
@@ -169,14 +167,7 @@ export default function Home() {
 
       <div className="lp-in">
         <div className="lp-foot">
-          <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
-          <span>
-            Payment contract{" "}
-            <a href={`${EXPLORER}/address/${PAY_CONTRACT}`} target="_blank" rel="noreferrer">
-              {PAY_CONTRACT.slice(0, 8)}…{PAY_CONTRACT.slice(-6)}
-            </a>
-          </span>
-          <span>vRAM figures are examples, not promises.</span>
+          <span>Velvet. Built on Robinhood Chain.</span>
         </div>
       </div>
     </main>
