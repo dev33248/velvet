@@ -7,6 +7,7 @@ const LINKS: [string, string][] = [
   ["/machines", "My machines"],
   ["/#how", "How it works"],
   ["/#vram", "vRAM"],
+  ["/agents", "Agents"],
 ];
 
 export function Header() {

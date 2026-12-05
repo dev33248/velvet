@@ -50,7 +50,9 @@ export function challenge(address: unknown) {
 }
 
 // Step 2: check the signature and hand back a session cookie.
-export async function signIn(body: { address?: unknown; message?: unknown; proof?: unknown; signature?: unknown }) {
+// A program with no browser passes agent: true and gets the same session back
+// as a token, to send as "Authorization: Bearer <token>".
+export async function signIn(body: { address?: unknown; message?: unknown; proof?: unknown; signature?: unknown; agent?: unknown }) {
   const { address, message, proof, signature } = body;
   if (!isAddress(address) || typeof message !== "string" || typeof proof !== "string" || typeof signature !== "string") return null;
   if (!same(mac(message), proof)) return null;
@@ -62,6 +64,7 @@ export async function signIn(body: { address?: unknown; message?: unknown; proof
   const wallet = address.toLowerCase();
   const until = Math.floor(Date.now() / 1000) + WEEK;
   const value = `${wallet}.${until}.${mac(`${wallet}.${until}`)}`;
+  if (body.agent === true) return NextResponse.json({ wallet, token: value, expires: new Date(until * 1000).toISOString() });
   const res = NextResponse.json({ wallet });
   res.cookies.set(COOKIE, value, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: WEEK });
   return res;
@@ -69,7 +72,8 @@ export async function signIn(body: { address?: unknown; message?: unknown; proof
 
 // The signed-in wallet for this request, or null.
 export function sessionWallet(req: Request): string | null {
-  const raw = (req.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+  const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  const raw = bearer ?? (req.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
   if (!raw) return null;
   const [wallet, until, sig] = decodeURIComponent(raw).split(".");
   if (!wallet || !until || !sig || Number(until) < Date.now() / 1000) return null;

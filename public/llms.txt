@@ -1,0 +1,6 @@
+# Velvet
+
+Velvet rents NVIDIA GPUs by the second on Robinhood Chain, paid in USDG from a wallet.
+
+- [For agents: how to sign in, pay, rent and stop over HTTP](https://velvet.computer/agents.md)
+- [A complete example script](https://velvet.computer/agent-example.mjs)
