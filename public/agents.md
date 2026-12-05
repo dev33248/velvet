@@ -2,7 +2,7 @@
 
 Velvet rents NVIDIA GPUs by the second on Robinhood Chain. An agent needs one thing to use it: an Ethereum key. There are no accounts, API keys or sign-up forms. The wallet is the account.
 
-Base URL: `https://velvet.computer`. Every call takes and returns JSON. Errors come back as `{ "error": "plain sentence" }` with a 4xx or 5xx status.
+Base URL: `https://www.velvet.computer`. Use the www address, because the bare one redirects. Every call takes and returns JSON. Errors come back as `{ "error": "plain sentence" }` with a 4xx or 5xx status.
 
 A complete working script is at https://velvet.computer/agent-example.mjs
 

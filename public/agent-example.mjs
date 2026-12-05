@@ -8,7 +8,7 @@
 import { createPublicClient, createWalletClient, defineChain, http, parseUnits, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-const VELVET = "https://velvet.computer";
+const VELVET = "https://www.velvet.computer";
 const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 const VELVET_PAY = "0xf4a941fe1d6329ae0789076e6a0bcf8f25cce9b5";
 const chain = defineChain({
