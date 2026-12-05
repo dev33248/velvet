@@ -1,0 +1,162 @@
+/* The marketplace, the order form, My machines and every pop-up, drawn in the
+   landing page's look. Pages sit under .ap. Pop-ups carry their own tokens,
+   because the wallet picker is drawn at page level, outside .lp. */
+
+html { background: #f3f1ea; }
+
+.veil {
+  --sans: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --stage: #f3f1ea; --raised: #ffffff; --lift: #ece9e0; --paper: #0b0b10; --ink: #0b0b10;
+  --mute: #62636e; --rule: rgba(11, 11, 16, 0.13); --hot: #2222d6; --go: #e6e619;
+  font-family: var(--sans); color: var(--paper);
+  background: rgba(11, 11, 16, 0.42); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  animation: ap-fade 0.18s ease-out;
+}
+.ap, .veil { --pix: var(--sans); --hard: none; --dim: var(--mute); --faint: #8a8b95; --line: var(--rule); --soft: var(--lift); --card: var(--raised); }
+@keyframes ap-fade { from { opacity: 0; } }
+@keyframes ap-up { from { opacity: 0; transform: translateY(14px); } }
+
+/* Page frame. The menu bar and footer stay at the landing's scale, the body is drawn larger. */
+.ap { display: flex; flex-direction: column; }
+.ap > .lp-in { width: 100%; margin-top: auto; }
+.ap-body { zoom: 1.5; }
+.ap .market { max-width: 1120px; margin: 0 auto !important; padding: 44px 24px 30px; animation: ap-up 0.5s ease-out both; }
+.ap .market::before { content: ""; display: block; height: 4px; border-radius: 2px; margin-bottom: 44px; background: linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0); }
+.ap .lp-foot { margin-top: 60px; }
+
+.ap .head { align-items: flex-end; margin-bottom: 34px; }
+.ap .head h2 { font-family: var(--sans); font-weight: 500; font-size: clamp(40px, 5vw, 60px); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 12px; max-width: none; }
+.ap .head p { color: var(--mute); font-size: 17px; }
+.ap .quiet { color: var(--mute); }
+.ap .err, .veil .err { color: #c01f1f; }
+.ap .sub { font-family: var(--sans); font-weight: 500; font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; margin: 48px 0 16px; }
+
+/* Buttons */
+.ap .pill, .veil .pill { display: inline-block; background: var(--go); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 999px; padding: 11px 22px; font-family: var(--sans); font-size: 15px; font-weight: 700; box-shadow: none; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.ap .pill:hover, .veil .pill:hover { background: var(--paper); color: var(--stage); border-color: var(--paper); transform: none; box-shadow: none; }
+.ap .pill.ghost, .veil .pill.ghost { background: none; border-color: rgba(11, 11, 16, 0.3); }
+.ap .pill.ghost:hover, .veil .pill.ghost:hover { background: var(--paper); border-color: var(--paper); }
+.veil .helper .pill.ghost { background: var(--raised); border-color: var(--raised); }
+.veil .btn { border: 1.5px solid var(--ink); background: var(--go); color: var(--ink); border-radius: 999px; padding: 14px; font-size: 16px; font-weight: 700; transition: background 0.15s, color 0.15s; }
+.veil .btn:hover:not(:disabled) { background: var(--paper); color: var(--stage); }
+.veil .btn.alt { background: none; border-color: rgba(11, 11, 16, 0.3); margin-top: 10px; }
+.veil .btn.alt:hover:not(:disabled) { border-color: var(--paper); }
+.ap .link { color: var(--paper); }
+.ap .link:hover { color: var(--hot); }
+
+/* Filters */
+.ap .tools { margin-bottom: 18px; }
+.ap .seg { border: 1px solid var(--rule); border-radius: 999px; background: var(--raised); padding: 4px; gap: 2px; overflow: visible; }
+.ap .seg button { border: 0; border-radius: 999px; padding: 8px 15px; font-size: 14px; font-weight: 600; color: var(--mute); transition: background 0.15s, color 0.15s; }
+.ap .seg button + button { border-left: 0; }
+.ap .seg button:hover { color: var(--paper); }
+.ap .seg button[aria-pressed="true"] { background: var(--paper); color: var(--stage); }
+
+/* The price board and the list of past rentals */
+.ap .rows, .ap .past { background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; padding: 8px 10px; overflow: visible; }
+.ap .rows li, .ap .past li { background: none; border-radius: 16px; padding: 18px; transition: background 0.15s, transform 0.2s; }
+.ap .rows li + li, .ap .past li + li { border-top: 1px solid var(--rule); }
+.ap .rows li:hover, .ap .past li:hover { background: var(--lift); border-top-color: transparent; }
+.ap .rows li:hover + li, .ap .past li:hover + li { border-top-color: transparent; }
+.ap .rows li:hover { transform: translateX(6px); }
+.ap .rows h3 { font-size: 21px; font-weight: 700; margin-bottom: 3px; }
+.ap .rows span, .ap .past span { color: var(--mute); font-size: 14.5px; }
+.ap .rows em { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.ap .rows em::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #2ee02e; border: 1.5px solid var(--ink); }
+.ap .price { font-family: var(--sans); font-weight: 500; font-size: 38px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ap .price i { font-size: 14px; letter-spacing: 0; color: var(--mute); }
+.ap .rows li:hover .price { color: var(--hot); }
+.ap .rows .pill { padding: 10px 24px; box-shadow: none; }
+.ap .past b { font-size: 17px; }
+.ap .past em { border: 1px solid var(--rule); background: var(--lift); font-weight: 600; padding: 3px 11px; }
+.ap .past em.done { background: #2ee02e; border-color: var(--ink); }
+
+/* My machines */
+.ap .credit { background: var(--raised); color: var(--paper); border: 1.5px solid var(--ink); border-radius: 22px; padding: 14px 18px 16px; min-width: 210px; }
+.ap .credit span { color: var(--mute); font-size: 13.5px; }
+.ap .credit b { font-family: var(--sans); font-weight: 500; font-size: 40px; letter-spacing: -0.03em; line-height: 1.05; color: var(--paper); font-variant-numeric: tabular-nums; }
+.ap .credit button { justify-self: start; margin-top: 10px; background: var(--go); border: 1.5px solid var(--ink); border-radius: 999px; padding: 7px 16px; font-size: 14px; }
+.ap .credit button:hover { background: var(--paper); color: var(--stage); }
+.ap .mcard { background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; padding: 24px; }
+.ap .mcard.run { border: 1.5px solid var(--ink); box-shadow: 0 40px 90px -60px rgba(11, 11, 16, 0.55); }
+.ap .mcard h3 { font-family: var(--sans); font-weight: 500; font-size: 32px; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 4px; }
+.ap .mcard header span { color: var(--mute); }
+.ap .mcard em { background: #2ee02e; border: 1.5px solid var(--ink); font-weight: 600; }
+.ap .mcard em.off { background: var(--go); }
+.ap .meter3 { background: var(--paper); border-radius: 18px; }
+.ap .meter3 > div { padding: 18px 20px; gap: 8px; }
+.ap .meter3 b { font-family: var(--sans); font-weight: 500; font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
+.ap .meter3 .cost { color: var(--go); }
+.ap .meter3 span { color: #b9bac6; font-size: 13.5px; }
+.ap .use .stop { border: 1.5px solid #e62222; border-radius: 999px; padding: 10px 20px; background: none; color: #b01919; transition: background 0.15s, color 0.15s; }
+.ap .use .stop:hover:not(:disabled) { background: #e62222; color: #fff; }
+.ap .tips { background: var(--lift); border-radius: 16px; color: var(--mute); font-size: 14px; }
+.ap .mnote { color: var(--paper); font-weight: 500; }
+.ap .spin { border-color: var(--paper); border-top-color: transparent; }
+.ap .empty { border: 1.5px dashed rgba(11, 11, 16, 0.28); border-radius: 26px; padding: 56px 24px; }
+.ap .empty h3 { font-family: var(--sans); font-weight: 500; font-size: 32px; letter-spacing: -0.03em; line-height: 1.05; }
+.ap .empty p { color: var(--mute); font-size: 16px; }
+.ap .empty.slim { padding: 22px 24px; }
+
+/* Pop-ups: the order form, add credit, wallet picker, Ask Velvet */
+.veil .box { background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; box-shadow: 0 50px 110px -40px rgba(11, 11, 16, 0.6); animation: ap-up 0.25s ease-out; overflow: hidden; }
+.veil .order { overflow-y: auto; }
+.veil .box-head { padding: 18px 22px; border-bottom: 1px solid var(--rule); }
+.veil .box h2 { font-family: var(--sans); font-weight: 600; font-size: 20px; letter-spacing: -0.01em; line-height: 1.2; max-width: none; margin: 0; }
+.veil .modal .body { padding: 20px 22px 18px; }
+.veil .modal p { color: var(--mute); }
+.veil .modal .err { color: #c01f1f; }
+.veil .modal .ok { color: #137a35; }
+.veil .modal .ghost { color: var(--mute); }
+.veil .modal .ghost:hover { color: var(--paper); }
+.veil .live { font-size: 13.5px; }
+.veil .live::before { border: 1.5px solid var(--ink); background: #2ee02e; }
+.veil .rate-line { border-bottom: 1px solid var(--rule); padding-bottom: 16px; }
+.veil .rate-line b { font-family: var(--sans); font-weight: 500; font-size: 52px; letter-spacing: -0.035em; line-height: 1; }
+.veil .rate-line span { color: var(--mute); }
+.veil .order h4 { color: var(--mute); font-weight: 600; margin: 18px 0 9px; }
+.veil .opts button { background: none; border: 1.5px solid var(--rule); border-radius: 12px; padding: 9px 13px; transition: border-color 0.15s; }
+.veil .opts button:hover:not(:disabled) { border-color: var(--paper); }
+.veil .opts button[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--stage); }
+.veil .opts button i { background: var(--lift); color: var(--mute); font-weight: 600; }
+.veil .opts input { border: 1.5px solid var(--rule); border-radius: 12px; background: none; }
+.veil .opts input:focus { border-color: var(--paper); outline: none; }
+.veil .step button { border: 1.5px solid var(--rule); border-radius: 50%; background: none; font-weight: 500; }
+.veil .step button:hover:not(:disabled) { border-color: var(--paper); }
+.veil .step span { color: var(--mute); }
+.veil .sum { border-top: 1px solid var(--rule); }
+.veil .sum span { color: var(--mute); }
+.veil .sum b { font-family: var(--sans); font-weight: 500; font-size: 44px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.veil .have { background: var(--lift); border-radius: 12px; }
+.veil .fine { color: #8a8b95; }
+.veil .card { border: 0; border-radius: 16px; background: var(--lift); }
+.veil .card h3 { font-family: var(--sans); font-weight: 500; font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
+.veil .card dt { color: var(--mute); }
+.veil .card .total { font-family: var(--sans); font-weight: 500; font-size: 46px; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.veil .card small { color: #8a8b95; }
+.veil .wallets button { background: none; border: 1.5px solid var(--rule); border-radius: 14px; padding: 12px 14px; font-weight: 600; transition: border-color 0.15s, background 0.15s; }
+.veil .wallets button:hover { background: var(--lift); border-color: var(--paper); }
+.veil .howto { border: 0; border-radius: 14px; background: var(--lift); }
+.veil .log .card { background: var(--raised); border: 1px solid var(--rule); }
+.veil .msg.you { background: var(--paper); color: var(--stage); }
+.veil .msg.bot { background: var(--lift); }
+.veil .chips button { background: none; border: 1.5px solid var(--rule); border-radius: 999px; }
+.veil .chips button:hover { background: none; border-color: var(--paper); }
+.veil .ask { border-top: 1px solid var(--rule); }
+.veil .ask input { background: var(--lift); border: 1.5px solid transparent; border-radius: 999px; padding: 11px 18px; }
+.veil .ask input:focus { background: var(--raised); border-color: var(--paper); }
+.veil .ask button { border: 0; background: var(--paper); color: var(--stage); border-radius: 999px; }
+
+@media (max-width: 900px) {
+  .ap-body { zoom: 1.1; }
+  .ap .market { padding: 28px 18px 20px; }
+  .ap .market::before { margin-bottom: 30px; }
+  .ap .credit { width: 100%; }
+  .ap .rows li:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veil, .veil .box, .ap .market { animation: none; }
+}
+.ap .rows li, .ap .past li { border-radius: 0; }
+.ap .rows li:hover, .ap .past li:hover { border-radius: 16px; }
+@media (max-width: 900px) { .ap .seg { border-radius: 24px; } }

@@ -1,8 +1,6 @@
-import "./landing.css";
 import { NowShowing, Readout, Reveal, Steps, YieldCalc } from "@/components/Landing";
 import { Notify } from "@/components/Notify";
-import { Smile } from "@/components/Smile";
-import { WalletButton } from "@/components/Wallet";
+import { Footer, Header } from "@/components/Site";
 
 
 const VRAM_STEPS = [
@@ -26,32 +24,7 @@ export default function Home() {
   return (
     <main className="lp">
       <Reveal />
-      <header className="lp-top">
-        <a href="/" className="lp-brand" aria-label="Velvet home">
-          <Smile />
-        </a>
-        <nav>
-          <a href="/market">Marketplace</a>
-          <a href="/machines">My machines</a>
-          <a href="#how">How it works</a>
-          <a href="#vram">vRAM</a>
-        </nav>
-        <WalletButton />
-        <details className="menu">
-          <summary aria-label="Menu">
-            <i />
-            <i />
-            <i />
-          </summary>
-          <div>
-            <a href="/market">Marketplace</a>
-            <a href="/machines">My machines</a>
-            <a href="#how">How it works</a>
-            <a href="#vram">vRAM</a>
-            <a href="#faq">Questions</a>
-          </div>
-        </details>
-      </header>
+      <Header />
 
       <div className="lp-hero">
         <div className="lp-curtain" aria-hidden="true">
@@ -165,11 +138,7 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="lp-in">
-        <div className="lp-foot">
-          <span>Velvet. Built on Robinhood Chain.</span>
-        </div>
-      </div>
+      <Footer />
     </main>
   );
 }
