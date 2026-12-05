@@ -1,5 +1,5 @@
 import "./landing.css";
-import { Meter, NowShowing, Reveal, Steps, YieldCalc } from "@/components/Landing";
+import { NowShowing, Readout, Reveal, Steps, YieldCalc } from "@/components/Landing";
 import { Notify } from "@/components/Notify";
 import { Smile } from "@/components/Smile";
 import { WalletButton } from "@/components/Wallet";
@@ -59,27 +59,26 @@ export default function Home() {
         <div className="lp-curtain" aria-hidden="true">
           <i />
         </div>
-        <div className="lp-in lp-hero-grid">
-          <div>
+        <div className="lp-in lp-hero-in">
+          <div className="lp-hero-top">
             <h1>
               <span>
-                <b>GPUs by</b>
-              </span>
-              <span>
-                <b>the second.</b>
+                <b>GPUs by the second.</b>
               </span>
             </h1>
-            <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
-            <div className="lp-cta">
-              <a className="lp-btn" href="/market">
-                Rent a GPU
-              </a>
-              <a className="lp-btn quiet" href="#how">
-                How it works
-              </a>
+            <div className="lp-hero-side">
+              <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
+              <div className="lp-cta">
+                <a className="lp-btn" href="/market">
+                  Rent a GPU
+                </a>
+                <a className="lp-btn quiet" href="#how">
+                  How it works
+                </a>
+              </div>
             </div>
           </div>
-          <Meter />
+          <Readout />
         </div>
       </div>
 

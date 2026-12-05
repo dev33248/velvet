@@ -385,3 +385,71 @@ export function YieldCalc() {
     </div>
   );
 }
+
+// Seven bars on the test card, seven segments in a digit. Each segment of
+// the big readout wears one of the bar colours.
+const SEGS: { id: string; x: number; y: number; w: number; h: number; c: string }[] = [
+  { id: "a", x: 23, y: 4, w: 54, h: 15, c: "#c9c9c9" },
+  { id: "b", x: 81, y: 15, w: 15, h: 56, c: "#e6e619" },
+  { id: "c", x: 81, y: 79, w: 15, h: 56, c: "#19e0e6" },
+  { id: "d", x: 23, y: 131, w: 54, h: 15, c: "#2ee02e" },
+  { id: "e", x: 4, y: 79, w: 15, h: 56, c: "#e619d2" },
+  { id: "f", x: 4, y: 15, w: 15, h: 56, c: "#e62222" },
+  { id: "g", x: 23, y: 67.5, w: 54, h: 15, c: "#2222d6" },
+];
+const LIT: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg" };
+
+function Digit({ ch }: { ch: string }) {
+  const lit = LIT[ch] ?? "";
+  return (
+    <svg viewBox="0 0 100 150" className="sseg" aria-hidden="true">
+      {SEGS.map((s) => (
+        <rect key={s.id} x={s.x} y={s.y} width={s.w} height={s.h} rx={7.5} className={lit.includes(s.id) ? "lit" : undefined} style={{ ["--c" as string]: s.c }} />
+      ))}
+    </svg>
+  );
+}
+
+// The hero: the cost of the visitor's own time on the page, in giant digits.
+export function Readout() {
+  const { offers } = useOffers();
+  const [secs, setSecs] = useState(0);
+  const [pick, setPick] = useState(0);
+  const [booting, setBooting] = useState(true);
+
+  useEffect(() => {
+    const t0 = Date.now();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setInterval(() => setSecs((Date.now() - t0) / 1000), still ? 1000 : 90);
+    // Like a real display, every segment lights for a moment before it starts counting.
+    const b = setTimeout(() => setBooting(false), still ? 0 : 2300);
+    return () => (clearInterval(t), clearTimeout(b));
+  }, []);
+
+  const list = picks(offers?.length ? offers : FALLBACK);
+  const gpu = list[Math.min(pick, list.length - 1)];
+  const cost = (secs * gpu.usdPerHour) / 3600;
+  const text = booting ? "8.88888" : cost.toFixed(5);
+
+  return (
+    <div className="lp-read">
+      <div className="lp-digits" role="img" aria-label={`$${cost.toFixed(5)}`}>
+        <span className="cur">$</span>
+        {[...text].map((ch, i) => (ch === "." ? <i key={i} className="pt" /> : <Digit key={i} ch={ch} />))}
+      </div>
+      <div className="lp-read-foot">
+        <p>
+          You've been on this page for <b>{clock(secs)}</b>. On {/^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a"} {gpu.name}, that's what it would have cost.
+        </p>
+        <div className="lp-picks" role="group" aria-label="Choose a GPU for the meter">
+          {list.map((o, i) => (
+            <button key={`${o.model}-${o.memoryGb}`} aria-pressed={i === pick} onClick={() => setPick(i)}>
+              {o.name}
+              <span>${o.usdPerHour.toFixed(2)} an hour</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
