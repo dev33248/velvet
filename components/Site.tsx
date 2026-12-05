@@ -1,28 +1,26 @@
-import { Smile } from "./Smile";
+import { Mark } from "./Smile";
 import { WalletButton } from "./Wallet";
 
-// Shared page frame: the TV background, the menu bar and the footer.
-export function Backdrop() {
-  return (
-    <>
-      <div className="tv-bg" aria-hidden="true" />
-      <div className="tv-fx" aria-hidden="true" />
-    </>
-  );
-}
+// Shared page frame: the menu bar and the footer, the same on every page.
+const LINKS: [string, string][] = [
+  ["/market", "Marketplace"],
+  ["/machines", "My machines"],
+  ["/#how", "How it works"],
+  ["/#vram", "vRAM"],
+];
 
 export function Header() {
   return (
-    <header className="top">
-      <a href="/" className="brand" aria-label="Velvet home">
-        <Smile />
+    <header className="lp-top">
+      <a href="/" className="lp-brand" aria-label="Velvet home">
+        <Mark />
       </a>
       <nav>
-        <a href="/market">Marketplace</a>
-        <a href="/machines">My machines</a>
-        <a href="/#how">How it works</a>
-        <a href="/#vram">vRAM</a>
-        <a href="/#faq">FAQ</a>
+        {LINKS.map(([href, label]) => (
+          <a key={href} href={href}>
+            {label}
+          </a>
+        ))}
       </nav>
       <WalletButton />
       <details className="menu">
@@ -32,11 +30,12 @@ export function Header() {
           <i />
         </summary>
         <div>
-          <a href="/market">Marketplace</a>
-          <a href="/machines">My machines</a>
-          <a href="/#how">How it works</a>
-          <a href="/#vram">vRAM</a>
-          <a href="/#faq">FAQ</a>
+          {LINKS.map(([href, label]) => (
+            <a key={href} href={href}>
+              {label}
+            </a>
+          ))}
+          <a href="/#faq">Questions</a>
         </div>
       </details>
     </header>
@@ -45,15 +44,21 @@ export function Header() {
 
 export function Footer() {
   return (
-    <footer>
-      <span>Velvet. Built on Robinhood Chain. GPUs supplied through Akash.</span>
-      <span className="links">
-        <a href="/market">Marketplace</a>
-        <a href="/machines">My machines</a>
-        <a href="/#vram">vRAM</a>
-        <a href="/#faq">FAQ</a>
-      </span>
-      <span>vRAM isn't live yet. Its figures are examples, not promises.</span>
-    </footer>
+    <div className="lp-in">
+      <div className="lp-foot">
+        <span>Velvet. Built on Robinhood Chain.</span>
+      </div>
+    </div>
+  );
+}
+
+// The frame for every page that isn't the landing page.
+export function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="lp ap">
+      <Header />
+      <div className="ap-body">{children}</div>
+      <Footer />
+    </main>
   );
 }

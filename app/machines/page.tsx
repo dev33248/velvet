@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Backdrop, Footer, Header } from "@/components/Site";
+import { Shell } from "@/components/Site";
 import { Machines } from "@/components/Machines";
 
 export const metadata: Metadata = {
@@ -9,13 +9,8 @@ export const metadata: Metadata = {
 
 export default function MachinesPage() {
   return (
-    <>
-      <Backdrop />
-      <main className="wrap">
-        <Header />
-        <Machines />
-        <Footer />
-      </main>
-    </>
+    <Shell>
+      <Machines />
+    </Shell>
   );
 }

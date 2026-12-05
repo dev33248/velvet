@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 type Eth = { request(args: { method: string; params?: unknown[] }): Promise<unknown>; on?(event: string, cb: (accounts: string[]) => void): void };
 type Found = { name: string; rdns: string; icon: string; provider: Eth };
@@ -95,8 +96,8 @@ export const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 // Shown when more than one wallet is installed, so the visitor picks which to use.
 function Picker() {
-  if (!state.picking) return null;
-  return (
+  if (!state.picking || typeof document === "undefined") return null;
+  return createPortal(
     <div className="veil" style={{ zIndex: 1000 }} role="dialog" aria-modal="true" aria-label="Choose a wallet" onClick={(e) => e.target === e.currentTarget && set({ picking: false })}>
       <div className="box modal">
         <div className="box-head">
@@ -116,6 +117,8 @@ function Picker() {
         </div>
       </div>
     </div>
+    ,
+    document.body,
   );
 }
 
