@@ -25,6 +25,7 @@ export function Footer() {
           <a href="/market">Marketplace</a>
           <a href="/machines">My machines</a>
           <a href="/agents">Agents</a>
+          <a href="/docs">Docs</a>
           <a href="/#faq">Questions</a>
         </span>
       </footer>
