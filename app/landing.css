@@ -372,7 +372,9 @@
 @keyframes lp-roll { to { transform: translateY(calc(30vh + 320px)); } }
 .lp-hero-in { position: relative; }
 .lp-hero-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 60px; align-items: end; }
-.lp-hero-top h1 { margin: 0; font-size: clamp(60px, 7.6vw, 150px); white-space: nowrap; }
+/* The headline is sized from the width of its own row, so it always fits on one line. */
+.lp-hero-top { container-type: inline-size; }
+.lp-hero-top h1 { margin: 0; font-size: clamp(40px, 5.9cqw, 132px); white-space: nowrap; }
 .lp-hero-side p { margin: 0 0 26px; font-size: 21px; line-height: 1.55; color: #3c3d47; animation: lp-in 0.8s 1.2s ease-out both; }
 .lp-hero-side .lp-cta { animation: lp-in 0.8s 1.32s ease-out both; }
 
