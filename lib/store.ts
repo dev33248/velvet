@@ -49,6 +49,9 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS note text`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS busy_until timestamptz`,
   `CREATE TABLE IF NOT EXISTS locks (name text PRIMARY KEY, until timestamptz NOT NULL)`,
+  // A customer's own limit: the machine stops itself this many seconds after it starts.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_seconds int`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_label text`,
   // People who asked to be told when vRAM opens.
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
@@ -86,13 +89,15 @@ export interface NewMachine {
   count: number;
   setup: string;
   rateMicroPerHour: number;
+  capSeconds?: number | null;
+  capLabel?: string | null;
 }
 
 export async function createMachine(sql: Sql, m: NewMachine): Promise<Row> {
   const r = await sql(
-    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status)
-     VALUES ($1, $2, $3, $4, $5, $6, 'starting') RETURNING *`,
-    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour],
+    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status, cap_seconds, cap_label)
+     VALUES ($1, $2, $3, $4, $5, $6, 'starting', $7, $8) RETURNING *`,
+    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour, m.capSeconds ?? null, m.capLabel ?? null],
   );
   return r[0];
 }
@@ -203,16 +208,26 @@ export async function bill(sql: Sql, id: string, now: Date) {
 // Charges up to this moment, then switches the machine off. Pass a wallet to
 // make sure only the owner can stop it.
 export async function stop(sql: Sql, id: string, now: Date, wallet?: string): Promise<Row | null> {
-  if (wallet) {
-    const own = await sql(`SELECT 1 FROM machines WHERE id = $1 AND wallet = $2`, [id, w(wallet)]);
-    if (!own.length) return null;
-  }
-  await bill(sql, id, now);
+  const own = wallet ? await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2`, [id, w(wallet)]) : await sql(`SELECT * FROM machines WHERE id = $1`, [id]);
+  if (!own.length) return null;
+  // A machine with a limit is never charged past it, even when we get to it late.
+  const cap = capAt(own[0]);
+  const at = cap && cap < now ? cap : now;
+  await bill(sql, id, at);
   const r = await sql(
     `UPDATE machines SET status = 'stopped', stopped_at = $2 WHERE id = $1 AND status IN ('starting','running') RETURNING *`,
-    [id, now.toISOString()],
+    [id, at.toISOString()],
   );
   return r[0] ?? null;
+}
+
+// When a machine with a limit must stop, or null when it has none or hasn't started.
+export function capAt(m: Row): Date | null {
+  return m.cap_seconds && m.started_at ? new Date(new Date(m.started_at).getTime() + Number(m.cap_seconds) * 1000) : null;
+}
+
+export async function runningFor(sql: Sql, wallet: string): Promise<Row[]> {
+  return sql(`SELECT * FROM machines WHERE status = 'running' AND wallet = $1 ORDER BY created_at`, [w(wallet)]);
 }
 
 export async function liveMachines(sql: Sql): Promise<Row[]> {
@@ -231,7 +246,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note,
+    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
     [w(wallet)],

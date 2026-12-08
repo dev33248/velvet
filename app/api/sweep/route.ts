@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { gone, halt, shut, step } from "@/lib/launch";
+import { gone, halt, settle, shut, step } from "@/lib/launch";
 import { db, guard } from "@/lib/server";
-import { bill, liveMachines, startingMachines, toUsd, unclosedMachines } from "@/lib/store";
+import { liveMachines, startingMachines, toUsd, unclosedMachines } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,14 +23,11 @@ export async function GET() {
     const sql = await db();
     const live = process.env.LAUNCH_MODE === "live";
     const until = Date.now() + 45_000; // leave room to answer before the time limit
-    let charged = 0;
-    let stopped = 0;
-    for (const m of await liveMachines(sql)) {
-      const r = await bill(sql, m.id, new Date());
-      charged += r.charged;
-      if (r.exhausted) {
-        if (await halt(sql, m.id, undefined, "Stopped because your credit ran out.")) stopped++;
-      } else if (live && Date.now() < until && (await gone(m))) {
+    const done = await settle(sql, await liveMachines(sql));
+    const charged = done.charged;
+    let stopped = done.stopped;
+    for (const m of done.still) {
+      if (live && Date.now() < until && (await gone(m))) {
         if (await halt(sql, m.id, undefined, "The provider ended this rental, so we stopped charging.")) stopped++;
       }
     }

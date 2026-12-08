@@ -10,6 +10,14 @@ import { useAccount, useModal } from "./Wallet";
 
 const MEMORY = [0, 16, 24, 48, 80];
 const BUDGETS = [1, 5, 10, 25, 50];
+// Limits a customer can put on a machine so it stops itself.
+const CAPS: { id: string; label: string; minutes?: number; usd?: number }[] = [
+  { id: "none", label: "No limit" },
+  { id: "m15", label: "15 minutes", minutes: 15 },
+  { id: "m60", label: "1 hour", minutes: 60 },
+  { id: "d1", label: "$1 spent", usd: 1 },
+  { id: "d5", label: "$5 spent", usd: 5 },
+];
 const money = (n: number) => `$${n.toFixed(2)}`;
 
 export function Market() {
@@ -128,6 +136,7 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const [setup, setSetup] = useState<SetupId>("jupyter");
   const [count, setCount] = useState(1);
   const [budget, setBudget] = useState(5);
+  const [capId, setCapId] = useState("none");
   const method: PayMethod = "USDG";
   const [paying, setPaying] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -136,11 +145,13 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const credit = a.acct?.balanceUsd ?? 0;
   const max = Math.min(offer.available, 8);
 
+  const cap = CAPS.find((c) => c.id === capId) ?? CAPS[0];
+
   async function start() {
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -207,6 +218,22 @@ function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
               </div>
             </>
           )}
+
+          <h4>Stop it automatically?</h4>
+          <div className="opts">
+            {CAPS.map((c) => (
+              <button key={c.id} aria-pressed={capId === c.id} onClick={() => setCapId(c.id)}>
+                {c.id === "none" ? c.label : `At ${c.label}`}
+              </button>
+            ))}
+          </div>
+          <p className="fine" style={{ margin: "10px 0 0" }}>
+            {cap.minutes
+              ? `It stops itself after ${cap.label}, at about ${money((perHour * cap.minutes) / 60)}.`
+              : cap.usd
+                ? `It stops itself once it has cost ${money(cap.usd)}, after about ${span(cap.usd / perHour)}.`
+                : "It runs until you stop it or your credit runs out."}
+          </p>
 
           <h4>{credit > 0 ? "Add more credit (optional)" : "How much credit to add?"}</h4>
           <div className="opts">

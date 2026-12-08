@@ -43,13 +43,14 @@ The credit goes to the wallet that paid, and each payment counts once.
 
 - `model` and `memoryGb` come from an offer in the price list.
 - `count` is 1 to 8 cards.
+- `capUsd` or `capMinutes` are optional. Set either and the machine stops itself at that limit, and is never charged past it. If you set both, whichever comes first wins.
 - `setup` is `jupyter` (a Jupyter notebook with PyTorch and the GPU attached) or `desktop` (a Linux desktop in a browser tab).
 
 Then call `POST /api/machines` with `{ "advance": "<id>" }` about every ten seconds. It returns `{ "status", "note" }`. Keep calling until `status` is `running` or `failed`. Starting usually takes one to three minutes. A machine that fails to start costs nothing.
 
 ## 5. Use it
 
-`GET /api/account` returns `{ "wallet", "balanceUsd", "machines": [...] }`. A running machine has `url`, `access`, `usdPerHour`, `startedAt` and `spentUsd`.
+`GET /api/account` returns `{ "wallet", "balanceUsd", "machines": [...] }`. A running machine has `url`, `access`, `usdPerHour`, `startedAt`, `spentUsd`, and `capAt` when it has a limit. `creditSecondsLeft` is how long the credit lasts at the rate of everything running, or null when nothing is running.
 
 For `jupyter`, `url` carries the Jupyter token as `?token=...`, so the same host and token work with the standard Jupyter Server REST API.
 

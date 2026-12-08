@@ -12,4 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: curl --silent --show-error --max-time 60 https://velvet.computer/api/sweep
+      # --location follows the redirect to the www address, and --fail turns an
+      # error page into a failed run so a broken sweep shows up red.
+      - run: curl --silent --show-error --fail --location --max-time 60 https://www.velvet.computer/api/sweep

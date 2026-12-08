@@ -31,6 +31,9 @@ export function PhoneMenu() {
   const path = usePathname();
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
+    fetch("/api/sweep").catch(() => null);
+  }, []);
+  useEffect(() => {
     const close = (e: Event) => {
       const d = ref.current;
       if (d?.open && !(e.target instanceof Node && d.querySelector("summary")?.contains(e.target))) d.open = false;

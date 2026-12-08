@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type Machine } from "./Wallet";
@@ -104,6 +104,11 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
           <span>of credit left at this rate</span>
         </div>
       </div>
+      {m.capAt && (
+        <p className="capline">
+          Stops itself {m.capLabel}, in about {span(Math.max(1, (new Date(m.capAt).getTime() - now) / 1000))}.
+        </p>
+      )}
       {m.url && (
         <div className="use">
           <a className="pill" href={m.url} target="_blank" rel="noreferrer">
@@ -193,6 +198,14 @@ export function Machines() {
     return () => clearInterval(t);
   }, [running.length]);
 
+  // A machine with a limit stops on the server. Refresh right when it's due so the page shows it.
+  const nextCap = running.map((m) => (m.capAt ? new Date(m.capAt).getTime() : Infinity)).reduce((a, b) => Math.min(a, b), Infinity);
+  useEffect(() => {
+    if (nextCap === Infinity) return;
+    const t = setTimeout(load, Math.max(1000, nextCap - Date.now() + 1500));
+    return () => clearTimeout(t);
+  }, [nextCap]);
+
   async function stopMachine(id: string) {
     setBusy(true);
     const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ stop: id }) });
@@ -206,6 +219,36 @@ export function Machines() {
   const spentLive = running.reduce((n, m) => n + Math.max(0, ((now - new Date(m.startedAt ?? now).getTime()) / 1000) * (m.usdPerHour / 3600) - m.spentUsd), 0);
   const credit = Math.max(0, (acct?.balanceUsd ?? 0) - spentLive);
   const left = burn > 0 ? (credit / burn) * 3600 : 0;
+
+  // Low credit: under ten minutes left at the current rate. Shown on the page,
+  // in the tab title, and as a notification when the customer has allowed them.
+  const low = running.length > 0 && left > 0 && left < 600;
+  const [canNotify, setCanNotify] = useState<"no" | "ask" | "on">("no");
+  useEffect(() => {
+    if (typeof Notification === "undefined") return;
+    setCanNotify(Notification.permission === "granted" ? "on" : Notification.permission === "default" ? "ask" : "no");
+  }, []);
+  const warned = useRef(false);
+  useEffect(() => {
+    if (!low) {
+      warned.current = false;
+      if (document.title.startsWith("Low credit")) document.title = "My machines | Velvet";
+      return;
+    }
+    document.title = "Low credit | Velvet";
+    if (warned.current || canNotify !== "on") return;
+    warned.current = true;
+    try {
+      new Notification("Velvet: credit is running low", { body: `About ${span(left)} left. Your machine stops when it runs out.`, icon: "/apple-icon.png" });
+    } catch {
+      /* some browsers only allow notifications from a service worker */
+    }
+  }, [low, canNotify]);
+  const allowNotify = () => Notification.requestPermission().then((p) => setCanNotify(p === "granted" ? "on" : p === "default" ? "ask" : "no"));
+  const quickAdd = (usd: number) => {
+    setAmount(usd);
+    setPaying(true);
+  };
 
   if (paying && topup === null)
     return <PayModal amountUsd={amount} payer={acct?.wallet} onClose={() => setPaying(false)} onPaid={load} />;
@@ -227,6 +270,23 @@ export function Machines() {
       </div>
 
       {note && <p className="err">{note}</p>}
+
+      {low && (
+        <div className="lowbar" role="alert">
+          <div>
+            <b>About {span(left)} of credit left.</b>
+            <span>Everything running stops when it reaches zero, and files on a stopped machine are deleted.</span>
+          </div>
+          <div className="lowbar-act">
+            <button className="pill" onClick={() => quickAdd(1)}>
+              Add $1
+            </button>
+            <button className="pill ghost" onClick={() => quickAdd(5)}>
+              Add $5
+            </button>
+          </div>
+        </div>
+      )}
 
       {!address && !acct && ready && (
         <div className="empty">
@@ -271,6 +331,21 @@ export function Machines() {
         </div>
       )}
 
+      {running.length > 0 && canNotify !== "no" && (
+        <p className="quiet notifyline">
+          {canNotify === "on" ? (
+            "We'll send a notification when your credit runs low, as long as this tab is open."
+          ) : (
+            <>
+              Want a heads-up before your credit runs out?{" "}
+              <button className="link" onClick={allowNotify}>
+                Turn on notifications
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
       {acct && machines.length > 0 && live.length === 0 && (
         <div className="empty slim">
           <p>Nothing is running right now.</p>
@@ -293,7 +368,7 @@ export function Machines() {
                     <b>{title(m)}</b>
                     <span>
                       {setupName(m)}.{" "}
-                      {charged ? `Ran ${span(secs)}, charged $${m.spentUsd.toFixed(4)}.` : m.note ?? "Stopped before it started. Not charged."}
+                      {charged ? `Ran ${span(secs)}, charged $${m.spentUsd.toFixed(4)}.${m.note ? ` ${m.note}` : ""}` : m.note ?? "Stopped before it started. Not charged."}
                     </span>
                   </div>
                   <em className={charged ? "done" : "off"}>{charged ? "Finished" : "Cancelled, not charged"}</em>

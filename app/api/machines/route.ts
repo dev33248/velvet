@@ -13,6 +13,7 @@ const MAX_LIVE = 3; // machines one wallet can run at once
 const MAX_STARTS_PER_HOUR = 10; // stops start-stop loops from burning launch fees
 
 // POST { model, count, setup } starts a machine for the signed-in wallet.
+// Add capUsd or capMinutes and the machine stops itself at that limit.
 // POST { advance: id } moves a starting machine forward and reports on it.
 // POST { stop: id } stops one.
 export async function POST(req: Request) {
@@ -57,7 +58,19 @@ export async function POST(req: Request) {
     if (l.live >= MAX_LIVE) return no(429, `You can run ${MAX_LIVE} machines at a time. Stop one first.`);
     if (l.recent >= MAX_STARTS_PER_HOUR) return no(429, "That's a lot of starts in one hour. Try again a little later.");
 
-    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(offer.usdPerHour * count) });
+    // An optional limit, in dollars or minutes. Whichever comes first wins.
+    const rate = offer.usdPerHour * count;
+    const capUsd = body.capUsd == null ? null : Number(body.capUsd);
+    const capMinutes = body.capMinutes == null ? null : Number(body.capMinutes);
+    if (capUsd !== null && !(capUsd >= 0.01 && capUsd <= 5000)) return no(400, "A spending limit must be between $0.01 and $5,000.");
+    if (capMinutes !== null && !(capMinutes >= 1 && capMinutes <= 10080)) return no(400, "A time limit must be between 1 minute and 7 days.");
+    const byUsd = capUsd === null ? Infinity : Math.floor((capUsd / rate) * 3600);
+    const byTime = capMinutes === null ? Infinity : Math.round(capMinutes * 60);
+    const capSeconds = Math.min(byUsd, byTime);
+    if (capSeconds !== Infinity && capSeconds < 30) return no(400, "That limit is under 30 seconds on this GPU. Set it a little higher.");
+    const capLabel = capSeconds === Infinity ? null : byUsd <= byTime ? `at $${capUsd!.toFixed(2)} spent` : `after ${capMinutes! >= 120 ? `${Math.round(capMinutes! / 6) / 10} hours` : `${capMinutes} minute${capMinutes === 1 ? "" : "s"}`}`;
+
+    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel });
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
       return NextResponse.json({ id: m.id, status: "running", dryRun: true });

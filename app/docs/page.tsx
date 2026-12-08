@@ -90,7 +90,8 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         <li>You're billed by the second at the hourly price shown when you rented. A minute on an RTX 3090 costs about a third of a cent.</li>
         <li>Billing starts when the machine is running, not when you order it.</li>
         <li>If a machine fails to start, the order cancels and you aren't charged.</li>
-        <li>When your credit runs out, the machine is stopped. Add credit from My machines to keep it going.</li>
+        <li>You can set a limit when you rent, in minutes or in dollars. The machine stops itself when it gets there, and you're never charged past it.</li>
+        <li>When your credit runs out, the machine is stopped. My machines warns you when less than ten minutes is left, and can send a browser notification if you allow it.</li>
         <li>Unused credit stays on your account for next time. Withdrawing credit back to your wallet isn't available yet.</li>
         <li>Payment is in USDG only for now.</li>
       </ul>

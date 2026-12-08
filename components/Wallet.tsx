@@ -195,8 +195,8 @@ export function WalletButton() {
   );
 }
 
-export type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; stoppedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number };
-export type Account = { wallet: string; balanceUsd: number; machines: Machine[] };
+export type Machine = { id: string; gpu: string; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; stoppedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number; capLabel?: string | null; capAt?: string | null };
+export type Account = { wallet: string; balanceUsd: number; creditSecondsLeft?: number | null; machines: Machine[] };
 
 // The signed-in account for the connected wallet: balance, machines, sign-in.
 export function useAccount() {

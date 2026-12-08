@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { actBalanceUsd, advance, close, deploy, isOpen, type AkashState, type LaunchSpec } from "./akash";
 import type { SetupId } from "./catalog";
-import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql } from "./store";
+import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql, bill, capAt } from "./store";
 
 const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
 const CEILING = Math.min(Number(process.env.AKASH_CEILING) || 1.2, 1.24); // how far over the list price we'll pay
@@ -107,6 +107,30 @@ export async function halt(sql: Sql, id: string, wallet?: string, note?: string)
   if (note) await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
   await shut(sql, m);
   return m;
+}
+
+export const CAP_NOTE = "Stopped at the limit you set.";
+export const BROKE_NOTE = "Stopped because your credit ran out.";
+
+// Charges running machines up to now and stops any that reached their owner's
+// limit or ran out of credit. Returns how much was charged and how many stopped.
+export async function settle(sql: Sql, machines: Row[]) {
+  let charged = 0;
+  let stopped = 0;
+  const still: Row[] = [];
+  for (const m of machines) {
+    const cap = capAt(m);
+    if (cap && cap.getTime() <= Date.now()) {
+      if (await halt(sql, m.id, undefined, CAP_NOTE)) stopped++;
+      continue;
+    }
+    const r = await bill(sql, m.id, new Date());
+    charged += r.charged;
+    if (r.exhausted) {
+      if (await halt(sql, m.id, undefined, BROKE_NOTE)) stopped++;
+    } else still.push(m);
+  }
+  return { charged, stopped, still };
 }
 
 // True when Akash has ended a rental we still think is running.
