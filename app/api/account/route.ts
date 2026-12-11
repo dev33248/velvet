@@ -26,6 +26,8 @@ export async function GET(req: Request) {
       machines: a.machines.map((m) => ({
         id: m.id,
         gpu: m.gpu_name,
+        model: m.gpu_model,
+        memoryGb: Number(/(\d+) GB$/.exec(m.gpu_name)?.[1] ?? 0) || null,
         count: m.gpu_count,
         setup: m.setup,
         usdPerHour: toUsd(m.rate_micro_per_hour),

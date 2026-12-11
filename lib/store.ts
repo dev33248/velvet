@@ -246,7 +246,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
     [w(wallet)],

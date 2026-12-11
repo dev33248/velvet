@@ -133,7 +133,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
             </tr>
           </tbody>
         </table>
-        <p>Prices follow the market and refresh about every two minutes. Stock changes too, so a card that's listed now can be gone a minute later. Some cards come in two memory sizes at different prices. Not sure which to pick? Use Ask Velvet in the marketplace.</p>
+        <p>Prices follow the market and refresh about every two minutes. Stock changes too, so a card that's listed now can be gone a minute later. Some cards come in two memory sizes at different prices. Not sure which to pick? Tell the marketplace what you want to run and it puts the cheapest card that fits first, or use Ask Velvet.</p>
       </>
     ),
   },
@@ -158,7 +158,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         <li>Starting usually takes one to three minutes while a provider takes the order and loads the machine.</li>
         <li>If no provider offers the GPU within three minutes, or the machine doesn't come up within twelve, the order cancels by itself at no charge.</li>
         <li>My machines shows how long it has run, what it has cost so far and how long your credit lasts at that rate.</li>
-        <li>Stop ends billing that second. Past rentals stay listed, each with a receipt you can save.</li>
+        <li>Stop ends billing that second. Past rentals stay listed, each with a receipt you can save or post, and a Rent again link that opens the same order at today's price.</li>
       </ul>
     ),
   },

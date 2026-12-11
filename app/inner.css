@@ -263,3 +263,18 @@ html { background: #f3f1ea; }
 .ap .notifyline { margin: 14px 2px 0; font-size: 14.5px; }
 .ap .notifyline .link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 900px) { .ap .lowbar-act { width: 100%; } .ap .lowbar-act .pill { flex: 1; text-align: center; } }
+
+/* Pick by what you run, rent again */
+.ap .jobs { margin: 0 0 20px; }
+.ap .jobs > span { display: block; margin-bottom: 10px; font-size: 15px; font-weight: 600; color: var(--paper); }
+.ap .jobs > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap .jobs button { border: 1.5px solid var(--rule); border-radius: 999px; padding: 9px 16px; font-size: 14.5px; font-weight: 500; color: var(--paper); background: var(--raised); transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.ap .jobs button:hover { border-color: var(--paper); }
+.ap .jobs button[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--stage); }
+.ap .missline { margin: -6px 0 16px; }
+.ap .rows li.best { background: #fbfbd2; border-radius: 16px; }
+.ap .rows li.best + li { border-top-color: transparent; }
+.ap .rows .fit { display: inline-block; margin-left: 10px; padding: 3px 11px 4px; border-radius: 999px; background: #2ee02e; border: 1.5px solid var(--ink); font-style: normal; font-size: 12.5px; font-weight: 600; vertical-align: 3px; }
+.ap .pastact { display: flex; gap: 16px; justify-content: flex-end; flex-wrap: wrap; white-space: nowrap; }
+@media (max-width: 900px) { .ap .jobs > div { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 0 18px 4px; scrollbar-width: none; } .ap .jobs button { flex: none; white-space: nowrap; } .ap .pastact { justify-content: flex-start; } }
+.ap .pastact { flex-wrap: nowrap; } @media (max-width: 900px) { .ap .pastact { flex-wrap: wrap; } }

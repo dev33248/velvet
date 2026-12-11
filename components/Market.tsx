@@ -9,6 +9,14 @@ import { PayModal, type PayMethod } from "./PayModal";
 import { useAccount, useModal } from "./Wallet";
 
 const MEMORY = [0, 16, 24, 48, 80];
+// What people come to run, and the smallest GPU memory that fits it.
+const JOBS: { id: string; label: string; gb: number }[] = [
+  { id: "small", label: "Notebooks and small models", gb: 16 },
+  { id: "images", label: "Flux or SDXL images", gb: 24 },
+  { id: "chat35", label: "A chat model up to 35B", gb: 32 },
+  { id: "video", label: "Big image or video models", gb: 48 },
+  { id: "chat70", label: "A 70B chat model or fine-tuning", gb: 80 },
+];
 const BUDGETS = [1, 5, 10, 25, 50];
 // Limits a customer can put on a machine so it stops itself.
 const CAPS: { id: string; label: string; minutes?: number; usd?: number }[] = [
@@ -25,19 +33,33 @@ export function Market() {
   const [minMem, setMinMem] = useState(0);
   const [sort, setSort] = useState<"price" | "memory">("price");
   const [picked, setPicked] = useState<Offer | null>(null);
+  const [init, setInit] = useState<{ setup?: SetupId; count?: number }>({});
+  const [miss, setMiss] = useState(false);
+  const [job, setJob] = useState("");
   const [chat, setChat] = useState(false);
   useModal(() => setChat(false), chat);
 
   // /market?gpu=h100 opens that card's order form straight away.
   useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get("gpu");
-    if (want && offers) setPicked(offers.filter((o) => o.model === want).sort((a, b) => b.memoryGb - a.memoryGb)[0] ?? null);
+    // Add &gb, &setup and &count and it opens exactly that order again, at today's price.
+    const q = new URLSearchParams(window.location.search);
+    const want = q.get("gpu");
+    if (!want || !offers) return;
+    const gb = Number(q.get("gb"));
+    const same = offers.filter((o) => o.model === want).sort((a, b) => b.memoryGb - a.memoryGb);
+    const hit = (gb ? same.find((o) => o.memoryGb === gb) : same[0]) ?? null;
+    const setup = q.get("setup") as SetupId | null;
+    setInit({ setup: setup && SETUPS[setup]?.ready ? setup : undefined, count: Number(q.get("count")) || undefined });
+    setPicked(hit);
+    setMiss(!hit);
   }, [offers]);
 
   const shown = useMemo(() => {
-    const list = (offers ?? []).filter((o) => o.memoryGb >= minMem);
-    return list.sort((a, b) => (sort === "price" ? a.usdPerHour - b.usdPerHour : b.memoryGb - a.memoryGb || a.usdPerHour - b.usdPerHour));
-  }, [offers, minMem, sort]);
+    const need = JOBS.find((j) => j.id === job)?.gb ?? 0;
+    const list = (offers ?? []).filter((o) => o.memoryGb >= Math.max(minMem, need));
+    // With a job picked the cheapest card that fits always comes first.
+    return list.sort((a, b) => (sort === "price" || need ? a.usdPerHour - b.usdPerHour : b.memoryGb - a.memoryGb || a.usdPerHour - b.usdPerHour));
+  }, [offers, minMem, sort, job]);
 
   return (
     <>
@@ -51,6 +73,18 @@ export function Market() {
             Not sure? Ask Velvet
           </button>
         </div>
+
+        <div className="jobs">
+          <span>What do you want to run?</span>
+          <div>
+            {JOBS.map((j) => (
+              <button key={j.id} aria-pressed={job === j.id} onClick={() => setJob(job === j.id ? "" : j.id)}>
+                {j.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {miss && <p className="quiet missline">That GPU isn't free right now. Here's what is.</p>}
 
         <div className="tools">
           <div className="seg" role="group" aria-label="Smallest GPU memory">
@@ -87,10 +121,13 @@ export function Market() {
         {offers && shown.length === 0 && <p className="quiet">Nothing that size is free right now. Try a smaller size or check back soon.</p>}
         {shown.length > 0 && (
           <ul className="rows">
-            {shown.map((o) => (
-              <li key={`${o.model}-${o.memoryGb}`}>
+            {shown.map((o, i) => (
+              <li key={`${o.model}-${o.memoryGb}`} className={job && i === 0 ? "best" : undefined}>
                 <div>
-                  <h3>{o.name}</h3>
+                  <h3>
+                    {o.name}
+                    {job && i === 0 && <i className="fit">Best fit</i>}
+                  </h3>
                   <span>
                     {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
                   </span>
@@ -108,7 +145,7 @@ export function Market() {
         )}
       </section>
 
-      {picked && <Order offer={picked} onClose={() => setPicked(null)} />}
+      {picked && <Order offer={picked} init={init} onClose={() => setPicked(null)} />}
 
       {chat && (
         <div className="veil" role="dialog" aria-modal="true" aria-label="Ask Velvet" onClick={(e) => e.target === e.currentTarget && setChat(false)}>
@@ -131,10 +168,10 @@ function span(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function Order({ offer, onClose }: { offer: Offer; onClose: () => void }) {
+function Order({ offer, onClose, init }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number } }) {
   useModal(onClose);
-  const [setup, setSetup] = useState<SetupId>("jupyter");
-  const [count, setCount] = useState(1);
+  const [setup, setSetup] = useState<SetupId>(init?.setup ?? "jupyter");
+  const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
   const [capId, setCapId] = useState("none");
   const method: PayMethod = "USDG";

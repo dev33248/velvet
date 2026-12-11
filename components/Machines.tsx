@@ -42,32 +42,43 @@ async function shareCard(m: Machine, seconds: number) {
   c.width = W;
   c.height = H;
   const g = c.getContext("2d")!;
-  await Promise.all([document.fonts.load('120px "VT323"'), document.fonts.load('600 30px "Sora"')]).catch(() => null);
-  const bars = ["#c9c9c9", "#e6e619", "#19e0e6", "#2ee02e", "#e619d2", "#e62222", "#2222d6"];
-  bars.forEach((col, i) => {
+  await Promise.all([document.fonts.load('500 150px "Outfit"'), document.fonts.load('400 34px "Outfit"')]).catch(() => null);
+  const font = (weight: number, px: number) => `${weight} ${px}px "Outfit", system-ui, sans-serif`;
+  // The test card behind, slightly dimmed, with scanlines.
+  ["#c9c9c9", "#e6e619", "#19e0e6", "#2ee02e", "#e619d2", "#e62222", "#2222d6"].forEach((col, i) => {
     g.fillStyle = col;
     g.fillRect((i * W) / 7, 0, W / 7 + 1, H);
   });
-  g.fillStyle = "#0d0e20";
-  g.fillRect(78, 78, W - 140, H - 140);
-  g.fillStyle = "#fff";
-  g.fillRect(62, 62, W - 140, H - 140);
-  g.lineWidth = 6;
-  g.strokeStyle = "#0d0e20";
-  g.strokeRect(62, 62, W - 140, H - 140);
-  g.fillStyle = "#0d0e20";
-  g.font = '600 30px "Sora", sans-serif';
-  g.fillText(`I rented ${m.count > 1 ? `${m.count} x ` : "an "}${m.gpu} on Velvet`, 110, 150);
-  g.font = '170px "VT323", monospace';
-  g.fillText(`$${m.spentUsd.toFixed(4)}`, 104, 330);
-  g.font = '84px "VT323", monospace';
-  g.fillText(`for ${span(seconds)}`, 108, 420);
-  g.font = '500 28px "Sora", sans-serif';
-  g.fillStyle = "#55566a";
-  g.fillText("Billed by the second. No minimum.", 110, 478);
-  g.fillStyle = "#0d0e20";
-  g.font = '700 30px "Sora", sans-serif';
-  g.fillText("velvet.computer", 110, 528);
+  g.fillStyle = "rgba(0,0,0,0.16)";
+  for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  // The dark panel the receipt is printed on.
+  g.fillStyle = "#0b0b10";
+  g.beginPath();
+  g.roundRect(40, 40, W - 80, H - 80, 44);
+  g.fill();
+  g.fillStyle = "#b9bac6";
+  g.font = font(400, 36);
+  g.fillText(`I rented ${m.count > 1 ? `${m.count} x ` : "an "}${m.gpu} on Velvet`, 96, 138);
+  g.shadowColor = "rgba(240,240,40,0.55)";
+  g.shadowBlur = 36;
+  g.fillStyle = "#f2f23a";
+  g.font = font(500, 176);
+  g.fillText(`$${m.spentUsd.toFixed(4)}`, 88, 318);
+  g.shadowBlur = 0;
+  g.fillStyle = "#ffffff";
+  g.font = font(500, 60);
+  g.fillText(`for ${span(seconds)}`, 96, 408);
+  ["#c9c9c9", "#e6e619", "#19e0e6", "#2ee02e", "#e619d2", "#e62222", "#4a4aff"].forEach((col, i) => {
+    g.fillStyle = col;
+    g.fillRect(96 + (i * (W - 192)) / 7, 462, (W - 192) / 7 + 1, 8);
+  });
+  g.fillStyle = "#8a8b95";
+  g.font = font(400, 30);
+  g.fillText("Billed by the second. No minimum.", 96, 532);
+  g.fillStyle = "#ffffff";
+  g.font = font(600, 32);
+  g.textAlign = "right";
+  g.fillText("velvet.computer", W - 96, 532);
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
   if (!blob) return;
   const a = document.createElement("a");
@@ -76,6 +87,14 @@ async function shareCard(m: Machine, seconds: number) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+// A ready-written post about a finished rental. It opens X with the words filled in, and the customer decides whether to send it.
+const postLink = (m: Machine, seconds: number) =>
+  `https://x.com/intent/post?text=${encodeURIComponent(`I rented ${m.count > 1 ? `${m.count} x ` : "an "}${m.gpu} on Velvet for ${span(seconds)}. It cost $${m.spentUsd.toFixed(4)}.\n\nvelvet.computer`)}`;
+
+// The same order again, opened in the marketplace at today's price.
+const againLink = (m: Machine) =>
+  `/market?gpu=${encodeURIComponent(m.model ?? "")}${m.memoryGb ? `&gb=${m.memoryGb}` : ""}&setup=${encodeURIComponent(m.setup)}&count=${m.count}`;
 
 function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left: number; busy: boolean; onStop: () => void }) {
   const [copied, setCopied] = useState(false);
@@ -372,13 +391,23 @@ export function Machines() {
                     </span>
                   </div>
                   <em className={charged ? "done" : "off"}>{charged ? "Finished" : "Cancelled, not charged"}</em>
-                  {charged ? (
-                    <button className="link" onClick={() => shareCard(m, secs)}>
-                      Save receipt
-                    </button>
-                  ) : (
-                    <span />
-                  )}
+                  <span className="pastact">
+                    {m.model && (
+                      <a className="link" href={againLink(m)}>
+                        Rent again
+                      </a>
+                    )}
+                    {charged && (
+                      <>
+                        <button className="link" onClick={() => shareCard(m, secs)}>
+                          Save receipt
+                        </button>
+                        <a className="link" href={postLink(m, secs)} target="_blank" rel="noreferrer">
+                          Post it
+                        </a>
+                      </>
+                    )}
+                  </span>
                 </li>
               );
             })}
