@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { goodFor, SETUPS, type SetupId } from "@/lib/catalog";
+import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
@@ -37,6 +38,9 @@ export function Market() {
   const [miss, setMiss] = useState(false);
   const [job, setJob] = useState("");
   const [chat, setChat] = useState(false);
+  const [taskId, setTaskId] = useState("");
+  const [amount, setAmount] = useState(0);
+  const task = TASKS.find((t) => t.id === taskId);
   useModal(() => setChat(false), chat);
 
   // /market?gpu=h100 opens that card's order form straight away.
@@ -57,9 +61,20 @@ export function Market() {
   const shown = useMemo(() => {
     const need = JOBS.find((j) => j.id === job)?.gb ?? 0;
     const list = (offers ?? []).filter((o) => o.memoryGb >= Math.max(minMem, need));
+    // With a job sized up, only cards we can estimate are shown, cheapest total first.
+    if (task && amount) {
+      return list
+        .map((o) => ({ o, est: estimate(task, amount, o.model, o.memoryGb, o.usdPerHour) }))
+        .filter((r) => r.est)
+        .sort((a, b) => a.est!.usd - b.est!.usd);
+    }
     // With a job picked the cheapest card that fits always comes first.
-    return list.sort((a, b) => (sort === "price" || need ? a.usdPerHour - b.usdPerHour : b.memoryGb - a.memoryGb || a.usdPerHour - b.usdPerHour));
-  }, [offers, minMem, sort, job]);
+    return list
+      .sort((a, b) => (sort === "price" || need ? a.usdPerHour - b.usdPerHour : b.memoryGb - a.memoryGb || a.usdPerHour - b.usdPerHour))
+      .map((o) => ({ o, est: null as ReturnType<typeof estimate> }));
+  }, [offers, minMem, sort, job, task, amount]);
+  const sized = !!(task && amount);
+  const fastest = sized && shown.length > 1 ? shown.reduce((a, b) => (b.est!.seconds < a.est!.seconds ? b : a)).o : null;
 
   return (
     <>
@@ -83,6 +98,45 @@ export function Market() {
               </button>
             ))}
           </div>
+        </div>
+        <div className="jobs sizeup">
+          <span>How big is the job?</span>
+          <div>
+            {TASKS.map((t) => (
+              <button
+                key={t.id}
+                aria-pressed={taskId === t.id}
+                onClick={() => {
+                  setTaskId(taskId === t.id ? "" : t.id);
+                  setAmount(taskId === t.id ? 0 : t.sizes[1]);
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {task && (
+            <div className="amounts">
+              {task.sizes.map((n) => (
+                <button key={n} aria-pressed={amount === n} onClick={() => setAmount(n)}>
+                  {n.toLocaleString("en-US")}
+                </button>
+              ))}
+              <label>
+                <input
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  inputMode="numeric"
+                  aria-label={`Number of ${task.unit}`}
+                  value={amount || ""}
+                  onChange={(e) => setAmount(Math.max(0, Math.min(1000000, Math.floor(Number(e.target.value) || 0))))}
+                />
+                {task.unit}
+              </label>
+            </div>
+          )}
+          {sized && <p className="quiet estnote">Rough estimates from public speed tests. Your model and settings will move them.</p>}
         </div>
         {miss && <p className="quiet missline">That GPU isn't free right now. Here's what is.</p>}
 
@@ -118,19 +172,27 @@ export function Market() {
             ))}
           </ul>
         )}
-        {offers && shown.length === 0 && <p className="quiet">Nothing that size is free right now. Try a smaller size or check back soon.</p>}
+        {offers && shown.length === 0 && <p className="quiet">{sized ? "No free card can run that job right now. Check back soon." : "Nothing that size is free right now. Try a smaller size or check back soon."}</p>}
         {shown.length > 0 && (
           <ul className="rows">
-            {shown.map((o, i) => (
-              <li key={`${o.model}-${o.memoryGb}`} className={job && i === 0 ? "best" : undefined}>
+            {shown.map(({ o, est }, i) => (
+              <li key={`${o.model}-${o.memoryGb}`} className={(job || sized) && i === 0 ? "best" : undefined}>
                 <div>
                   <h3>
                     {o.name}
-                    {job && i === 0 && <i className="fit">Best fit</i>}
+                    {sized && i === 0 && <i className="fit">Cheapest for this</i>}
+                    {!sized && job && i === 0 && <i className="fit">Best fit</i>}
+                    {fastest === o && i !== 0 && <i className="fit fast">Fastest</i>}
                   </h3>
-                  <span>
-                    {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
-                  </span>
+                  {est ? (
+                    <span className="est">
+                      About <b>{took(est.seconds)}</b> and <b>{cost(est.usd)}</b> for {amount.toLocaleString("en-US")} {task!.unit}.
+                    </span>
+                  ) : (
+                    <span>
+                      {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
+                    </span>
+                  )}
                 </div>
                 <em>{o.available} free</em>
                 <div className="price">
