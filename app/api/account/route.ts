@@ -37,6 +37,7 @@ export async function GET(req: Request) {
         url: m.url,
         access: m.status === "running" ? m.access : null,
         note: m.note,
+        shareLink: m.status === "running" && m.share_code ? `https://www.velvet.computer/go/${m.share_code}` : null,
         capLabel: m.cap_label ?? null,
         capAt: m.status === "running" ? (capAt(m)?.toISOString() ?? null) : null,
         spentUsd: toUsd(m.spent_micro),

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { runAlerts } from "@/lib/alerts";
 import { gone, halt, settle, shut, step } from "@/lib/launch";
 import { db, guard } from "@/lib/server";
 import { liveMachines, startingMachines, toUsd, unclosedMachines } from "@/lib/store";
@@ -36,6 +37,7 @@ export async function GET() {
       for (const m of await startingMachines(sql)) if (Date.now() < until) await step(sql, m.id);
       for (const m of await unclosedMachines(sql)) if (Date.now() < until && (await shut(sql, m))) closed++;
     }
-    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed });
+    const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
+    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts });
   });
 }

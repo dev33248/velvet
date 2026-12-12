@@ -53,6 +53,13 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_seconds int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_label text`,
   // People who asked to be told when vRAM opens.
+  // A link a customer can hand out for a running machine. It stops working when the machine stops.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS share_code text`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS machines_share ON machines (share_code) WHERE share_code IS NOT NULL`,
+  // Price alerts for agents: call this address once when a card drops to the price.
+  `CREATE TABLE IF NOT EXISTS alerts (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, model text NOT NULL, memory_gb int,
+     below_micro bigint NOT NULL CHECK (below_micro > 0), webhook text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
   // One price per card per hour, so the marketplace can draw how a price has moved.
   `CREATE TABLE IF NOT EXISTS price_log (model text NOT NULL, memory_gb int NOT NULL, hour timestamptz NOT NULL, usd_micro bigint NOT NULL, PRIMARY KEY (model, memory_gb, hour))`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
@@ -248,7 +255,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
     [w(wallet)],
@@ -271,4 +278,49 @@ export async function priceHistory(sql: Sql, offers: { model: string; memoryGb: 
   const out: Record<string, number[]> = {};
   for (const r of rows) (out[`${r.model}-${r.memory_gb}`] ??= []).push(toUsd(r.usd_micro));
   return out;
+}
+
+// How often each card has started when asked, and how long a start took.
+export async function startRecord(sql: Sql): Promise<Record<string, { ok: number; failed: number; seconds: number | null }>> {
+  const rows = await sql(
+    `SELECT gpu_model, count(*) FILTER (WHERE started_at IS NOT NULL)::int AS ok,
+            count(*) FILTER (WHERE status = 'failed')::int AS failed,
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM started_at - created_at)) FILTER (WHERE started_at IS NOT NULL) AS secs
+     FROM machines WHERE created_at > now() - interval '30 days' GROUP BY gpu_model`,
+  );
+  const out: Record<string, { ok: number; failed: number; seconds: number | null }> = {};
+  for (const r of rows) out[r.gpu_model] = { ok: r.ok, failed: r.failed, seconds: r.secs == null ? null : Math.round(Number(r.secs)) };
+  return out;
+}
+
+// Gives a running machine a share code, once, and returns it.
+export async function shareMachine(sql: Sql, id: string, wallet: string, code: string): Promise<string | null> {
+  const r = await sql(
+    `UPDATE machines SET share_code = coalesce(share_code, $3) WHERE id = $1 AND wallet = $2 AND status = 'running' AND url LIKE 'http%' RETURNING share_code`,
+    [id, w(wallet), code],
+  );
+  return r[0]?.share_code ?? null;
+}
+export async function sharedUrl(sql: Sql, code: string): Promise<string | null> {
+  const r = await sql(`SELECT url FROM machines WHERE share_code = $1 AND status = 'running'`, [code]);
+  return r[0]?.url ?? null;
+}
+
+export async function alertsFor(sql: Sql, wallet: string): Promise<Row[]> {
+  return sql(`SELECT id, model, memory_gb, below_micro, webhook, created_at FROM alerts WHERE wallet = $1 ORDER BY created_at`, [w(wallet)]);
+}
+export async function addAlert(sql: Sql, a: { wallet: string; model: string; memoryGb: number | null; belowMicro: number; webhook: string }): Promise<Row | null> {
+  const r = await sql(
+    `INSERT INTO alerts (wallet, model, memory_gb, below_micro, webhook)
+     SELECT $1, $2, $3, $4, $5 WHERE (SELECT count(*) FROM alerts WHERE wallet = $1) < 10 RETURNING id`,
+    [w(a.wallet), a.model, a.memoryGb, a.belowMicro, a.webhook],
+  );
+  return r[0] ?? null;
+}
+export async function dropAlert(sql: Sql, id: string, wallet?: string): Promise<boolean> {
+  const r = wallet ? await sql(`DELETE FROM alerts WHERE id = $1 AND wallet = $2 RETURNING id`, [id, w(wallet)]) : await sql(`DELETE FROM alerts WHERE id = $1 RETURNING id`, [id]);
+  return r.length > 0;
+}
+export async function allAlerts(sql: Sql): Promise<Row[]> {
+  return sql(`SELECT id, wallet, model, memory_gb, below_micro, webhook FROM alerts ORDER BY created_at LIMIT 200`);
 }

@@ -98,6 +98,24 @@ const againLink = (m: Machine) =>
 
 function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left: number; busy: boolean; onStop: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [shared, setShared] = useState(m.shareLink ?? "");
+  const [sharing, setSharing] = useState("");
+  const ssh = m.url?.startsWith("ssh://") ? /^ssh:\/\/([^:]+@[^:]+):(\d+)$/.exec(m.url) : null;
+  const sshCmd = ssh ? `ssh ${ssh[1]} -p ${ssh[2]}` : "";
+  async function share() {
+    setSharing("Making a link.");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ share: m.id }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.link) {
+        setShared(d.link);
+        await navigator.clipboard.writeText(d.link).catch(() => {});
+        setSharing("Link copied.");
+      } else setSharing(d.error ?? "The link couldn't be made. Try again.");
+    } catch {
+      setSharing("We couldn't reach the server. Try again.");
+    }
+  }
   const ran = m.startedAt ? (now - new Date(m.startedAt).getTime()) / 1000 : 0;
   const spent = Math.max(m.spentUsd, (ran * m.usdPerHour) / 3600);
   return (
@@ -130,22 +148,43 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
       )}
       {m.url && (
         <div className="use">
-          <a className="pill" href={m.url} target="_blank" rel="noreferrer">
-            Open {setupName(m)}
-          </a>
+          {ssh ? (
+            <code className="sshcmd">{sshCmd}</code>
+          ) : (
+            <a className="pill" href={m.url} target="_blank" rel="noreferrer">
+              Open {setupName(m)}
+            </a>
+          )}
           <button
             className="pill ghost"
-            onClick={() => navigator.clipboard.writeText(m.url!).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}
+            onClick={() => navigator.clipboard.writeText(ssh ? sshCmd : m.url!).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}
           >
-            {copied ? "Copied" : "Copy link"}
+            {copied ? "Copied" : ssh ? "Copy command" : "Copy link"}
           </button>
+          {!ssh && (
+            <button className="pill ghost" onClick={share}>
+              Share link
+            </button>
+          )}
           <button className="stop" disabled={busy} onClick={onStop}>
             Stop
           </button>
         </div>
       )}
       <ul className="tips">
-        {m.access && <li>{m.access}</li>}
+        {(shared || sharing) && (
+          <li>
+            {shared ? (
+              <>
+                Share link: <b>{shared.replace("https://", "")}</b>. Anyone with it lands on this machine, and it stops working when the machine stops.{sharing === "Link copied." ? " Copied." : ""}
+              </>
+            ) : (
+              sharing
+            )}
+          </li>
+        )}
+        {m.access && !ssh && <li>{m.access}</li>}
+        {ssh && <li>Paste that command into a terminal on the computer that holds your key.</li>}
         {m.setup === "jupyter" && <li>First thing to try: open a Terminal in Jupyter and run nvidia-smi to see your card.</li>}
         <li>Files on the machine are deleted when it stops. Download what you want to keep.</li>
       </ul>

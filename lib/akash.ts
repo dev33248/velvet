@@ -5,6 +5,7 @@
 // and hands the provider the setup, then keeps checking until the machine
 // answers. close() ends the rental and returns the unused deposit.
 import https from "node:https";
+import net from "node:net";
 import {
   ACT_DENOM,
   JwtTokenManager,
@@ -51,7 +52,22 @@ export const IMAGES: Partial<Record<SetupId, Image>> = {
     access: (s) => `Sign in as velvet with the password ${s}`,
   },
 };
-export const canLaunch = (setup: string): boolean => setup in IMAGES;
+IMAGES.chat = {
+  image: "ghcr.io/open-webui/open-webui:ollama",
+  port: 8080,
+  access: () => "Make an account on the first screen. The first account made owns this machine.",
+};
+IMAGES["image-gen"] = {
+  image: "yanwk/comfyui-boot:cu128-slim",
+  port: 8188,
+  access: () => "Anyone with the link can use it, so don't share it. ComfyUI downloads itself on first start, which takes a few minutes.",
+};
+// A plain Ubuntu machine with the customer's key on it. The key travels as a
+// value, never as part of the script, so it can't change what runs.
+const SSH_IMAGE = "nvidia/cuda:12.4.1-runtime-ubuntu22.04";
+const SSH_SCRIPT =
+  'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq openssh-server > /dev/null && mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh && printf "%s\\n" "$SSH_KEY" > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && exec /usr/sbin/sshd -D -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password';
+export const canLaunch = (setup: string): boolean => setup in IMAGES || setup === "custom" || setup === "ubuntu-ssh";
 
 export interface LaunchSpec {
   setup: SetupId;
@@ -60,6 +76,8 @@ export interface LaunchSpec {
   ramGi?: number; // GPU memory per card, set when the model comes in more than one size
   maxUsdPerHour: number; // the most we will pay providers for the whole machine
   secret: string;
+  custom?: { image: string; port: number }; // the customer's own image
+  sshKey?: string; // the customer's public key, for the SSH setup
 }
 export interface AkashState {
   spec: LaunchSpec;
@@ -75,17 +93,17 @@ export interface AkashState {
 
 export function buildSdl(spec: LaunchSpec): SDLInput {
   const img = IMAGES[spec.setup];
-  if (!img) throw new Error(`The ${spec.setup} setup can't be launched yet.`);
+  let service: Record<string, unknown>;
+  if (spec.setup === "custom" && spec.custom) service = { image: spec.custom.image, expose: [{ port: spec.custom.port, as: 80, to: [{ global: true }] }] };
+  else if (spec.setup === "ubuntu-ssh" && spec.sshKey) service = { image: SSH_IMAGE, env: [`SSH_KEY=${spec.sshKey}`], command: ["bash", "-c"], args: [SSH_SCRIPT], expose: [{ port: 22, as: 22, to: [{ global: true }] }] };
+  else if (img) service = { image: img.image, ...(img.env ? { env: img.env(spec.secret) } : {}), expose: [{ port: img.port, as: 80, to: [{ global: true }] }] };
+  else throw new Error(`The ${spec.setup} setup can't be launched yet.`);
   const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * 1_000_000) / BLOCKS_PER_HOUR));
   const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model, ...(spec.ramGi ? { ram: `${spec.ramGi}Gi` } : {}) }] } } } } : {};
   return {
     version: "2.0",
     services: {
-      app: {
-        image: img.image,
-        ...(img.env ? { env: img.env(spec.secret) } : {}),
-        expose: [{ port: img.port, as: 80, to: [{ global: true }] }],
-      },
+      app: service,
     },
     profiles: {
       compute: {
@@ -210,6 +228,15 @@ export type Step =
   | { state: AkashState; ready: false; waiting: string }
   | { state: AkashState; ready: true; url: string; access: string };
 
+// True when something is listening on that host and port.
+function answers(host: string, port: number): Promise<boolean> {
+  return new Promise((done) => {
+    const s = net.connect({ host, port, timeout: 6000 });
+    const end = (ok: boolean) => (s.destroy(), done(ok));
+    s.once("connect", () => end(true)).once("timeout", () => end(false)).once("error", () => end(false));
+  });
+}
+
 // Moves a launch forward by one step. Call it every few seconds until ready.
 export async function advance(state: AkashState): Promise<Step> {
   const { sdk, owner, wallet } = await client();
@@ -244,16 +271,24 @@ export async function advance(state: AkashState): Promise<Step> {
 
   const st = await providerRequest("GET", `${state.host}/lease/${state.dseq}/${state.gseq}/${state.oseq}/status`, await token(wallet, owner));
   if (st.status === 200) {
-    const app = JSON.parse(st.text)?.services?.app;
+    const body = JSON.parse(st.text);
+    const app = body?.services?.app;
     const uri: string | undefined = app?.uris?.[0];
+    if (state.spec.setup === "ubuntu-ssh") {
+      // SSH has no web address: the provider hands out a host and a port instead.
+      const fp = (body?.forwarded_ports?.app ?? []).find((p: { port: number }) => p.port === 22);
+      if (app && app.available >= 1 && fp?.host && fp?.externalPort && (await answers(fp.host, fp.externalPort)))
+        return { state, ready: true, url: `ssh://root@${fp.host}:${fp.externalPort}`, access: `In a terminal, run: ssh root@${fp.host} -p ${fp.externalPort}` };
+      return { state, ready: false, waiting: "Setting up SSH on the machine. This takes a minute or two." };
+    }
     if (app && app.available >= 1 && uri) {
-      const img = IMAGES[state.spec.setup]!;
+      const img = IMAGES[state.spec.setup] ?? { access: () => "This is your own image, so its sign-in is whatever you built into it." };
       // The provider says it's up; make sure the setup itself answers before the clock starts.
       const live = await fetch(`http://${uri}/`, { redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" }).then(
         (r) => r.status < 500,
         () => false,
       );
-      if (live) return { state, ready: true, url: `http://${uri}${img.path ? img.path(state.spec.secret) : ""}`, access: img.access(state.spec.secret) };
+      if (live) return { state, ready: true, url: `http://${uri}${"path" in img && img.path ? img.path(state.spec.secret) : ""}`, access: img.access(state.spec.secret) };
     }
   }
   return { state, ready: false, waiting: "Loading your setup onto the machine. Big setups take a few minutes." };

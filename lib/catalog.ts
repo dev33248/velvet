@@ -1,6 +1,6 @@
 // The setups a customer can launch. The image names are filled in
 // when the Akash deploy step is wired up.
-export type SetupId = "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop";
+export type SetupId = "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop" | "chat" | "custom";
 
 export interface Setup {
   id: SetupId;
@@ -10,10 +10,12 @@ export interface Setup {
 }
 
 export const SETUPS: Record<SetupId, Setup> = {
-  "image-gen": { id: "image-gen", name: "Image generator", blurb: "A web page for making images.", ready: false },
+  "image-gen": { id: "image-gen", name: "ComfyUI", blurb: "ComfyUI in your browser, for making images.", ready: true },
   jupyter: { id: "jupyter", name: "Jupyter notebook", blurb: "A notebook in your browser with the GPU attached.", ready: true },
-  "ubuntu-ssh": { id: "ubuntu-ssh", name: "Ubuntu with SSH", blurb: "A plain Linux machine you log in to.", ready: false },
+  "ubuntu-ssh": { id: "ubuntu-ssh", name: "Ubuntu with SSH", blurb: "A plain Linux machine you log in to with your own SSH key.", ready: true },
   desktop: { id: "desktop", name: "Browser desktop", blurb: "A full desktop you open in a browser tab.", ready: true },
+  chat: { id: "chat", name: "Open WebUI chat", blurb: "A chat page with Ollama behind it. Pull any open model and talk to it.", ready: true },
+  custom: { id: "custom", name: "Your own Docker image", blurb: "Any public image, with one web port opened.", ready: true },
 };
 
 // One plain line on what a card of this size is good for.
@@ -40,3 +42,7 @@ export const GPU_NAMES: Record<string, string> = {
   pro6000we: "RTX PRO 6000",
   h100: "H100",
 };
+
+// What a customer may send with an order for the setups that need more than a name.
+export const IMAGE_RE = /^[a-z0-9][a-z0-9._/:@-]{0,198}[a-zA-Z0-9]$/;
+export const SSH_KEY_RE = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{40,1200}={0,3}( [\w.@+-]{1,80})?$/;

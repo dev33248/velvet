@@ -49,6 +49,25 @@ function writeSaved(list: Saved[]) {
   }
 }
 
+// A price alert kept in this browser. It is checked while a Velvet tab is open.
+type Watch = { key: string; name: string; below: number };
+const WATCH = "velvet.alerts";
+function readWatch(): Watch[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(WATCH) ?? "[]");
+    return Array.isArray(v) ? v.slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
+function writeWatch(list: Watch[]) {
+  try {
+    window.localStorage.setItem(WATCH, JSON.stringify(list));
+  } catch {
+    // Without storage the alert only lasts until the page closes.
+  }
+}
+
 // How a card's price has moved, drawn from one price an hour.
 function Trend({ prices }: { prices: number[] }) {
   if (prices.length < 3) return null;
@@ -79,6 +98,47 @@ export function Market() {
   useEffect(() => setSaved(readSaved()), []);
   useModal(() => setTable(false), table);
   const picks = (offers ?? []).filter((o) => cmp.includes(keyOf(o)));
+  // Price alerts: checked once a minute against fresh prices while this page is open.
+  const [watch, setWatch] = useState<Watch[]>([]);
+  const [asking, setAsking] = useState<{ key: string; value: string } | null>(null);
+  const [hits, setHits] = useState<string[]>([]);
+  useEffect(() => setWatch(readWatch()), []);
+  useEffect(() => {
+    if (!watch.length) return;
+    const check = (list: Offer[]) => {
+      const fired = watch.filter((a) => list.some((o) => keyOf(o) === a.key && o.usdPerHour <= a.below));
+      if (!fired.length) return;
+      const lines = fired.map((a) => `${a.name} is at ${money(list.find((o) => keyOf(o) === a.key)!.usdPerHour)} an hour, at or under your ${money(a.below)} alert.`);
+      setHits((h) => [...lines, ...h].slice(0, 4));
+      const rest = watch.filter((a) => !fired.includes(a));
+      setWatch(rest);
+      writeWatch(rest);
+      document.title = "Price alert | Velvet";
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") lines.forEach((l) => new Notification("Velvet price alert", { body: l }));
+    };
+    if (offers) check(offers);
+    const t = setInterval(() => {
+      fetch("/api/prices", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.offers && check(d.offers as Offer[]))
+        .catch(() => {});
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [watch, offers]);
+  function setAlert(o: Offer, value: string) {
+    const below = Math.round(Number(value) * 100) / 100;
+    if (!(below >= 0.01 && below <= 100)) return;
+    const next = [{ key: keyOf(o), name: o.name, below }, ...watch.filter((a) => a.key !== keyOf(o))].slice(0, 12);
+    setWatch(next);
+    writeWatch(next);
+    setAsking(null);
+    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  }
+  function dropAlert(key: string) {
+    const next = watch.filter((a) => a.key !== key);
+    setWatch(next);
+    writeWatch(next);
+  }
   function openSaved(s: Saved) {
     const hit = (offers ?? []).find((o) => o.model === s.model && o.memoryGb === s.memoryGb) ?? null;
     setInit({ setup: SETUPS[s.setup]?.ready ? s.setup : undefined, count: s.count, capId: s.capId });
@@ -211,6 +271,11 @@ export function Market() {
           )}
           {sized && <p className="quiet estnote">Rough estimates from public speed tests. Your model and settings will move them.</p>}
         </div>
+        {hits.map((h) => (
+          <p key={h} className="hitline" role="status">
+            {h}
+          </p>
+        ))}
         {miss && <p className="quiet missline">That GPU isn't free right now. Here's what is.</p>}
 
         <div className="tools">
@@ -275,6 +340,28 @@ export function Market() {
                     >
                       {cmp.includes(keyOf(o)) ? "Comparing" : "Compare"}
                     </button>
+                    {watch.some((a) => a.key === keyOf(o)) ? (
+                      <button className="cmp" aria-pressed="true" onClick={() => dropAlert(keyOf(o))} title="Remove this alert">
+                        Alert at {money(watch.find((a) => a.key === keyOf(o))!.below)} ×
+                      </button>
+                    ) : asking?.key === keyOf(o) ? (
+                      <span className="ask">
+                        Tell me at $
+                        <input type="number" step="0.01" min="0.01" inputMode="decimal" autoFocus aria-label={`Alert price for ${o.name} in dollars an hour`} value={asking.value} onChange={(e) => setAsking({ key: keyOf(o), value: e.target.value })} onKeyDown={(e) => e.key === "Enter" && setAlert(o, asking.value)} />
+                        <button className="cmp" onClick={() => setAlert(o, asking.value)}>
+                          Set
+                        </button>
+                      </span>
+                    ) : (
+                      <button className="cmp" onClick={() => setAsking({ key: keyOf(o), value: (Math.max(0.01, Math.floor(o.usdPerHour * 90) / 100)).toFixed(2) })}>
+                        Alert me
+                      </button>
+                    )}
+                    {o.starts && o.starts.ok + o.starts.failed >= 3 && (
+                      <span className="trend" title="From real rentals on Velvet over the last 30 days">
+                        Started {o.starts.ok} of {o.starts.ok + o.starts.failed} times{o.starts.seconds ? `, ready in about ${took(o.starts.seconds)}` : ""}
+                      </span>
+                    )}
                     {(o.history?.length ?? 0) >= 24 && o.usdPerHour <= Math.min(...o.history!) && Math.max(...o.history!) - Math.min(...o.history!) >= 0.005 && <i className="fit low">Lowest this week</i>}
                     <Trend prices={o.history ?? []} />
                   </div>
@@ -408,6 +495,9 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
   const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "none");
+  const [image, setImage] = useState("");
+  const [port, setPort] = useState("");
+  const [sshKey, setSshKey] = useState("");
   const [label, setLabel] = useState("");
   const [kept, setKept] = useState(false);
   const method: PayMethod = "USDG";
@@ -424,7 +514,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -476,6 +566,21 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                 </button>
               ))}
           </div>
+
+          <p className="fine" style={{ margin: "10px 0 0" }}>
+            {SETUPS[setup].blurb}
+          </p>
+          {setup === "custom" && (
+            <div className="opts keep" style={{ marginTop: 10 }}>
+              <input type="text" maxLength={200} placeholder="Image, like ghcr.io/you/app:latest" aria-label="Docker image" value={image} onChange={(e) => setImage(e.target.value)} />
+              <input type="number" min={1} max={65535} placeholder="Port" aria-label="The port your app listens on" style={{ flex: "0 0 92px" }} value={port} onChange={(e) => setPort(e.target.value)} />
+            </div>
+          )}
+          {setup === "ubuntu-ssh" && (
+            <div className="opts keep" style={{ marginTop: 10 }}>
+              <input type="text" maxLength={1400} placeholder="Your public key, starting ssh-ed25519 or ssh-rsa" aria-label="Your public SSH key" value={sshKey} onChange={(e) => setSshKey(e.target.value)} />
+            </div>
+          )}
 
           {max > 1 && (
             <>

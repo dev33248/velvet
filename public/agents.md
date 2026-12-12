@@ -65,3 +65,22 @@ For `jupyter`, `url` carries the Jupyter token as `?token=...`, so the same host
 - Files on a machine are deleted when it stops. Save results elsewhere first.
 - One wallet can run 3 machines at a time and start 10 an hour.
 - Payment is USDG only for now.
+
+## Price alerts
+
+Ask to be called when a card drops to a price. Velvet sends one POST to your webhook and then forgets the alert.
+
+```
+POST /api/alerts
+Authorization: Bearer <token>
+{ "model": "rtx3090", "belowUsd": 0.18, "webhook": "https://your-agent.example/hook" }
+```
+
+- `memoryGb` is optional, for cards that come in two sizes.
+- The webhook must be a public https address.
+- `GET /api/alerts` lists yours. `DELETE /api/alerts?id=<id>` removes one. You can keep 10.
+- The call carries `{ event, model, name, memoryGb, usdPerHour, belowUsd, available, rent }`.
+
+## More setups
+
+`setup` can now also be `chat` (Open WebUI with Ollama), `image-gen` (ComfyUI), `ubuntu-ssh` (send `sshKey`, your public key) or `custom` (send `image` and `port`).

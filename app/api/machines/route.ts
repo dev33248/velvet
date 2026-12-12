@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { canLaunch } from "@/lib/akash";
-import { SETUPS, type SetupId } from "@/lib/catalog";
+import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
+import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, step } from "@/lib/launch";
 import { fetchOffers } from "@/lib/prices";
 import { db, guard, no, sessionWallet } from "@/lib/server";
-import { balance, createMachine, limits, machine, markRunning, toMicro, toUsd } from "@/lib/store";
+import { balance, createMachine, limits, machine, markRunning, shareMachine, toMicro, toUsd } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -28,6 +29,12 @@ export async function POST(req: Request) {
       return m ? NextResponse.json({ ok: true, status: m.status }) : no(404, "That machine isn't running, or isn't yours.");
     }
 
+    // POST { share: id } gives a running machine a link that works until it stops.
+    if (typeof body.share === "string") {
+      const code = await shareMachine(sql, body.share, wallet, randomBytes(8).toString("hex").replace(/[^a-z0-9]/g, "").slice(0, 10).padEnd(10, "0"));
+      return code ? NextResponse.json({ link: `https://www.velvet.computer/go/${code}` }) : no(404, "Only a running machine with a web address can be shared.");
+    }
+
     if (typeof body.advance === "string") {
       const own = await machine(sql, body.advance, wallet);
       if (!own) return no(404, "That machine isn't yours.");
@@ -45,6 +52,20 @@ export async function POST(req: Request) {
     const count = Number(body.count);
     if (!SETUPS[setup] || !Number.isInteger(count) || count < 1 || count > 8) return no(400, "That order doesn't look right.");
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
+    // Two setups need something from the customer: an image and port, or a public key.
+    const extra: { custom?: { image: string; port: number }; sshKey?: string } = {};
+    if (setup === "custom") {
+      const image = String(body.image ?? "").trim();
+      const port = Number(body.port);
+      if (!IMAGE_RE.test(image)) return no(400, "That image name doesn't look right. Use a public image like ghcr.io/you/app:latest.");
+      if (!Number.isInteger(port) || port < 1 || port > 65535) return no(400, "Give the port your app listens on, from 1 to 65535.");
+      extra.custom = { image, port };
+    }
+    if (setup === "ubuntu-ssh") {
+      const key = String(body.sshKey ?? "").trim();
+      if (!SSH_KEY_RE.test(key)) return no(400, "Paste your public SSH key. It starts with ssh-ed25519 or ssh-rsa.");
+      extra.sshKey = key;
+    }
 
     // The price always comes from the live market, never from the browser.
     // Some cards come in two sizes at different prices, so the size is part of the order.
@@ -76,7 +97,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ id: m.id, status: "running", dryRun: true });
     }
     try {
-      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined);
+      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, extra);
     } catch (e) {
       return no(503, e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged. Try again.");
     }
