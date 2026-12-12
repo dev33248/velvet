@@ -260,11 +260,11 @@ export async function account(sql: Sql, wallet: string) {
 // hourly prices per card, oldest first, keyed "model-memoryGb".
 export async function priceHistory(sql: Sql, offers: { model: string; memoryGb: number; usdPerHour: number }[]): Promise<Record<string, number[]>> {
   if (offers.length) {
+    // One plain value per placeholder, so it runs the same on every driver.
+    const values = offers.map((_, i) => `($${i * 3 + 1}, $${i * 3 + 2}, date_trunc('hour', now()), $${i * 3 + 3})`).join(", ");
     await sql(
-      `INSERT INTO price_log (model, memory_gb, hour, usd_micro)
-       SELECT m, g, date_trunc('hour', now()), p FROM unnest($1::text[], $2::int[], $3::bigint[]) AS t(m, g, p)
-       ON CONFLICT DO NOTHING`,
-      [offers.map((o) => o.model), offers.map((o) => o.memoryGb), offers.map((o) => toMicro(o.usdPerHour))],
+      `INSERT INTO price_log (model, memory_gb, hour, usd_micro) VALUES ${values} ON CONFLICT DO NOTHING`,
+      offers.flatMap((o) => [o.model, o.memoryGb, toMicro(o.usdPerHour)]),
     );
   }
   const rows = await sql(`SELECT model, memory_gb, usd_micro FROM price_log WHERE hour > now() - interval '7 days' ORDER BY hour`);
