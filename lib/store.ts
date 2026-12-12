@@ -53,6 +53,8 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_seconds int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_label text`,
   // People who asked to be told when vRAM opens.
+  // One price per card per hour, so the marketplace can draw how a price has moved.
+  `CREATE TABLE IF NOT EXISTS price_log (model text NOT NULL, memory_gb int NOT NULL, hour timestamptz NOT NULL, usd_micro bigint NOT NULL, PRIMARY KEY (model, memory_gb, hour))`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -252,4 +254,21 @@ export async function account(sql: Sql, wallet: string) {
     [w(wallet)],
   );
   return { balanceMicro: await balance(sql, wallet), machines };
+}
+
+// Writes this hour's price for each card once, then returns the last week of
+// hourly prices per card, oldest first, keyed "model-memoryGb".
+export async function priceHistory(sql: Sql, offers: { model: string; memoryGb: number; usdPerHour: number }[]): Promise<Record<string, number[]>> {
+  if (offers.length) {
+    await sql(
+      `INSERT INTO price_log (model, memory_gb, hour, usd_micro)
+       SELECT m, g, date_trunc('hour', now()), p FROM unnest($1::text[], $2::int[], $3::bigint[]) AS t(m, g, p)
+       ON CONFLICT DO NOTHING`,
+      [offers.map((o) => o.model), offers.map((o) => o.memoryGb), offers.map((o) => toMicro(o.usdPerHour))],
+    );
+  }
+  const rows = await sql(`SELECT model, memory_gb, usd_micro FROM price_log WHERE hour > now() - interval '7 days' ORDER BY hour`);
+  const out: Record<string, number[]> = {};
+  for (const r of rows) (out[`${r.model}-${r.memory_gb}`] ??= []).push(toUsd(r.usd_micro));
+  return out;
 }

@@ -28,13 +28,68 @@ const CAPS: { id: string; label: string; minutes?: number; usd?: number }[] = [
   { id: "d5", label: "$5 spent", usd: 5 },
 ];
 const money = (n: number) => `$${n.toFixed(2)}`;
+const keyOf = (o: { model: string; memoryGb: number }) => `${o.model}-${o.memoryGb}`;
+
+// A setup someone saved to start again later. Kept in this browser.
+type Saved = { name: string; model: string; memoryGb: number; setup: SetupId; count: number; capId: string };
+const SAVED = "velvet.setups";
+function readSaved(): Saved[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(SAVED) ?? "[]");
+    return Array.isArray(v) ? v.slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
+function writeSaved(list: Saved[]) {
+  try {
+    window.localStorage.setItem(SAVED, JSON.stringify(list.slice(0, 12)));
+  } catch {
+    // Private windows can refuse storage. The setup just isn't kept.
+  }
+}
+
+// How a card's price has moved, drawn from one price an hour.
+function Trend({ prices }: { prices: number[] }) {
+  if (prices.length < 3) return null;
+  const lo = Math.min(...prices), hi = Math.max(...prices), flat = hi - lo < 0.005;
+  const pts = prices.map((p, i) => `${(i / (prices.length - 1)) * 96 + 2},${flat ? 12 : 21 - ((p - lo) / (hi - lo)) * 18}`).join(" ");
+  const hours = prices.length;
+  const label = hours < 48 ? `last ${hours} hours` : `last ${Math.round(hours / 24)} days`;
+  return (
+    <span className="trend" title={`Price over the ${label}: low ${money(lo)}, high ${money(hi)}`}>
+      <svg viewBox="0 0 100 24" width="100" height="24" aria-hidden="true">
+        <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      {flat ? `Steady, ${label}` : `${money(lo)} to ${money(hi)}, ${label}`}
+    </span>
+  );
+}
+
 
 export function Market() {
   const { offers, failed } = useOffers();
   const [minMem, setMinMem] = useState(0);
   const [sort, setSort] = useState<"price" | "memory">("price");
   const [picked, setPicked] = useState<Offer | null>(null);
-  const [init, setInit] = useState<{ setup?: SetupId; count?: number }>({});
+  const [init, setInit] = useState<{ setup?: SetupId; count?: number; capId?: string }>({});
+  const [cmp, setCmp] = useState<string[]>([]);
+  const [table, setTable] = useState(false);
+  const [saved, setSaved] = useState<Saved[]>([]);
+  useEffect(() => setSaved(readSaved()), []);
+  useModal(() => setTable(false), table);
+  const picks = (offers ?? []).filter((o) => cmp.includes(keyOf(o)));
+  function openSaved(s: Saved) {
+    const hit = (offers ?? []).find((o) => o.model === s.model && o.memoryGb === s.memoryGb) ?? null;
+    setInit({ setup: SETUPS[s.setup]?.ready ? s.setup : undefined, count: s.count, capId: s.capId });
+    setPicked(hit);
+    setMiss(!hit);
+  }
+  function dropSaved(name: string) {
+    const next = saved.filter((s) => s.name !== name);
+    setSaved(next);
+    writeSaved(next);
+  }
   const [miss, setMiss] = useState(false);
   const [job, setJob] = useState("");
   const [chat, setChat] = useState(false);
@@ -88,6 +143,24 @@ export function Market() {
             Not sure? Ask Velvet
           </button>
         </div>
+
+        {saved.length > 0 && (
+          <div className="jobs mine">
+            <span>Your setups</span>
+            <div>
+              {saved.map((s) => (
+                <span key={s.name} className="chip">
+                  <button onClick={() => openSaved(s)} disabled={!offers}>
+                    {s.name}
+                  </button>
+                  <button aria-label={`Remove ${s.name}`} onClick={() => dropSaved(s.name)}>
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="jobs">
           <span>What do you want to run?</span>
@@ -193,6 +266,18 @@ export function Market() {
                       {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
                     </span>
                   )}
+                  <div className="meta">
+                    <button
+                      className="cmp"
+                      aria-pressed={cmp.includes(keyOf(o))}
+                      disabled={!cmp.includes(keyOf(o)) && cmp.length >= 3}
+                      onClick={() => setCmp(cmp.includes(keyOf(o)) ? cmp.filter((k) => k !== keyOf(o)) : [...cmp, keyOf(o)])}
+                    >
+                      {cmp.includes(keyOf(o)) ? "Comparing" : "Compare"}
+                    </button>
+                    {(o.history?.length ?? 0) >= 24 && o.usdPerHour <= Math.min(...o.history!) && Math.max(...o.history!) - Math.min(...o.history!) >= 0.005 && <i className="fit low">Lowest this week</i>}
+                    <Trend prices={o.history ?? []} />
+                  </div>
                 </div>
                 <em>{o.available} free</em>
                 <div className="price">
@@ -207,7 +292,94 @@ export function Market() {
         )}
       </section>
 
-      {picked && <Order offer={picked} init={init} onClose={() => setPicked(null)} />}
+      {picks.length > 0 && !table && !picked && (
+        <div className="tray" role="region" aria-label="Cards to compare">
+          <span>{picks.map((o) => o.name).join(" vs ")}</span>
+          <button className="pill ghost" onClick={() => setCmp([])}>
+            Clear
+          </button>
+          <button className="pill" disabled={picks.length < 2} onClick={() => setTable(true)}>
+            {picks.length < 2 ? "Pick one more" : "Compare"}
+          </button>
+        </div>
+      )}
+
+      {table && (
+        <div className="veil" role="dialog" aria-modal="true" aria-label="Compare cards" onClick={(e) => e.target === e.currentTarget && setTable(false)}>
+          <div className="box modal versus">
+            <div className="box-head">
+              <h2>Side by side</h2>
+            </div>
+            <div className="body">
+              <table>
+                <thead>
+                  <tr>
+                    <td />
+                    {picks.map((o) => (
+                      <th key={keyOf(o)} scope="col">
+                        {o.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(
+                    [
+                      ["Price an hour", (o: Offer) => money(o.usdPerHour), (o: Offer) => -o.usdPerHour],
+                      ["Price a minute", (o: Offer) => `$${(o.usdPerHour / 60).toFixed(4)}`, null],
+                      ["GPU memory", (o: Offer) => `${o.memoryGb} GB`, (o: Offer) => o.memoryGb],
+                      ["Cost per GB an hour", (o: Offer) => `$${(o.usdPerHour / o.memoryGb).toFixed(3)}`, (o: Offer) => -o.usdPerHour / o.memoryGb],
+                      ["Free right now", (o: Offer) => String(o.available), (o: Offer) => o.available],
+                      ["Good for", (o: Offer) => goodFor(o.memoryGb), null],
+                      ...(sized
+                        ? ([
+                            [`Time for ${amount.toLocaleString("en-US")} ${task!.unit}`, (o: Offer) => { const e = estimate(task!, amount, o.model, o.memoryGb, o.usdPerHour); return e ? `About ${took(e.seconds)}` : "Can't run it"; }, (o: Offer) => -(estimate(task!, amount, o.model, o.memoryGb, o.usdPerHour)?.seconds ?? Infinity)],
+                            ["Cost for the job", (o: Offer) => { const e = estimate(task!, amount, o.model, o.memoryGb, o.usdPerHour); return e ? `About ${cost(e.usd)}` : "-"; }, (o: Offer) => -(estimate(task!, amount, o.model, o.memoryGb, o.usdPerHour)?.usd ?? Infinity)],
+                          ] as const)
+                        : []),
+                    ] as readonly (readonly [string, (o: Offer) => string, ((o: Offer) => number) | null])[]
+                  ).map(([label, show, score]) => {
+                    const best = score ? Math.max(...picks.map(score)) : null;
+                    const tie = score ? picks.every((o) => score(o) === best) : true;
+                    return (
+                      <tr key={label}>
+                        <th scope="row">{label}</th>
+                        {picks.map((o) => (
+                          <td key={keyOf(o)} className={score && !tie && score(o) === best ? "win" : undefined}>
+                            {show(o)}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                  <tr>
+                    <td />
+                    {picks.map((o) => (
+                      <td key={keyOf(o)}>
+                        <button
+                          className="pill"
+                          onClick={() => {
+                            setTable(false);
+                            setInit({});
+                            setPicked(o);
+                          }}
+                        >
+                          Rent
+                        </button>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+              <button className="pill ghost" onClick={() => setTable(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {picked && <Order offer={picked} init={init} onClose={() => setPicked(null)} onSave={(s) => { const next = [s, ...saved.filter((x) => x.name !== s.name)].slice(0, 12); setSaved(next); writeSaved(next); }} />}
 
       {chat && (
         <div className="veil" role="dialog" aria-modal="true" aria-label="Ask Velvet" onClick={(e) => e.target === e.currentTarget && setChat(false)}>
@@ -230,12 +402,14 @@ function span(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function Order({ offer, onClose, init }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number } }) {
+function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number; capId?: string }; onSave?: (s: Saved) => void }) {
   useModal(onClose);
   const [setup, setSetup] = useState<SetupId>(init?.setup ?? "jupyter");
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
-  const [capId, setCapId] = useState("none");
+  const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "none");
+  const [label, setLabel] = useState("");
+  const [kept, setKept] = useState(false);
   const method: PayMethod = "USDG";
   const [paying, setPaying] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -333,6 +507,27 @@ function Order({ offer, onClose, init }: { offer: Offer; onClose: () => void; in
                 ? `It stops itself once it has cost ${money(cap.usd)}, after about ${span(cap.usd / perHour)}.`
                 : "It runs until you stop it or your credit runs out."}
           </p>
+
+          {onSave && (
+            <>
+              <h4>Use this setup again?</h4>
+              <div className="opts keep">
+                <input type="text" maxLength={32} placeholder={`${offer.name}, ${SETUPS[setup].name}`} aria-label="A name for this setup" value={label} onChange={(e) => { setLabel(e.target.value); setKept(false); }} />
+                <button
+                  aria-pressed={kept}
+                  onClick={() => {
+                    onSave({ name: label.trim() || `${offer.name}, ${SETUPS[setup].name}`, model: offer.model, memoryGb: offer.memoryGb, setup, count, capId });
+                    setKept(true);
+                  }}
+                >
+                  {kept ? "Saved" : "Save setup"}
+                </button>
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                Saved setups show at the top of the marketplace in this browser. One tap reopens this exact order.
+              </p>
+            </>
+          )}
 
           <h4>{credit > 0 ? "Add more credit (optional)" : "How much credit to add?"}</h4>
           <div className="opts">

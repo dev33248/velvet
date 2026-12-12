@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { goodFor } from "@/lib/catalog";
 import { gpuHours, monthlyVram, monthlyYieldUsd, VRAM_BONUS } from "@/lib/vram";
 
-export type Offer = { model: string; name: string; memoryGb: number; available: number; usdPerHour: number };
+export type Offer = { model: string; name: string; memoryGb: number; available: number; usdPerHour: number; history?: number[] };
 
 // One shared fetch of the live price list for everything on the page.
 let cache: Promise<Offer[]> | null = null;

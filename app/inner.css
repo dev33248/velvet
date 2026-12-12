@@ -289,3 +289,36 @@ html { background: #f3f1ea; }
 .ap .rows .est b { font-weight: 700; }
 .ap .rows .fit.fast { background: #19e0e6; }
 @media (max-width: 900px) { .ap .sizeup .amounts { flex-wrap: wrap; overflow: visible; margin-left: 0; margin-right: 0; padding: 0; } }
+
+/* Under each card: compare toggle and how its price has moved */
+.ap .rows .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+.ap .rows .cmp { border: 1.5px solid var(--rule); border-radius: 999px; padding: 4px 12px 5px; font-size: 13px; font-weight: 600; color: var(--paper); background: var(--raised); }
+.ap .rows .cmp:hover:not(:disabled) { border-color: var(--paper); }
+.ap .rows .cmp[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--stage); }
+.ap .rows .cmp:disabled { opacity: 0.4; }
+.ap .rows .trend { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); }
+.ap .rows .trend svg { color: var(--paper); flex: none; }
+.ap .rows .fit.low { margin-left: 0; background: #f2f23a; vertical-align: 0; }
+/* Saved setups */
+.ap .mine .chip { display: inline-flex; align-items: stretch; border: 1.5px solid var(--paper); border-radius: 999px; overflow: hidden; background: var(--raised); flex: none; }
+.ap .mine .chip button { border: 0; border-radius: 0; padding: 9px 14px; background: none; }
+.ap .mine .chip button + button { padding: 9px 13px 9px 9px; color: var(--mute); border-left: 1px solid var(--rule); }
+.ap .mine .chip button:hover { background: var(--lift); }
+.veil .opts.keep { display: flex; gap: 8px; }
+.veil .opts.keep input { flex: 1; min-width: 0; padding: 9px 13px; font: inherit; color: var(--paper); }
+/* Compare tray and table */
+.tray { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 10px 10px 10px 22px; border-radius: 999px; background: #0b0b10; color: #fff; font-family: var(--sans, inherit); box-shadow: 0 24px 60px -18px rgba(11, 11, 16, 0.7); zoom: 0.9; }
+.tray span { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tray .pill { padding: 9px 20px; box-shadow: none; white-space: nowrap; }
+.tray .pill.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); background: none; }
+.veil .versus { width: min(760px, calc(100vw - 24px)); overflow-y: auto; }
+.veil .versus table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+.veil .versus thead th { font-size: 19px; font-weight: 700; text-align: left; padding: 4px 10px 12px; }
+.veil .versus tbody th { text-align: left; font-weight: 500; font-size: 14px; color: var(--mute); padding: 11px 10px 11px 0; white-space: nowrap; }
+.veil .versus td { padding: 11px 10px; font-size: 15.5px; font-weight: 600; border-top: 1px solid var(--rule); }
+.veil .versus tbody th { border-top: 1px solid var(--rule); }
+.veil .versus td.win { background: #fbfbd2; }
+.veil .versus td .pill { padding: 9px 22px; box-shadow: none; }
+@media (max-width: 900px) { .veil .versus tbody th { white-space: normal; font-size: 13px; } .veil .versus td { font-size: 14px; padding: 10px 6px; } .veil .versus thead th { font-size: 16px; padding: 4px 6px 10px; } }
+.veil .versus .body { display: block; padding: 18px 22px 22px; }
+.veil .versus .body > .pill { width: 100%; }
