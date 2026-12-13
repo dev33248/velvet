@@ -50,6 +50,17 @@ export default function AgentsPage() {
           <code>{code}</code>
         </pre>
 
+        <h3 className="sub">Plug Velvet into an agent as tools</h3>
+        <p className="quiet">
+          Velvet runs a tool server (Model Context Protocol) at <b>https://www.velvet.computer/api/mcp</b>. Add that address to any agent that takes a remote tool server and it gets seven tools: list_gpus, estimate_job, get_account, rent_gpu, check_machine, stop_machine and extend_limit.
+        </p>
+        <p className="quiet">The first two work with no sign-in. The rest need the same wallet token as above, sent as an Authorization header, and only ever spend that wallet's Velvet credit.</p>
+        <pre className="ag-code">
+          <code>{`curl -s https://www.velvet.computer/api/mcp \\
+  -H "content-type: application/json" \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_gpus","arguments":{}}}'`}</code>
+        </pre>
+
         <h3 className="sub">Rules to plan around</h3>
         <ul className="ag-rules">
           <li>Billing starts when the machine is running, not when it's ordered. A machine that fails to start costs nothing.</li>

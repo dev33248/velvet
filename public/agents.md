@@ -84,3 +84,21 @@ Authorization: Bearer <token>
 ## More setups
 
 `setup` can now also be `chat` (Open WebUI with Ollama), `image-gen` (ComfyUI), `ubuntu-ssh` (send `sshKey`, your public key) or `custom` (send `image` and `port`).
+
+## Tool server (MCP)
+
+Velvet is also a Model Context Protocol server at `https://www.velvet.computer/api/mcp` (plain HTTP, one JSON-RPC request per POST).
+
+Tools: `list_gpus`, `estimate_job`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`.
+
+- `list_gpus` and `estimate_job` need no sign-in.
+- The rest need `Authorization: Bearer <token>` from `POST /api/auth`, and only spend that wallet's Velvet credit.
+- After `rent_gpu`, call `check_machine` every 10 to 15 seconds until the status is `running` or `failed`.
+
+## Limits on a running machine
+
+`POST /api/machines { "limit": "<id>", "addMinutes": 60 }` pushes the automatic stop out by an hour, or sets one. `"addMinutes": null` removes it.
+
+## Public numbers
+
+`GET /api/stats` gives machines running, GPU time sold and rentals so far. `GET /api/status` says whether the market, accounts and billing are working.

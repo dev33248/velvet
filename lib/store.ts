@@ -60,6 +60,8 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS alerts (
      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, model text NOT NULL, memory_gb int,
      below_micro bigint NOT NULL CHECK (below_micro > 0), webhook text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
+  // Small facts the whole site shares, like when the billing sweep last ran.
+  `CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
   // One price per card per hour, so the marketplace can draw how a price has moved.
   `CREATE TABLE IF NOT EXISTS price_log (model text NOT NULL, memory_gb int NOT NULL, hour timestamptz NOT NULL, usd_micro bigint NOT NULL, PRIMARY KEY (model, memory_gb, hour))`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
@@ -283,9 +285,10 @@ export async function priceHistory(sql: Sql, offers: { model: string; memoryGb: 
 // How often each card has started when asked, and how long a start took.
 export async function startRecord(sql: Sql): Promise<Record<string, { ok: number; failed: number; seconds: number | null }>> {
   const rows = await sql(
-    `SELECT gpu_model, count(*) FILTER (WHERE started_at IS NOT NULL)::int AS ok,
+    // Only machines that really went to a provider count as started, so test runs stay out.
+    `SELECT gpu_model, count(*) FILTER (WHERE started_at IS NOT NULL AND akash_dseq IS NOT NULL)::int AS ok,
             count(*) FILTER (WHERE status = 'failed')::int AS failed,
-            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM started_at - created_at)) FILTER (WHERE started_at IS NOT NULL) AS secs
+            percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM started_at - created_at)) FILTER (WHERE started_at IS NOT NULL AND akash_dseq IS NOT NULL) AS secs
      FROM machines WHERE created_at > now() - interval '30 days' GROUP BY gpu_model`,
   );
   const out: Record<string, { ok: number; failed: number; seconds: number | null }> = {};
@@ -323,4 +326,43 @@ export async function dropAlert(sql: Sql, id: string, wallet?: string): Promise<
 }
 export async function allAlerts(sql: Sql): Promise<Row[]> {
   return sql(`SELECT id, wallet, model, memory_gb, below_micro, webhook FROM alerts ORDER BY created_at LIMIT 200`);
+}
+
+export async function beat(sql: Sql, key: string, value = "ok") {
+  await sql(`INSERT INTO meta (key, value, at) VALUES ($1, $2, now()) ON CONFLICT (key) DO UPDATE SET value = $2, at = now()`, [key, value]);
+}
+export async function lastBeat(sql: Sql, key: string): Promise<Date | null> {
+  const r = await sql(`SELECT at FROM meta WHERE key = $1`, [key]);
+  return r[0] ? new Date(r[0].at) : null;
+}
+
+// Moves a running machine's limit. add is seconds to add to the limit it has
+// (or to how long it has run, when it has none); null removes the limit.
+export async function moveCap(sql: Sql, id: string, wallet: string, add: number | null): Promise<Row | null> {
+  const r = await sql(
+    `UPDATE machines SET
+       cap_seconds = CASE WHEN $3::int IS NULL THEN NULL
+                          ELSE least(604800, coalesce(cap_seconds, ceil(extract(epoch FROM now() - started_at))::int) + $3::int) END,
+       cap_label = CASE WHEN $3::int IS NULL THEN NULL ELSE 'at the time you set' END
+     WHERE id = $1 AND wallet = $2 AND status = 'running' RETURNING *`,
+    [id, w(wallet), add],
+  );
+  return r[0] ?? null;
+}
+
+// Numbers anyone may see. Only machines that really ran on a provider count.
+export async function publicStats(sql: Sql) {
+  const r = await sql(
+    `SELECT count(*) FILTER (WHERE status = 'running')::int AS running,
+            count(*)::int AS rentals,
+            count(*) FILTER (WHERE started_at > now() - interval '24 hours')::int AS today,
+            count(DISTINCT wallet)::int AS wallets,
+            coalesce(sum(extract(epoch FROM coalesce(stopped_at, now()) - started_at)), 0)::bigint AS seconds,
+            coalesce(min(extract(epoch FROM stopped_at - started_at)) FILTER (WHERE stopped_at IS NOT NULL), 0)::int AS shortest
+     FROM machines WHERE started_at IS NOT NULL AND akash_dseq IS NOT NULL`,
+  );
+  const top = await sql(
+    `SELECT gpu_model, count(*)::int AS n FROM machines WHERE started_at IS NOT NULL AND akash_dseq IS NOT NULL GROUP BY gpu_model ORDER BY n DESC LIMIT 1`,
+  );
+  return { running: r[0].running as number, rentals: r[0].rentals as number, today: r[0].today as number, wallets: r[0].wallets as number, seconds: Number(r[0].seconds), shortest: r[0].shortest as number, topModel: (top[0]?.gpu_model as string) ?? null };
 }

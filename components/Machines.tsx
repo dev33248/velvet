@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type Machine } from "./Wallet";
@@ -35,6 +35,21 @@ function useNow(on: boolean) {
 }
 
 // Draws a receipt image for a finished rental and saves it, ready to post.
+// Every rental as a file a spreadsheet can open.
+function saveCsv(machines: Machine[]) {
+  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [["Card", "Count", "Setup", "Status", "Started", "Stopped", "Seconds", "Price per hour (USD)", "Charged (USD)"].map(cell).join(",")];
+  for (const m of machines) {
+    const secs = m.startedAt ? Math.round(((m.stoppedAt ? new Date(m.stoppedAt).getTime() : Date.now()) - new Date(m.startedAt).getTime()) / 1000) : 0;
+    lines.push([m.gpu, m.count, m.setup, m.status, m.startedAt ?? "", m.stoppedAt ?? "", secs, m.usdPerHour.toFixed(2), m.spentUsd.toFixed(4)].map(cell).join(","));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = "velvet-rentals.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 async function shareCard(m: Machine, seconds: number) {
   const W = 1200;
   const H = 630;
@@ -100,6 +115,18 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(m.shareLink ?? "");
   const [sharing, setSharing] = useState("");
+  const [limiting, setLimiting] = useState("");
+  async function limit(addMinutes: number | null) {
+    setLimiting("Saving.");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ limit: m.id, addMinutes }) });
+      const d = await r.json().catch(() => ({}));
+      setLimiting(r.ok ? (addMinutes === null ? "Limit removed. It runs until you stop it or credit runs out." : "Limit moved.") : (d.error ?? "That didn't save. Try again."));
+      if (r.ok) window.dispatchEvent(new Event("velvet:refresh"));
+    } catch {
+      setLimiting("We couldn't reach the server. Try again.");
+    }
+  }
   const ssh = m.url?.startsWith("ssh://") ? /^ssh:\/\/([^:]+@[^:]+):(\d+)$/.exec(m.url) : null;
   const sshCmd = ssh ? `ssh ${ssh[1]} -p ${ssh[2]}` : "";
   async function share() {
@@ -141,11 +168,23 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
           <span>of credit left at this rate</span>
         </div>
       </div>
-      {m.capAt && (
-        <p className="capline">
-          Stops itself {m.capLabel}, in about {span(Math.max(1, (new Date(m.capAt).getTime() - now) / 1000))}.
-        </p>
-      )}
+      <p className="capline">
+        {m.capAt ? `Stops itself ${m.capLabel ?? "at its limit"}, in about ${span(Math.max(1, (new Date(m.capAt).getTime() - now) / 1000))}.` : "No limit set. It runs until you stop it."}
+        <span className="capset">
+          <button className="link" onClick={() => limit(15)}>
+            {m.capAt ? "Add 15 min" : "Stop in 15 min"}
+          </button>
+          <button className="link" onClick={() => limit(60)}>
+            {m.capAt ? "Add 1 hour" : "Stop in 1 hour"}
+          </button>
+          {m.capAt && (
+            <button className="link" onClick={() => limit(null)}>
+              Remove limit
+            </button>
+          )}
+        </span>
+        {limiting && <i> {limiting}</i>}
+      </p>
       {m.url && (
         <div className="use">
           {ssh ? (
@@ -229,6 +268,24 @@ export function Machines() {
   const machines = acct?.machines ?? [];
   const live = machines.filter((m) => m.status === "running" || m.status === "starting");
   const past = machines.filter((m) => m.status !== "running" && m.status !== "starting");
+  // A machine card asks for fresh numbers after it changes something.
+  useEffect(() => {
+    const again = () => void load();
+    window.addEventListener("velvet:refresh", again);
+    return () => window.removeEventListener("velvet:refresh", again);
+  }, [load]);
+  const spent = useMemo(() => {
+    const paid = machines.filter((m) => m.spentUsd > 0);
+    const first = new Date(); first.setDate(1); first.setHours(0, 0, 0, 0);
+    const by = new Map<string, number>();
+    for (const m of paid) by.set(m.gpu, (by.get(m.gpu) ?? 0) + m.spentUsd);
+    return {
+      total: paid.reduce((n, m) => n + m.spentUsd, 0),
+      count: paid.length,
+      month: paid.filter((m) => m.startedAt && new Date(m.startedAt) >= first).reduce((n, m) => n + m.spentUsd, 0),
+      top: [...by.entries()].sort((a, b) => b[1] - a[1])[0] ?? null,
+    };
+  }, [machines]);
   const now = useNow(live.length > 0);
 
   // While a machine is starting, keep nudging it forward and refresh the list.
@@ -411,6 +468,36 @@ export function Machines() {
             Rent a GPU
           </a>
         </div>
+      )}
+
+      {spent.total > 0 && (
+        <>
+          <h3 className="sub">Spending</h3>
+          <ul className="board small">
+            <li>
+              <span>All time</span>
+              <b>${spent.total.toFixed(2)}</b>
+              <em>
+                across {spent.count} {spent.count === 1 ? "rental" : "rentals"}
+              </em>
+            </li>
+            <li>
+              <span>This month</span>
+              <b>${spent.month.toFixed(2)}</b>
+              <em>since the 1st</em>
+            </li>
+            <li>
+              <span>Most used</span>
+              <b>{spent.top?.[0] ?? "None"}</b>
+              <em>{spent.top ? `$${spent.top[1].toFixed(2)} spent on it` : ""}</em>
+            </li>
+          </ul>
+          <p className="quiet" style={{ marginTop: 12 }}>
+            <button className="link" onClick={() => saveCsv(machines)}>
+              Download every rental as a spreadsheet file
+            </button>
+          </p>
+        </>
       )}
 
       {past.length > 0 && (

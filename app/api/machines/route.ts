@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, step } from "@/lib/launch";
 import { fetchOffers } from "@/lib/prices";
 import { db, guard, no, sessionWallet } from "@/lib/server";
-import { balance, createMachine, limits, machine, markRunning, shareMachine, toMicro, toUsd } from "@/lib/store";
+import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,6 +27,15 @@ export async function POST(req: Request) {
     if (typeof body.stop === "string") {
       const m = await halt(sql, body.stop, wallet);
       return m ? NextResponse.json({ ok: true, status: m.status }) : no(404, "That machine isn't running, or isn't yours.");
+    }
+
+    // POST { limit: id, addMinutes } pushes a running machine's limit out, or sets one.
+    // POST { limit: id, addMinutes: null } removes the limit.
+    if (typeof body.limit === "string") {
+      const add = body.addMinutes === null ? null : Number(body.addMinutes);
+      if (add !== null && !(Number.isInteger(add) && add >= 1 && add <= 10080)) return no(400, "addMinutes must be a whole number from 1 to 10080, or null for no limit.");
+      const m = await moveCap(sql, body.limit, wallet, add === null ? null : add * 60);
+      return m ? NextResponse.json({ ok: true, capAt: capAt(m)?.toISOString() ?? null }) : no(404, "That machine isn't running, or isn't yours.");
     }
 
     // POST { share: id } gives a running machine a link that works until it stops.
