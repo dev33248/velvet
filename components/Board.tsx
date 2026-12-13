@@ -81,12 +81,13 @@ export function Board() {
 export function StatusBoard() {
   const { data: s, down } = useFeed<Status>("/api/status", 30_000);
   const total = s ? s.starts.ok + s.starts.failed : 0;
-  const rows: [string, boolean, string][] = s
+  const rows: [string, boolean | null, string][] = s
     ? [
         ["GPU market", s.market.ok, s.market.ok ? `${s.market.cards} kinds of card on offer, ${n(s.market.free)} free` : "No cards can be read from the market"],
         ["Accounts and credit", s.database, s.database ? "Balances and machines are readable" : "The database can't be reached"],
         ["Per-second billing", s.billing.ok, `Last billing run ${ago(s.billing.lastRun)}`],
-        ["Machine starts, last 30 days", total === 0 || s.starts.ok / total >= 0.5, total ? `${s.starts.ok} of ${total} started. A start that fails costs nothing.` : "No rentals in the last 30 days"],
+        // With only a handful of rentals the share that started says little, so it is shown without a verdict.
+        ["Machine starts, last 30 days", total < 10 ? null : s.starts.ok / total >= 0.5, total ? `${s.starts.ok} of ${total} started. A start that fails costs nothing.` : "No rentals in the last 30 days"],
       ]
     : [];
   return (
@@ -107,7 +108,7 @@ export function StatusBoard() {
                 <b>{label}</b>
                 <span>{note}</span>
               </div>
-              <em className={ok ? "done" : "bad"}>{ok ? "Working" : "Problem"}</em>
+              <em className={ok === null ? undefined : ok ? "done" : "bad"}>{ok === null ? "Too few to judge" : ok ? "Working" : "Problem"}</em>
             </li>
           ))}
         </ul>
