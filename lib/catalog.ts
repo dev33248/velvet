@@ -18,6 +18,9 @@ export const SETUPS: Record<SetupId, Setup> = {
   custom: { id: "custom", name: "Your own Docker image", blurb: "Any public image, with one web port opened.", ready: true },
 };
 
+// Setups a limit order can start: the ones that need nothing typed in.
+export const ORDER_SETUPS: SetupId[] = ["jupyter", "desktop", "chat", "image-gen"];
+
 // One plain line on what a card of this size is good for.
 export function goodFor(memoryGb: number): string {
   if (memoryGb >= 80) return "Runs 70B chat models and fine-tuning";

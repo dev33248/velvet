@@ -81,6 +81,25 @@ Authorization: Bearer <token>
 - `GET /api/alerts` lists yours. `DELETE /api/alerts?id=<id>` removes one. You can keep 10.
 - The call carries `{ event, model, name, memoryGb, usdPerHour, belowUsd, available, rent }`.
 
+## Limit orders
+
+Name the most you'll pay per hour. Velvet rents the card the first time the market price is at or under that.
+
+```
+POST /api/orders
+Authorization: Bearer <token>
+{ "model": "rtx3090", "setup": "jupyter", "maxUsd": 0.18, "minutes": 60 }
+```
+
+- You pay the market price at that moment, never more than `maxUsd`.
+- `minutes` is required. The machine stops itself after that long.
+- `validHours` is how long the order stays open. Default 24, most 168.
+- `setup` can be `jupyter`, `desktop`, `chat` or `image-gen`. One card per order.
+- Nothing is charged while an order waits. Prices are checked every few minutes.
+- `GET /api/orders` lists yours with status `open`, `filled`, `cancelled`, `expired` or `failed`. A filled order carries `machineId`.
+- `DELETE /api/orders?id=<id>` cancels an open one. You can keep 5 open.
+- The tool server has the same thing as `place_limit_order`, `list_orders` and `cancel_order`.
+
 ## More setups
 
 `setup` can now also be `chat` (Open WebUI with Ollama), `image-gen` (ComfyUI), `ubuntu-ssh` (send `sshKey`, your public key) or `custom` (send `image` and `port`).

@@ -40,6 +40,24 @@ const TOOLS = [
   },
   { name: "check_machine", description: "Move a starting machine forward and report whether it is running yet. Call every 10 to 15 seconds after rent_gpu until status is running or failed.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
   { name: "stop_machine", description: "Stop a running machine. Billing ends at that second.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
+  {
+    name: "place_limit_order",
+    description: "Name the most you'll pay per hour for a GPU. Velvet rents it the first time the market price is at or under that, at the market price, and the machine stops itself after `minutes`. Good when the price now is too high.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        model: { ...str, description: "GPU id from list_gpus, like rtx3090." },
+        memoryGb: { type: "number", description: "GPU memory size, when a card comes in two sizes." },
+        setup: { type: "string", enum: ["jupyter", "desktop", "chat", "image-gen"] },
+        maxUsd: { type: "number", description: "The most to pay per hour, in USD." },
+        minutes: { type: "number", description: "How long the machine runs once rented, then it stops itself." },
+        validHours: { type: "number", description: "How long the order stays open. Default 24, most 168." },
+      },
+      required: ["model", "setup", "maxUsd", "minutes"],
+    },
+  },
+  { name: "list_orders", description: "The signed-in wallet's limit orders with their status: open, filled, cancelled, expired or failed.", inputSchema: { type: "object", properties: {} } },
+  { name: "cancel_order", description: "Cancel an open limit order.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
   { name: "extend_limit", description: "Push a running machine's automatic stop out by some minutes, or set one if it has none.", inputSchema: { type: "object", properties: { id: str, addMinutes: { type: "number" } }, required: ["id", "addMinutes"] } },
 ];
 
@@ -51,8 +69,8 @@ const text = (value: unknown, isError = false) => ({ content: [{ type: "text", t
 async function call(req: Request, name: string, a: Record<string, unknown>) {
   const origin = new URL(req.url).origin;
   const auth = req.headers.get("authorization");
-  const api = async (path: string, body?: unknown) => {
-    const r = await fetch(origin + path, { method: body ? "POST" : "GET", headers: { ...(auth ? { authorization: auth } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  const api = async (path: string, body?: unknown, method?: string) => {
+    const r = await fetch(origin + path, { method: method ?? (body ? "POST" : "GET"), headers: { ...(auth ? { authorization: auth } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
     const d = await r.json().catch(() => ({}));
     return r.ok ? text(d) : text(d.error ?? `Velvet answered ${r.status}.`, true);
   };
@@ -76,6 +94,12 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
       return needsAuth() ?? api("/api/machines", { advance: String(a.id ?? "") });
     case "stop_machine":
       return needsAuth() ?? api("/api/machines", { stop: String(a.id ?? "") });
+    case "place_limit_order":
+      return needsAuth() ?? api("/api/orders", { model: a.model, memoryGb: a.memoryGb, setup: a.setup, maxUsd: a.maxUsd, minutes: a.minutes, validHours: a.validHours });
+    case "list_orders":
+      return needsAuth() ?? api("/api/orders");
+    case "cancel_order":
+      return needsAuth() ?? api(`/api/orders?id=${encodeURIComponent(String(a.id ?? ""))}`, undefined, "DELETE");
     case "extend_limit":
       return needsAuth() ?? api("/api/machines", { limit: String(a.id ?? ""), addMinutes: a.addMinutes });
     default:

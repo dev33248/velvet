@@ -64,6 +64,15 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
   // One price per card per hour, so the marketplace can draw how a price has moved.
   `CREATE TABLE IF NOT EXISTS price_log (model text NOT NULL, memory_gb int NOT NULL, hour timestamptz NOT NULL, usd_micro bigint NOT NULL, PRIMARY KEY (model, memory_gb, hour))`,
+  // Limit orders: rent this card for me as soon as its price is at or under my price.
+  `CREATE TABLE IF NOT EXISTS orders (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, model text NOT NULL, memory_gb int,
+     setup text NOT NULL, max_micro bigint NOT NULL CHECK (max_micro > 0), minutes int NOT NULL CHECK (minutes > 0),
+     status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','filling','filled','cancelled','expired','failed')),
+     tries int NOT NULL DEFAULT 0, machine_id uuid, filled_micro bigint, note text,
+     expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), done_at timestamptz)`,
+  `CREATE INDEX IF NOT EXISTS orders_open ON orders (created_at) WHERE status IN ('open','filling')`,
+  `CREATE INDEX IF NOT EXISTS orders_wallet ON orders (wallet, created_at DESC)`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -365,4 +374,41 @@ export async function publicStats(sql: Sql) {
     `SELECT gpu_model, count(*)::int AS n FROM machines WHERE started_at IS NOT NULL AND akash_dseq IS NOT NULL GROUP BY gpu_model ORDER BY n DESC LIMIT 1`,
   );
   return { running: r[0].running as number, rentals: r[0].rentals as number, today: r[0].today as number, wallets: r[0].wallets as number, seconds: Number(r[0].seconds), shortest: r[0].shortest as number, topModel: (top[0]?.gpu_model as string) ?? null };
+}
+
+// Limit orders.
+export async function ordersFor(sql: Sql, wallet: string): Promise<Row[]> {
+  return sql(`SELECT * FROM orders WHERE wallet = $1 AND (status IN ('open','filling') OR created_at > now() - interval '7 days') ORDER BY created_at DESC LIMIT 20`, [w(wallet)]);
+}
+export async function addOrder(sql: Sql, o: { wallet: string; model: string; memoryGb: number | null; setup: string; maxMicro: number; minutes: number; expires: Date }): Promise<Row | null> {
+  const r = await sql(
+    `INSERT INTO orders (wallet, model, memory_gb, setup, max_micro, minutes, expires_at)
+     SELECT $1, $2, $3, $4, $5, $6, $7 WHERE (SELECT count(*) FROM orders WHERE wallet = $1 AND status IN ('open','filling')) < 5 RETURNING *`,
+    [w(o.wallet), o.model, o.memoryGb, o.setup, o.maxMicro, o.minutes, o.expires.toISOString()],
+  );
+  return r[0] ?? null;
+}
+export async function cancelOrder(sql: Sql, id: string, wallet: string): Promise<boolean> {
+  const r = await sql(`UPDATE orders SET status = 'cancelled', done_at = now() WHERE id = $1 AND wallet = $2 AND status = 'open' RETURNING id`, [id, w(wallet)]);
+  return r.length > 0;
+}
+export async function expireOrders(sql: Sql): Promise<number> {
+  // An order stuck mid-fill for ten minutes goes back to open so it isn't lost.
+  await sql(`UPDATE orders SET status = 'open' WHERE status = 'filling' AND done_at < now() - interval '10 minutes'`);
+  const r = await sql(`UPDATE orders SET status = 'expired', done_at = now(), note = 'The price never got there before the order ran out.' WHERE status = 'open' AND expires_at <= now() RETURNING id`);
+  return r.length;
+}
+export async function openOrders(sql: Sql): Promise<Row[]> {
+  return sql(`SELECT * FROM orders WHERE status = 'open' ORDER BY created_at LIMIT 100`);
+}
+// Takes an open order so only one sweep fills it.
+export async function takeOrder(sql: Sql, id: string): Promise<boolean> {
+  const r = await sql(`UPDATE orders SET status = 'filling', tries = tries + 1, done_at = now() WHERE id = $1 AND status = 'open' RETURNING id`, [id]);
+  return r.length > 0;
+}
+export async function settleOrder(sql: Sql, id: string, status: "open" | "filled" | "failed", f: { machineId?: string; filledMicro?: number; note?: string } = {}) {
+  await sql(`UPDATE orders SET status = $2, machine_id = COALESCE($3, machine_id), filled_micro = COALESCE($4, filled_micro), note = $5, done_at = CASE WHEN $2 = 'open' THEN NULL ELSE now() END WHERE id = $1`, [id, status, f.machineId ?? null, f.filledMicro ?? null, f.note ?? null]);
+}
+export async function noteOrder(sql: Sql, id: string, note: string | null) {
+  await sql(`UPDATE orders SET note = $2 WHERE id = $1 AND status = 'open'`, [id, note]);
 }

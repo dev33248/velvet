@@ -362,3 +362,12 @@ html { background: #f3f1ea; }
 .ap .board.steps li:first-child b { color: inherit; }
 .ap .board.steps b { font-size: clamp(22px, 2.2vw, 27px); letter-spacing: -0.02em; line-height: 1.15; }
 @media (min-width: 1100px) { .ap .board.steps { grid-template-columns: repeat(5, 1fr); gap: 10px; } .ap .board.steps li { padding: 20px 18px; } .ap .board.steps b { font-size: 21px; } }
+
+/* Limit orders: the name-your-price row in the order pop-up, and the list on My machines. */
+.veil .opts.bid label { flex: 1; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--rule); border-radius: 12px; padding: 0 13px; color: var(--mute); }
+.veil .opts.bid label:focus-within { border-color: var(--paper); }
+.veil .opts.bid label input { border: 0; padding: 9px 0; font-weight: 700; font-size: 18px; }
+.veil .opts.bid label span { white-space: nowrap; }
+.veil .opts.bid .go { background: #f2f23a; border-color: #f2f23a; color: #0b0b10; font-weight: 700; white-space: nowrap; }
+.veil .opts.bid .go:disabled { opacity: 0.45; }
+.ap .past em.wait { background: #f2f23a; border-color: var(--ink); color: #0b0b10; }

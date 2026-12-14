@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { canLaunch } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
-import { begin, Capacity, halt, step } from "@/lib/launch";
+import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
 import { fetchOffers } from "@/lib/prices";
 import { db, guard, no, sessionWallet } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
@@ -10,8 +10,6 @@ import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, s
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MAX_LIVE = 3; // machines one wallet can run at once
-const MAX_STARTS_PER_HOUR = 10; // stops start-stop loops from burning launch fees
 
 // POST { model, count, setup } starts a machine for the signed-in wallet.
 // Add capUsd or capMinutes and the machine stops itself at that limit.

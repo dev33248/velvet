@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
+import { Orders } from "./Orders";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type Machine } from "./Wallet";
 
@@ -469,6 +470,8 @@ export function Machines() {
           </a>
         </div>
       )}
+
+      {acct && <Orders />}
 
       {spent.total > 0 && (
         <>

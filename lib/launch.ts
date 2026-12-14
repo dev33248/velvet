@@ -5,6 +5,8 @@ import { actBalanceUsd, advance, close, deploy, isOpen, type AkashState, type La
 import type { SetupId } from "./catalog";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql, bill, capAt } from "./store";
 
+export const MAX_LIVE = 3; // machines one wallet can run at once
+export const MAX_STARTS_PER_HOUR = 10; // stops start-stop loops from burning launch fees
 const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
 const CEILING = Math.min(Number(process.env.AKASH_CEILING) || 1.2, 1.24); // how far over the list price we'll pay
 const OFFER_LIMIT_MS = 3 * 60_000; // how long to wait for a provider to offer the GPU

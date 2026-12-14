@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { goodFor, SETUPS, type SetupId } from "@/lib/catalog";
+import { goodFor, ORDER_SETUPS, SETUPS, type SetupId } from "@/lib/catalog";
 import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
@@ -500,6 +500,11 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [sshKey, setSshKey] = useState("");
   const [label, setLabel] = useState("");
   const [kept, setKept] = useState(false);
+  const [bid, setBid] = useState(() => (Math.max(0.01, Math.floor(offer.usdPerHour * 90) / 100)).toFixed(2));
+  const [runFor, setRunFor] = useState(60);
+  const [waitHours, setWaitHours] = useState(24);
+  const [placing, setPlacing] = useState(false);
+  const [placed, setPlaced] = useState("");
   const method: PayMethod = "USDG";
   const [paying, setPaying] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -521,6 +526,21 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
       setMsg("We couldn't reach the server. Check your connection and try again.");
     }
     setStarting(false);
+  }
+  const bidUsd = Math.round((Number(bid) || 0) * 100) / 100;
+  const canOrder = ORDER_SETUPS.includes(setup);
+  async function place() {
+    setPlacing(true);
+    setPlaced("");
+    setMsg("");
+    try {
+      const r = await fetch("/api/orders", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, setup, maxUsd: bidUsd, minutes: runFor, validHours: waitHours }) });
+      if (r.ok) setPlaced(bidUsd >= offer.usdPerHour ? "Order placed. The price is already there, so it'll start within a few minutes." : `Order placed. We'll rent it the moment the price reaches ${money(bidUsd)}.`);
+      else setMsg((await r.json().catch(() => ({}))).error ?? "The order couldn't be placed. Try again.");
+    } catch {
+      setMsg("We couldn't reach the server. Check your connection and try again.");
+    }
+    setPlacing(false);
   }
   const perHour = Math.round(offer.usdPerHour * count * 100) / 100;
   const hours = budget / perHour;
@@ -612,6 +632,51 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                 ? `It stops itself once it has cost ${money(cap.usd)}, after about ${span(cap.usd / perHour)}.`
                 : "It runs until you stop it or your credit runs out."}
           </p>
+
+          <h4>Or name your price</h4>
+          {canOrder ? (
+            <>
+              <div className="opts keep bid">
+                <label>
+                  <span>$</span>
+                  <input type="number" min={0.01} max={100} step={0.01} aria-label="The most you'll pay per hour, in dollars" value={bid} onChange={(e) => { setBid(e.target.value); setPlaced(""); }} />
+                  <span>an hour</span>
+                </label>
+                <button className="go" disabled={placing || !a.acct || !(bidUsd >= 0.01 && bidUsd <= 100)} onClick={place}>
+                  {placing ? "Placing" : "Place order"}
+                </button>
+              </div>
+              <div className="opts" style={{ marginTop: 8 }}>
+                {[[30, "Run 30 minutes"], [60, "Run 1 hour"], [240, "Run 4 hours"]].map(([m, l]) => (
+                  <button key={m} aria-pressed={runFor === m} onClick={() => setRunFor(m as number)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <div className="opts" style={{ marginTop: 8 }}>
+                {[[24, "Wait up to a day"], [168, "Wait up to a week"]].map(([h, l]) => (
+                  <button key={h} aria-pressed={waitHours === h} onClick={() => setWaitHours(h as number)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                {placed ? (
+                  <>
+                    {placed} <a href="/machines">See your orders</a>
+                  </>
+                ) : (
+                  <>
+                    It's {money(offer.usdPerHour)} now. We rent one card for you the first time the price is {money(bidUsd)} or less, at whatever the price is then, and stop it after {runFor >= 60 ? `${runFor / 60} hour${runFor === 60 ? "" : "s"}` : `${runFor} minutes`}. The most it can cost is {money((bidUsd * runFor) / 60)}. Nothing is charged while you wait.{!a.acct ? " Sign in below to place it." : ""}
+                  </>
+                )}
+              </p>
+            </>
+          ) : (
+            <p className="fine" style={{ margin: "10px 0 0" }}>
+              Orders that wait for a price work with Jupyter notebook, Browser desktop, ComfyUI and Open WebUI chat.
+            </p>
+          )}
 
           {onSave && (
             <>
