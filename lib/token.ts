@@ -13,4 +13,11 @@ export interface Burn {
   tx: string; // link to the transaction
 }
 
-export const BURNS: Burn[] = [];
+export const BURNS: Burn[] = [
+  {
+    n: 1,
+    date: "14 Dec 2026",
+    amount: "12,856,211.96 $VVET",
+    tx: "https://robinhoodchain.blockscout.com/tx/0xd56c9f3a6d05e0496a6fda336745772089bb330fbfd9cf7f990ee9064e9d29fb",
+  },
+];
