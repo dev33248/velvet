@@ -351,3 +351,14 @@ html { background: #f3f1ea; }
 @media (max-width: 900px) { .ap .capset { display: flex; margin: 8px 0 0; } }
 /* Earlier rentals: the actions get the room they need, so they never sit on the badge */
 @media (min-width: 901px) { .ap .past li { grid-template-columns: 1fr auto auto; } }
+
+/* The token page: contract address and the burn steps */
+.ap .ca { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 20px; border-radius: 22px; background: #0b0b10; }
+.ap .ca code { flex: 1; min-width: 0; color: #f2f23a; font: 500 clamp(13px, 1.7vw, 19px) ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.ap .ca .pill { box-shadow: none; white-space: nowrap; }
+.ap .board.steps { margin-top: 16px; padding: 0; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.ap .board.steps li:first-child { background: var(--raised); border-color: var(--rule); }
+.ap .board.steps li:first-child span, .ap .board.steps li:first-child em { color: var(--mute); }
+.ap .board.steps li:first-child b { color: inherit; }
+.ap .board.steps b { font-size: clamp(22px, 2.2vw, 27px); letter-spacing: -0.02em; line-height: 1.15; }
+@media (min-width: 1100px) { .ap .board.steps { grid-template-columns: repeat(5, 1fr); gap: 10px; } .ap .board.steps li { padding: 20px 18px; } .ap .board.steps b { font-size: 21px; } }

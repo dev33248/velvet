@@ -7,3 +7,4 @@ Velvet rents NVIDIA GPUs by the second on Robinhood Chain, paid in USDG from a w
 - [Tool server for agents (MCP)](https://www.velvet.computer/api/mcp)
 - [Live numbers](https://www.velvet.computer/live)
 - [Status](https://www.velvet.computer/status)
+- [$VVET: official contract and burns](https://www.velvet.computer/vvet)

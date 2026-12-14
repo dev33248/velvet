@@ -26,6 +26,7 @@ export function Footer() {
           <a href="/machines">My machines</a>
           <a href="/agents">Agents</a>
           <a href="/docs">Docs</a>
+          <a href="/vvet">$VVET</a>
           <a href="/live">Live</a>
           <a href="/status">Status</a>
           <a href="/#faq">Questions</a>
