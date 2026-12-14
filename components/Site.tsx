@@ -1,4 +1,5 @@
 import { Nav, PhoneMenu } from "./Nav";
+import { Lang } from "./Lang";
 import { Mark } from "./Smile";
 import { WalletButton } from "./Wallet";
 
@@ -30,6 +31,7 @@ export function Footer() {
           <a href="/live">Live</a>
           <a href="/status">Status</a>
           <a href="/#faq">Questions</a>
+          <Lang />
         </span>
       </footer>
     </div>

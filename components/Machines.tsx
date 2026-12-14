@@ -516,7 +516,7 @@ export function Machines() {
                     <b>{title(m)}</b>
                     <span>
                       {setupName(m)}.{" "}
-                      {charged ? `Ran ${span(secs)}, charged $${m.spentUsd.toFixed(4)}.${m.note ? ` ${m.note}` : ""}` : m.note ?? "Stopped before it started. Not charged."}
+                      {charged ? <>Ran {span(secs)}, charged ${m.spentUsd.toFixed(4)}. {m.note}</> : m.note ?? "Stopped before it started. Not charged."}
                     </span>
                   </div>
                   <em className={charged ? "done" : "off"}>{charged ? "Finished" : "Cancelled, not charged"}</em>

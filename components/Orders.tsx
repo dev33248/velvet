@@ -59,7 +59,7 @@ export function Orders() {
                 {o.memoryGb ? ` ${o.memoryGb} GB` : ""} at ${o.maxUsd.toFixed(2)} an hour or less
               </b>
               <span>
-                {SETUPS[o.setup as SetupId]?.name ?? o.setup} for {length(o.minutes)}. {o.note ?? (o.status === "open" ? `Open until ${when(o.expiresAt)}. Nothing is charged while it waits.` : "")}
+                {SETUPS[o.setup as SetupId]?.name ?? o.setup} for {length(o.minutes)}. {o.note ?? (o.status === "open" ? <>Open until {when(o.expiresAt)}. Nothing is charged while it waits.</> : "")}
               </span>
             </div>
             <em className={o.status === "filled" ? "done" : o.status === "open" ? "wait" : "off"}>{LABEL[o.status]}</em>
