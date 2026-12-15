@@ -29,6 +29,15 @@ export default function Page() {
           </div>
         </div>
         <Contract address={VVET.address} />
+        <p className="quiet" style={{ marginTop: 12 }}>
+          <a href={VVET.pons} target="_blank" rel="noreferrer">
+            Buy on Pons
+          </a>
+          {"  ·  "}
+          <a href={VVET.chart} target="_blank" rel="noreferrer">
+            Chart on DexScreener
+          </a>
+        </p>
 
         <h3 className="sub">Supply</h3>
         <ul className="board small" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>

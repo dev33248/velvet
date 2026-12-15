@@ -455,3 +455,7 @@
 }
 .lp-foot { background: none; border-radius: 0; }
 .lp-brand svg { width: 50px; height: 40px; border-radius: 0; }
+
+/* The one $VVET contract, on every page. */
+.lp-foot-token { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 14px; }
+.lp-foot-token code { font-size: 13px; color: var(--paper); word-break: break-all; }

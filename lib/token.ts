@@ -4,6 +4,8 @@ export const VVET = {
   ticker: "$VVET",
   chain: "Robinhood Chain",
   address: "0x4b2979562ed0ee032b60bedc503550c7ab154728",
+  pons: "https://ponsfamily.com/launchpad/0x4b2979562ed0ee032b60bedc503550c7ab154728",
+  chart: "https://dexscreener.com/robinhood/0x33a1806b8bd8a583d638ca6f05319feb5d82306225c5c8331fe46fc7ebe9eaa0",
 };
 
 export interface Burn {

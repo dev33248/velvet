@@ -8,3 +8,5 @@ Velvet rents NVIDIA GPUs by the second on Robinhood Chain, paid from a wallet in
 - [Live numbers](https://www.velvet.computer/live)
 - [Status](https://www.velvet.computer/status)
 - [$VVET: official contract and burns](https://www.velvet.computer/vvet)
+
+$VVET is Velvet's token. The only contract, on Robinhood Chain: 0x4b2979562ed0ee032b60bedc503550c7ab154728. Supply and every burn: https://www.velvet.computer/vvet

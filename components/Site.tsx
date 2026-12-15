@@ -1,4 +1,5 @@
 import { Nav, PhoneMenu } from "./Nav";
+import { VVET } from "@/lib/token";
 import { Lang } from "./Lang";
 import { Mark } from "./Smile";
 import { WalletButton } from "./Wallet";
@@ -34,6 +35,15 @@ export function Footer() {
           <a href="/changelog">Changelog</a>
           <a href="https://github.com/dev33248/velvet">Source</a>
           <Lang />
+        </span>
+        <span className="lp-foot-token">
+          The only $VVET contract, on Robinhood Chain: <code data-keep>{VVET.address}</code>
+          <a href={VVET.pons} target="_blank" rel="noreferrer">
+            Buy on Pons
+          </a>
+          <a href={VVET.chart} target="_blank" rel="noreferrer">
+            Chart
+          </a>
         </span>
       </footer>
     </div>
