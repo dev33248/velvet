@@ -44,8 +44,8 @@ export default function Page() {
           </li>
           <li>
             <span>Circulating</span>
-            <b>{fmt(TOTAL_SUPPLY - burned())}</b>
-            <em>Total supply minus everything burned.</em>
+            <b>{fmt(TOTAL_SUPPLY - burned() - TEAM_HOLDS)}</b>
+            <em>Total supply minus everything burned and what the team holds.</em>
           </li>
           <li>
             <span>Held by the team</span>
