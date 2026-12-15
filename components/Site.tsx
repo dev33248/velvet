@@ -31,6 +31,7 @@ export function Footer() {
           <a href="/live">Live</a>
           <a href="/status">Status</a>
           <a href="/#faq">Questions</a>
+          <a href="https://github.com/dev33248/velvet">Source</a>
           <Lang />
         </span>
       </footer>

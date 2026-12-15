@@ -1,9 +1,9 @@
 # Velvet: ship next
 
-Saved 13 Dec 2026. Fifteen features for after launch, in the order we'd build them.
+Fifteen features for after launch, in the order we'd build them. Shipped ones are struck through.
 
 ## The market
-1. Limit orders for GPUs. "Rent me an RTX 3090 when it hits $0.18." Velvet starts the machine by itself when the price lands. Builds on price alerts.
+1. ~~Limit orders for GPUs.~~ Shipped 14 Dec 2026.
 2. Pay with NVDA and AMD stock. Already promised on the site as next.
 3. vRAM. Yield on USDG turning into compute credit. Also promised.
 4. Auto top-up. Under a set balance, pull more from the wallet, up to a monthly cap signed once.

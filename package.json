@@ -2,6 +2,10 @@
   "name": "velvet",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "A GPU marketplace on Robinhood Chain. Rent any card by the second, pay in USDG.",
+  "homepage": "https://www.velvet.computer",
+  "repository": "github:dev33248/velvet",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
