@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Shell } from "@/components/Site";
+import { STOCKS } from "@/lib/stocks";
 
 export const metadata: Metadata = {
   title: "Docs | Velvet",
@@ -86,14 +87,14 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: "Credit and billing",
     body: (
       <ul>
-        <li>Credit is prepaid in USDG. Any amount works, and there's no minimum.</li>
+        <li>Credit is prepaid in USDG, or in NVDA or AMD stock tokens. Any amount works in USDG, and stock payments start at $1.</li>
         <li>You're billed by the second at the hourly price shown when you rented. A minute on an RTX 3090 costs about a third of a cent.</li>
         <li>Billing starts when the machine is running, not when you order it.</li>
         <li>If a machine fails to start, the order cancels and you aren't charged.</li>
         <li>You can set a limit when you rent, in minutes or in dollars. The machine stops itself when it gets there, and you're never charged past it.</li>
         <li>When your credit runs out, the machine is stopped. My machines warns you when less than ten minutes is left, and can send a browser notification if you allow it.</li>
         <li>Unused credit stays on your account for next time. Withdrawing credit back to your wallet isn't available yet.</li>
-        <li>Payment is in USDG only for now.</li>
+        <li>Stock tokens are credited at 99% of their Chainlink price in the block your payment lands in. The 1% covers price moves while the payment confirms.</li>
       </ul>
     ),
   },
@@ -215,9 +216,25 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
                 </a>
               </td>
             </tr>
+            <tr>
+              <th>NVDA stock token</th>
+              <td>
+                <a href={scan(STOCKS.NVDA.token)} target="_blank" rel="noreferrer">
+                  <code>{STOCKS.NVDA.token}</code>
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <th>AMD stock token</th>
+              <td>
+                <a href={scan(STOCKS.AMD.token)} target="_blank" rel="noreferrer">
+                  <code>{STOCKS.AMD.token}</code>
+                </a>
+              </td>
+            </tr>
           </tbody>
         </table>
-        <p>Adding credit is two wallet steps. The first lets the payment contract take the amount, and the second makes the payment. Velvet reads the amount from the chain and credits the wallet that paid.</p>
+        <p>Adding credit is two wallet steps. The first lets the payment contract take the amount, and the second makes the payment. Velvet reads the amount from the chain and credits the wallet that paid. Paying with NVDA or AMD is one step: the tokens go straight to Velvet's treasury, and Velvet values them at the Chainlink price in that block.</p>
       </>
     ),
   },
@@ -226,7 +243,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: "vRAM",
     body: (
       <p>
-        vRAM is Velvet's planned compute credit, where the interest on a USDG deposit pays for GPU time. It isn't live yet, and the figures on the home page are examples. Renting with USDG came first. Paying with NVDA and AMD stock tokens is next, then vRAM.
+        vRAM is Velvet's planned compute credit, where the interest on a USDG deposit pays for GPU time. It isn't live yet, and the figures on the home page are examples. Renting with USDG came first, then paying with NVDA and AMD stock tokens. vRAM is next.
       </p>
     ),
   },

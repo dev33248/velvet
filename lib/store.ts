@@ -73,6 +73,11 @@ export const SCHEMA = [
      expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), done_at timestamptz)`,
   `CREATE INDEX IF NOT EXISTS orders_open ON orders (created_at) WHERE status IN ('open','filling')`,
   `CREATE INDEX IF NOT EXISTS orders_wallet ON orders (wallet, created_at DESC)`,
+  // Stock-token payments that arrived when the price couldn't be trusted
+  // (oracle paused for a corporate action, or no recent price). Credited by hand.
+  `CREATE TABLE IF NOT EXISTS held_payments (
+     ref text PRIMARY KEY, wallet text NOT NULL, token text NOT NULL, raw text NOT NULL,
+     reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz)`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -411,4 +416,8 @@ export async function settleOrder(sql: Sql, id: string, status: "open" | "filled
 }
 export async function noteOrder(sql: Sql, id: string, note: string | null) {
   await sql(`UPDATE orders SET note = $2 WHERE id = $1 AND status = 'open'`, [id, note]);
+}
+
+export async function holdPayment(sql: Sql, p: { ref: string; wallet: string; token: string; raw: string; reason: string }) {
+  await sql(`INSERT INTO held_payments (ref, wallet, token, raw, reason) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (ref) DO NOTHING`, [p.ref, w(p.wallet), p.token, p.raw, p.reason]);
 }

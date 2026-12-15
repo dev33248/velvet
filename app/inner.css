@@ -375,3 +375,6 @@ html { background: #f3f1ea; }
 /* Language picker in the footer. */
 .lang select { font: inherit; color: inherit; background: none; border: 1px solid var(--rule, #d9d6cc); border-radius: 10px; padding: 4px 8px; cursor: pointer; }
 .lang .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Pay with USDG, NVDA or AMD. */
+.veil .opts.pay-with { margin-bottom: 10px; }

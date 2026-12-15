@@ -23,7 +23,8 @@ This is the whole product, front end to billing. We're open sourcing it so you c
 **Renting**
 - A live marketplace with every free card, priced from the Akash market and updated every few minutes.
 - Six ready-made setups: Jupyter notebook, a Linux desktop in the browser, ComfyUI, Open WebUI chat, plain Ubuntu over SSH, or your own Docker image.
-- Per-second billing from USDG credit, with an optional auto-stop after a set time or spend.
+- Pay in USDG, or with NVDA and AMD stock tokens valued at their Chainlink price.
+- Per-second billing from credit, with an optional auto-stop after a set time or spend.
 - Machines that don't start within three minutes are cancelled automatically and cost nothing.
 
 **Choosing**
@@ -136,7 +137,7 @@ public/       agent docs, example agent, translations
 
 ## What's next
 
-The plan for the next round is in [`ROADMAP.md`](ROADMAP.md): paying with NVDA and AMD stock tokens, vRAM, agent keys with a budget, and more.
+The plan for the next round is in [`ROADMAP.md`](ROADMAP.md): vRAM, agent keys with a budget, and more.
 
 ## Security
 

@@ -709,7 +709,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             <input type="number" min={1} max={5000} placeholder="Other" aria-label="A different amount in dollars" value={BUDGETS.includes(budget) ? "" : budget} onChange={(e) => setBudget(Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} />
           </div>
           <p className="fine" style={{ margin: "10px 0 14px" }}>
-            {empty ? "Add any amount to start." : `${money(budget)} runs this for about ${span(hours)}.`} Paid in USDG on Robinhood Chain. Stop any time and keep what's left.
+            {empty ? "Add any amount to start." : `${money(budget)} runs this for about ${span(hours)}.`} Pay in USDG, NVDA or AMD on Robinhood Chain. Stop any time and keep what's left.
           </p>
 
           {a.acct && (
@@ -731,12 +731,12 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               <button className="btn" disabled={starting} onClick={start}>
                 {starting ? "Starting" : "Start machine"}
               </button>
-              <button className="btn alt" disabled={empty || method !== "USDG"} onClick={() => setPaying(true)}>
+              <button className="btn alt" disabled={empty} onClick={() => setPaying(true)}>
                 Add {money(budget)} more credit
               </button>
             </>
           ) : (
-            <button className="btn" disabled={empty || method !== "USDG"} onClick={() => setPaying(true)}>
+            <button className="btn" disabled={empty} onClick={() => setPaying(true)}>
               Add {money(budget)} credit
             </button>
           )}

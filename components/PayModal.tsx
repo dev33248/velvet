@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { eth as chosenWallet, useModal } from "./Wallet";
 import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
+import { isStock, MIN_STOCK_USD, STOCK_RATE, stockAbi, STOCKS, tokensFor, type Stock } from "@/lib/stocks";
 
 const env = {
   live: process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "1",
@@ -26,9 +27,36 @@ const velvetPay = [
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
 
-export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USDG" }: { rec?: Recommendation; amountUsd?: number; onClose: () => void; onPaid?: () => void; payer?: string; method?: PayMethod }) {
+interface Quote {
+  treasury: `0x${string}`;
+  stocks: Record<Stock, { token: `0x${string}`; price: number; answer: string; decimals: number; problem: string | null }>;
+}
+const fmtTokens = (raw: bigint) => {
+  const n = Number(formatUnits(raw, 18));
+  return n >= 1 ? n.toFixed(3) : n.toPrecision(3);
+};
+
+export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initial = "USDG" }: { rec?: Recommendation; amountUsd?: number; onClose: () => void; onPaid?: () => void; payer?: string; method?: PayMethod }) {
   const totalUsd = amountUsd ?? rec?.totalUsd ?? 0;
-  const canPay = ready && method === "USDG";
+  const [method, setMethod] = useState<PayMethod>(initial);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState("");
+  const stock = isStock(method) ? method : null;
+  const q = stock && quote ? quote.stocks[stock] : null;
+  const need = q && !q.problem ? tokensFor(totalUsd, BigInt(q.answer), q.decimals) : null;
+  const canPay = ready && (method === "USDG" || (!!need && totalUsd >= MIN_STOCK_USD));
+  useEffect(() => {
+    if (!stock || !ready) return;
+    let off = false;
+    setQuoteError("");
+    fetch("/api/stocks", { cache: "no-store" })
+      .then(async (r) => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({}))).error)))
+      .then((d: Quote) => !off && setQuote(d))
+      .catch((e) => !off && setQuoteError(typeof e === "string" ? e : "We couldn't get a stock price just now. Try again in a moment."));
+    return () => {
+      off = true;
+    };
+  }, [stock]);
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   useModal(() => step !== "working" && onClose());
   const [note, setNote] = useState("");
@@ -57,6 +85,8 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USD
       } catch {
         await wallet.addChain({ chain });
       }
+      if (stock) return await payStock(stock, account, wallet, reader);
+
       const decimals = await reader.readContract({ address: env.usdg!, abi: erc20, functionName: "decimals" });
       const amount = parseUnits(totalUsd.toFixed(2), decimals);
       const orderId = toHex(crypto.getRandomValues(new Uint8Array(32)));
@@ -98,6 +128,34 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USD
     }
   }
 
+  // Stock tokens go straight to the treasury in one transfer. The server values
+  // them at the Chainlink price in the block they land in.
+  async function payStock(stock: Stock, account: `0x${string}`, wallet: ReturnType<typeof createWalletClient>, reader: ReturnType<typeof createPublicClient>) {
+    const fresh: Quote = await fetch("/api/stocks", { cache: "no-store" }).then((r) => r.json());
+    const sq = fresh.stocks[stock];
+    if (sq.problem) throw new Error(`${sq.problem} Pay with USDG for now.`);
+    const raw = tokensFor(totalUsd, BigInt(sq.answer), sq.decimals);
+    const [gasMoney, held] = await Promise.all([
+      reader.getBalance({ address: account }),
+      reader.readContract({ address: STOCKS[stock].token, abi: stockAbi, functionName: "balanceOf", args: [account] }),
+    ]);
+    if (held < raw) throw new Error(`This wallet holds ${fmtTokens(held)} ${stock}, and this needs about ${fmtTokens(raw)}. Pick a smaller amount or pay with USDG.`);
+    if (gasMoney === 0n) throw new Error(`This wallet has no ETH on ${env.chainName} to pay the network fee. Send it a little ETH and try again.`);
+
+    setNote(`Confirm sending ${fmtTokens(raw)} ${stock} to Velvet.`);
+    const tx = await wallet.writeContract({ account, chain: null, address: STOCKS[stock].token, abi: stockAbi, functionName: "transfer", args: [fresh.treasury, raw] });
+    await reader.waitForTransactionReceipt({ hash: tx });
+
+    setNote("Payment confirmed. Adding your credit.");
+    const r = await fetch("/api/topup", { method: "POST", body: JSON.stringify({ txHash: tx }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 202) throw new Error(d.error);
+    if (!r.ok) throw new Error(`Your payment went through, but the credit wasn't added: ${d.error ?? "unknown error"} Keep this transaction: ${tx}`);
+    setNote(`Added $${Number(d.addedUsd).toFixed(2)}. Your credit is now $${Number(d.balanceUsd).toFixed(2)}.`);
+    onPaid?.();
+    setStep("done");
+  }
+
   return (
     <div className="veil" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
       <div className="box modal">
@@ -126,8 +184,29 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method = "USD
               ${totalUsd.toFixed(2)} in {method}
             </div>
           </div>
+          <div className="opts pay-with" role="group" aria-label="Pay with">
+            {(["USDG", "NVDA", "AMD"] as PayMethod[]).map((m) => (
+              <button key={m} aria-pressed={method === m} disabled={step === "working"} onClick={() => setMethod(m)}>
+                {m}
+              </button>
+            ))}
+          </div>
+          {stock && (
+            <p className="fine" style={{ margin: "0 0 12px" }}>
+              {quoteError ? (
+                quoteError
+              ) : !q ? (
+                `Getting the ${stock} price.`
+              ) : q.problem ? (
+                `${q.problem} Pay with USDG for now.`
+              ) : totalUsd < MIN_STOCK_USD ? (
+                `Stock payments start at $${MIN_STOCK_USD}.`
+              ) : (
+                `About ${fmtTokens(need!)} ${stock} (${STOCKS[stock].name} at $${q.price.toFixed(2)} a token). One transfer, straight to Velvet. Credit is given at ${Math.round(STOCK_RATE * 100)}% of the Chainlink price in the block your payment lands in.`
+              )}
+            </p>
+          )}
           {!ready && <p>Payments open at launch. Nothing can be charged from this page yet.</p>}
-          {ready && method !== "USDG" && <p>Paying with {method} opens soon. For now, go back and choose USDG.</p>}
           {note && <p className={step === "done" ? "ok" : undefined}>{note}</p>}
           {error && <p className="err">{error}</p>}
           {step !== "done" && (

@@ -4,7 +4,7 @@ Fifteen features for after launch, in the order we'd build them. Shipped ones ar
 
 ## The market
 1. ~~Limit orders for GPUs.~~ Shipped 14 Dec 2026.
-2. Pay with NVDA and AMD stock. Already promised on the site as next.
+2. ~~Pay with NVDA and AMD stock.~~ Shipped 15 Dec 2026.
 3. vRAM. Yield on USDG turning into compute credit. Also promised.
 4. Auto top-up. Under a set balance, pull more from the wallet, up to a monthly cap signed once.
 5. A second supplier. More cards, and a fallback when Akash has none free.

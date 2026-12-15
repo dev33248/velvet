@@ -90,7 +90,7 @@ export default function Page() {
         <h3 className="sub">What it isn't</h3>
         <ul className="past status">
           {[
-            ["You don't need it to rent", "GPUs on Velvet are paid for in USDG."],
+            ["You don't need it to rent", "GPUs on Velvet are paid for in USDG, NVDA or AMD."],
             ["It isn't vRAM", "vRAM is a planned compute credit. $VVET is the project's coin. They're separate."],
             ["It pays no income", "Holding it gives no share of Velvet's revenue."],
             ["It's no promise about price", "Burns reduce supply. What the market does with that isn't ours to predict."],

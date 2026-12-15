@@ -37,6 +37,13 @@ Credit is prepaid in USDG, and any amount works.
 
 The credit goes to the wallet that paid, and each payment counts once.
 
+**Paying with NVDA or AMD stock tokens.** `GET /api/stocks` returns the treasury address and each token's current price. Send the tokens with a plain `transfer(treasury, amount)` on the token contract, then `POST /api/topup` with the transaction hash. Credit is 99% of the Chainlink price in the block the transfer landed in. Stock payments start at $1.
+
+- NVDA: `0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC`
+- AMD: `0x86923f96303D656E4aa86D9d42D1e57ad2023fdC`
+
+If the price can't be trusted in that block (the token is paused for a corporate action, or there's no recent price), the payment is held and credited by hand, and `/api/topup` answers `202`.
+
 ## 4. Rent a GPU
 
 `POST /api/machines` with `{ "model", "memoryGb", "count", "setup" }` returns `{ "id", "status": "starting" }`.
@@ -64,7 +71,7 @@ For `jupyter`, `url` carries the Jupyter token as `?token=...`, so the same host
 - When credit runs out, the machine is stopped.
 - Files on a machine are deleted when it stops. Save results elsewhere first.
 - One wallet can run 3 machines at a time and start 10 an hour.
-- Payment is USDG only for now.
+- Payment is in USDG, NVDA or AMD.
 
 ## Price alerts
 
