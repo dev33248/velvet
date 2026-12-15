@@ -35,7 +35,7 @@ export default function Page() {
           <li>
             <span>Total supply</span>
             <b>{fmt(TOTAL_SUPPLY)}</b>
-            <em>Fixed at launch. No more can be made.</em>
+            <em>All of it went to the launch curve at creation. The contract has no owner and no way to mint more.</em>
           </li>
           <li>
             <span>Burned so far</span>
