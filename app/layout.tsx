@@ -6,6 +6,7 @@ import "./inner.css";
 const description = "Compute as a liquid market, for people and AI agents. Rent NVIDIA GPUs from your wallet on Robinhood Chain, billed by the second in USDG.";
 
 export const metadata: Metadata = {
+  other: { "hey-research-verification": "X37YJgLhD7Qr6xi40pM_-HeiltCqGcve" },
   metadataBase: new URL("https://www.velvet.computer"),
   title: "Velvet",
   description,
