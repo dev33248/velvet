@@ -37,6 +37,10 @@ export default function Page() {
           <a href={VVET.chart} target="_blank" rel="noreferrer">
             Chart on DexScreener
           </a>
+          {"  ·  "}
+          <a href={VVET.telegram} target="_blank" rel="noreferrer">
+            Telegram
+          </a>
         </p>
 
         <h3 className="sub">Supply</h3>

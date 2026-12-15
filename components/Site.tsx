@@ -34,6 +34,9 @@ export function Footer() {
           <a href="/#faq">Questions</a>
           <a href="/changelog">Changelog</a>
           <a href="https://github.com/dev33248/velvet">Source</a>
+          <a href={VVET.telegram} target="_blank" rel="noreferrer">
+            Telegram
+          </a>
           <Lang />
         </span>
         <span className="lp-foot-token">
