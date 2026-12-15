@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/Site";
 import { Contract } from "@/components/Token";
-import { BURNS, VVET } from "@/lib/token";
+import { BURNS, burned, TEAM_HOLDS, TOTAL_SUPPLY, VVET } from "@/lib/token";
+
+const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export const metadata: Metadata = {
   title: "$VVET | Velvet",
@@ -27,6 +29,30 @@ export default function Page() {
           </div>
         </div>
         <Contract address={VVET.address} />
+
+        <h3 className="sub">Supply</h3>
+        <ul className="board small" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+          <li>
+            <span>Total supply</span>
+            <b>{fmt(TOTAL_SUPPLY)}</b>
+            <em>Fixed at launch. No more can be made.</em>
+          </li>
+          <li>
+            <span>Burned so far</span>
+            <b>{fmt(burned())}</b>
+            <em>{((burned() / TOTAL_SUPPLY) * 100).toFixed(2)}% of supply, listed burn by burn below.</em>
+          </li>
+          <li>
+            <span>Circulating</span>
+            <b>{fmt(TOTAL_SUPPLY - burned())}</b>
+            <em>Total supply minus everything burned.</em>
+          </li>
+          <li>
+            <span>Held by the team</span>
+            <b>{fmt(TEAM_HOLDS)}</b>
+            <em>{((TEAM_HOLDS / TOTAL_SUPPLY) * 100).toFixed(1)}%, bought on the open market. The wallet is tagged Team on FOMO.</em>
+          </li>
+        </ul>
 
         <h3 className="sub">What it does</h3>
         <p className="quiet">A share of what Velvet earns on rentals is used to buy $VVET on the open market and burn it. No rentals, no burn.</p>

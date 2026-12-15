@@ -10,6 +10,7 @@ export interface Burn {
   n: number;
   date: string; // e.g. "14 Dec 2026"
   amount: string; // e.g. "1,250,000 $VVET"
+  tokens: number; // the same amount as a number, for the totals
   tx: string; // link to the transaction
 }
 
@@ -18,6 +19,19 @@ export const BURNS: Burn[] = [
     n: 1,
     date: "14 Dec 2026",
     amount: "12,856,211.96 $VVET",
+    tokens: 12856211.96,
     tx: "https://robinhoodchain.blockscout.com/tx/0xd56c9f3a6d05e0496a6fda336745772089bb330fbfd9cf7f990ee9064e9d29fb",
   },
+  {
+    n: 2,
+    date: "14 Dec 2026",
+    amount: "6,119,001.09 $VVET",
+    tokens: 6119001.09,
+    tx: "https://robinhoodchain.blockscout.com/tx/0x7c1369b65882aa23f415bdd2955db45b34acf729338dc83e9559c7e5eddbda9d",
+  },
 ];
+
+// Supply. Every token exists from launch; nothing is locked or vesting.
+export const TOTAL_SUPPLY = 1_000_000_000;
+export const TEAM_HOLDS = 5_000_000; // 0.5%, bought on the open market, tagged Team on FOMO
+export const burned = () => BURNS.reduce((a, b) => a + b.tokens, 0);

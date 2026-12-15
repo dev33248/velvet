@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { Shell } from "@/components/Site";
+
+export const metadata: Metadata = {
+  title: "Changelog | Velvet",
+  description: "Everything we've shipped on Velvet, by date. The code is open source on GitHub.",
+};
+
+// What shipped, newest first. Each line is something a person can use or check.
+const LOG: [string, string[]][] = [
+  ["15 Dec 2026", ["Velvet is open source under the AGPL v3.0, with a new README, security policy and contributor guide.", "Supply on the $VVET page: total, burned, circulating and what the team holds.", "This changelog."]],
+  ["14 Dec 2026", ["$VVET launched on Robinhood Chain, with an official page for the contract, how the burn works and every burn.", "Limit orders: name the most you'll pay per hour and Velvet rents the card when the market gets there. Agents can place them too.", "The whole site in six languages: English, 中文, Español, 한국어, Русский and Türkçe.", "Burns #1 and #2, 18,975,213 $VVET in total."]],
+  ["13 Dec 2026", ["A public live board with running machines, rentals and GPU time sold.", "A status page that checks the market, accounts, billing and machine starts.", "An MCP tool server, so any agent can list GPUs, price a job, rent and stop.", "Add time to a running machine or remove its limit.", "Spending totals and a CSV export of every rental."]],
+  ["12 Dec 2026", ["Price alerts in the browser, and for agents by webhook.", "Each card's start record: how often it started and how long it took.", "Four new setups: ComfyUI, Open WebUI chat, Ubuntu over SSH and your own Docker image.", "Share links for a running machine.", "Price history, side-by-side compare and saved setups.", "Job estimates: time and cost for a batch of images or hours of audio on every card."]],
+  ["11 Dec 2026", ["Pick a card by what you want to run.", "Rent again in one tap, and a receipt worth posting."]],
+  ["8 Dec 2026", ["A spending limit on every machine, a low-credit warning, and a billing sweep every five minutes."]],
+  ["5 Dec 2026", ["Docs: how Velvet works, billing, setups, limits, contracts and fixes.", "Sign-in for programs and agents, an HTTP reference and a working example agent.", "Phone layouts, a 404 page, a sitemap and share images."]],
+  ["4 Dec 2026", ["Real GPUs on Akash: launch, stop and close, with orders cancelled if no provider answers in three minutes.", "The VelvetPay contract deployed on Robinhood Chain.", "Rent the exact GPU size you picked."]],
+  ["3 Dec 2026", ["The billing backend: wallet sign-in, credit, per-second charging and stop.", "Pay as you go with no minimum.", "The first Velvet site and marketplace."]],
+];
+
+export default function Page() {
+  return (
+    <Shell>
+      <section className="market">
+        <div className="head">
+          <div>
+            <h2>Changelog</h2>
+            <p>
+              Everything we've shipped, by date. Every change is also in the code, which is <a href="https://github.com/dev33248/velvet">open source on GitHub</a>.
+            </p>
+          </div>
+        </div>
+        {LOG.map(([day, items]) => (
+          <div key={day}>
+            <h3 className="sub">{day}</h3>
+            <ul className="past status">
+              {items.map((t) => (
+                <li key={t}>
+                  <div>
+                    <span style={{ color: "var(--paper)", fontSize: 16 }}>{t}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </Shell>
+  );
+}
