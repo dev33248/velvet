@@ -7,6 +7,7 @@ import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
 import { countryName, REGIONS, type RegionId } from "@/lib/places";
+import { FEATURED, repoOf, type ModelMode, type ModelPlan } from "@/lib/hf";
 
 // "In the US, Germany and 3 more countries." from two-letter codes.
 function placesLine(codes?: string[]): string {
@@ -100,7 +101,7 @@ export function Market() {
   const [minMem, setMinMem] = useState(0);
   const [sort, setSort] = useState<"price" | "memory">("price");
   const [picked, setPicked] = useState<Offer | null>(null);
-  const [init, setInit] = useState<{ setup?: SetupId; count?: number; capId?: string }>({});
+  const [init, setInit] = useState<{ setup?: SetupId; count?: number; capId?: string; hf?: string }>({});
   const [cmp, setCmp] = useState<string[]>([]);
   const [table, setTable] = useState(false);
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -154,6 +155,13 @@ export function Market() {
     setPicked(hit);
     setMiss(!hit);
   }
+  // One tap on a model opens the cheapest card it fits, set up to run it.
+  function openModel(repo: string, minGb: number) {
+    const hit = (offers ?? []).filter((o) => o.memoryGb >= minGb).sort((a, b) => a.usdPerHour - b.usdPerHour)[0] ?? null;
+    setInit({ setup: "model", hf: repo });
+    setPicked(hit);
+    setMiss(!hit);
+  }
   function dropSaved(name: string) {
     const next = saved.filter((s) => s.name !== name);
     setSaved(next);
@@ -172,6 +180,12 @@ export function Market() {
     // Add &gb, &setup and &count and it opens exactly that order again, at today's price.
     const q = new URLSearchParams(window.location.search);
     const want = q.get("gpu");
+    // /market?hf=owner/model opens that model on the cheapest card it could fit.
+    const hfq = q.get("hf");
+    if (hfq && !want && offers) {
+      const f = FEATURED.find((x) => x.repo === repoOf(hfq));
+      return void openModel(repoOf(hfq) ?? hfq, f?.minGb ?? 24);
+    }
     if (!want || !offers) return;
     const gb = Number(q.get("gb"));
     const same = offers.filter((o) => o.model === want).sort((a, b) => b.memoryGb - a.memoryGb);
@@ -230,6 +244,18 @@ export function Market() {
             </div>
           </div>
         )}
+
+        <div className="jobs models">
+          <span>Run a model in one tap</span>
+          <div>
+            {FEATURED.map((f) => (
+              <button key={f.repo} title={f.blurb} onClick={() => openModel(f.repo, f.minGb)}>
+                {f.name}
+              </button>
+            ))}
+            <button onClick={() => openModel("", 24)}>Paste any Hugging Face model</button>
+          </div>
+        </div>
 
         <div className="jobs">
           <span>What do you want to run?</span>
@@ -499,13 +525,28 @@ function span(hours: number): string {
   return `${Math.round(hours / 24)} days`;
 }
 
-function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number; capId?: string }; onSave?: (s: Saved) => void }) {
+function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number; capId?: string; hf?: string }; onSave?: (s: Saved) => void }) {
   useModal(onClose);
   const [setup, setSetup] = useState<SetupId>(init?.setup ?? "jupyter");
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
   const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "none");
   const [idle, setIdle] = useState<number | null>(null);
+  const [hf, setHf] = useState(init?.hf ?? "");
+  const [mode, setMode] = useState<ModelMode>("chat");
+  const [fit, setFit] = useState<{ plan?: ModelPlan; error?: string; checking?: boolean }>({});
+  // Check the pasted model against this card as the customer types.
+  useEffect(() => {
+    if (setup !== "model") return;
+    const repo = repoOf(hf);
+    if (!repo) return void setFit(hf.trim() ? { error: "Paste a link like huggingface.co/owner/model." } : {});
+    setFit({ checking: true });
+    const t = setTimeout(async () => {
+      const r = await fetch(`/api/hf?model=${encodeURIComponent(repo)}&mode=${mode}&gb=${offer.memoryGb}&count=${count}`).then((x) => x.json()).catch(() => null);
+      setFit(r?.ok ? { plan: r.plan } : { error: r?.error ?? "We couldn't check that model. Try again." });
+    }, 450);
+    return () => clearTimeout(t);
+  }, [hf, mode, setup, offer.memoryGb, count]);
   const [region, setRegion] = useState<RegionId | "any">("any");
   const regions = (offer.regions ?? []).filter((r): r is RegionId => r in REGIONS);
   const [image, setImage] = useState("");
@@ -532,7 +573,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -608,6 +649,32 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               <input type="text" maxLength={200} placeholder="Image, like ghcr.io/you/app:latest" aria-label="Docker image" value={image} onChange={(e) => setImage(e.target.value)} />
               <input type="number" min={1} max={65535} placeholder="Port" aria-label="The port your app listens on" style={{ flex: "0 0 92px" }} value={port} onChange={(e) => setPort(e.target.value)} />
             </div>
+          )}
+          {setup === "model" && (
+            <>
+              <div className="opts keep" style={{ marginTop: 10 }}>
+                <input type="text" maxLength={300} placeholder="huggingface.co/owner/model" aria-label="A Hugging Face model link" value={hf} onChange={(e) => setHf(e.target.value)} />
+              </div>
+              <div className="opts" style={{ marginTop: 8 }}>
+                <button aria-pressed={mode === "chat"} onClick={() => setMode("chat")}>
+                  Chat page
+                </button>
+                <button aria-pressed={mode === "api"} onClick={() => setMode("api")}>
+                  API
+                </button>
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                {fit.checking
+                  ? "Checking the model."
+                  : fit.error
+                    ? fit.error
+                    : fit.plan
+                      ? `It fits. The machine downloads ${fit.plan.downloadGb} GB${fit.plan.tag ? ` (${fit.plan.tag})` : ""} and needs about ${fit.plan.needGb} of the card's ${offer.memoryGb * count} GB. ${mode === "chat" ? "The chat page opens first and the model shows up when its download finishes. The meter runs while it downloads." : "The API answers once the model is loaded. You aren't charged until then."}`
+                      : mode === "chat"
+                        ? "Any public model with a GGUF file. You get a chat page with the model loaded."
+                        : "Any public model with safetensors weights. You get an OpenAI-style address and a key."}
+              </p>
+            </>
           )}
           {setup === "ubuntu-ssh" && (
             <div className="opts keep" style={{ marginTop: 10 }}>
@@ -774,7 +841,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </button>
           ) : credit > 0 ? (
             <>
-              <button className="btn" disabled={starting} onClick={start}>
+              <button className="btn" disabled={starting || (setup === "model" && !fit.plan)} onClick={start}>
                 {starting ? "Starting" : "Start machine"}
               </button>
               <button className="btn alt" disabled={empty} onClick={() => setPaying(true)}>

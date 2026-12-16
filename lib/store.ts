@@ -93,6 +93,9 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_since timestamptz`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_use int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_checked_at timestamptz`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_mem_used int`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_mem_total int`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_temp int`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -288,7 +291,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.akash->>'country' AS country,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,
     [w(wallet), allowanceId ?? null],

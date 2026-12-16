@@ -124,11 +124,24 @@ Authorization: Bearer <token>
 
 Velvet is also a Model Context Protocol server at `https://www.velvet.computer/api/mcp` (plain HTTP, one JSON-RPC request per POST).
 
-Tools: `list_gpus`, `estimate_job`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`, `set_idle_stop`, `place_limit_order`, `list_orders`, `cancel_order`.
+Tools: `list_gpus`, `estimate_job`, `check_model`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`, `set_idle_stop`, `place_limit_order`, `list_orders`, `cancel_order`.
 
 - `list_gpus` and `estimate_job` need no sign-in.
 - The rest need `Authorization: Bearer <token>`: a token from `POST /api/auth`, or a Pocket key (`vk_...`) from the wallet owner.
 - After `rent_gpu`, call `check_machine` every 10 to 15 seconds until the status is `running` or `failed`.
+
+## Hugging Face models
+
+Set `setup` to `model` and add `hf` (a public Hugging Face link or `owner/name`) and `mode`:
+
+- `chat`: Open WebUI with Ollama. Needs a single-file GGUF in the repo. The page opens first and the model downloads in the background, on the meter.
+- `api`: vLLM with an OpenAI-style API at `http://<address>/v1`. Needs safetensors weights, one card. The key comes back in `access`. You aren't charged until the model has loaded.
+
+`GET /api/hf?model=owner/name&mode=chat&gb=24` checks the fit first and says what it downloads. With no `model` it lists the one-tap models. Gated and private models aren't supported yet.
+
+## Live GPU stats
+
+`POST /api/machines { "stats": "<id>" }` reads the GPU inside a running machine: `use` (percent), `memUsedMb`, `memTotalMb` and `tempC`.
 
 ## Idle stop and location
 

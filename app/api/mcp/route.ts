@@ -27,7 +27,9 @@ const TOOLS = [
       properties: {
         model: { ...str, description: "GPU id from list_gpus, like rtx3090." },
         memoryGb: { type: "number", description: "GPU memory size from list_gpus, when a card comes in two sizes." },
-        setup: { type: "string", enum: ["jupyter", "desktop", "chat", "image-gen", "ubuntu-ssh", "custom"] },
+        setup: { type: "string", enum: ["jupyter", "desktop", "chat", "image-gen", "ubuntu-ssh", "custom", "model"] },
+        hf: { ...str, description: "For setup model: a public Hugging Face model link or owner/name. Check it first with check_model." },
+        mode: { type: "string", enum: ["chat", "api"], description: "For setup model: chat (a chat page, needs a GGUF file) or api (an OpenAI-style API with vLLM, needs safetensors, one card)." },
         count: { type: "number", description: "How many cards. Default 1." },
         capMinutes: { type: "number", description: "Stop automatically after this many minutes." },
         capUsd: { type: "number", description: "Stop automatically after this much is spent." },
@@ -60,6 +62,11 @@ const TOOLS = [
   },
   { name: "list_orders", description: "The signed-in wallet's limit orders with their status: open, filled, cancelled, expired or failed.", inputSchema: { type: "object", properties: {} } },
   { name: "cancel_order", description: "Cancel an open limit order.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
+  {
+    name: "check_model",
+    description: "Check whether a public Hugging Face model fits a card before renting it: what it downloads and how much GPU memory it needs. No sign-in needed. With no model, lists the one-tap models.",
+    inputSchema: { type: "object", properties: { model: { ...str, description: "A Hugging Face link or owner/name." }, mode: { type: "string", enum: ["chat", "api"] }, memoryGb: { type: "number", description: "The card's GPU memory, from list_gpus." } } },
+  },
   { name: "set_idle_stop", description: "Stop a running machine once its GPU has sat idle (under 5% use) for some minutes. Pass minutes: null to turn it off.", inputSchema: { type: "object", properties: { id: str, minutes: { type: ["number", "null"] } }, required: ["id", "minutes"] } },
   { name: "extend_limit", description: "Push a running machine's automatic stop out by some minutes, or set one if it has none.", inputSchema: { type: "object", properties: { id: str, addMinutes: { type: "number" } }, required: ["id", "addMinutes"] } },
 ];
@@ -92,7 +99,7 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
     case "get_account":
       return needsAuth() ?? api("/api/account");
     case "rent_gpu":
-      return needsAuth() ?? api("/api/machines", { model: a.model, memoryGb: a.memoryGb, setup: a.setup, count: a.count ?? 1, capMinutes: a.capMinutes, capUsd: a.capUsd, idleMinutes: a.idleMinutes, region: a.region, image: a.image, port: a.port, sshKey: a.sshKey });
+      return needsAuth() ?? api("/api/machines", { model: a.model, memoryGb: a.memoryGb, setup: a.setup, count: a.count ?? 1, capMinutes: a.capMinutes, capUsd: a.capUsd, hf: a.hf, mode: a.mode, idleMinutes: a.idleMinutes, region: a.region, image: a.image, port: a.port, sshKey: a.sshKey });
     case "check_machine":
       return needsAuth() ?? api("/api/machines", { advance: String(a.id ?? "") });
     case "stop_machine":
@@ -103,6 +110,8 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
       return needsAuth() ?? api("/api/orders");
     case "cancel_order":
       return needsAuth() ?? api(`/api/orders?id=${encodeURIComponent(String(a.id ?? ""))}`, undefined, "DELETE");
+    case "check_model":
+      return api(`/api/hf?${new URLSearchParams({ ...(a.model ? { model: String(a.model) } : {}), mode: String(a.mode ?? "chat"), gb: String(a.memoryGb ?? 24) })}`);
     case "set_idle_stop":
       return needsAuth() ?? api("/api/machines", { idle: String(a.id ?? ""), minutes: a.minutes ?? null });
     case "extend_limit":

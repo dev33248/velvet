@@ -5,10 +5,10 @@ import { SETUPS, type SetupId } from "@/lib/catalog";
 import { Orders } from "./Orders";
 import { Allowances } from "./Allowances";
 import { PayModal } from "./PayModal";
-import { short, useAccount, useModal, type Machine } from "./Wallet";
+import { short, useAccount, useModal, type GpuReading, type Machine } from "./Wallet";
 
 const TOPUPS = [1, 5, 10, 25, 50];
-const setupName = (m: Machine) => SETUPS[m.setup as SetupId]?.name ?? m.setup;
+const setupName = (m: Machine) => (m.hfModel ? `${m.hfModel.repo.split("/")[1].replace(/-GGUF$/i, "")}${m.hfModel.mode === "api" ? " as an API" : ""}` : (SETUPS[m.setup as SetupId]?.name ?? m.setup));
 const title = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
 
 function clock(seconds: number) {
@@ -119,6 +119,18 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
   const [sharing, setSharing] = useState("");
   const [limiting, setLimiting] = useState("");
   const [idling, setIdling] = useState("");
+  // Live GPU stats, read from inside the machine every 30 seconds while this card is open.
+  const [gpu, setGpu] = useState<GpuReading | null>(m.gpuStats ?? null);
+  useEffect(() => {
+    let on = true;
+    const read = async () => {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ stats: m.id }) }).then((x) => x.json()).catch(() => null);
+      if (on && r?.ok) setGpu({ use: r.use, memUsedMb: r.memUsedMb, memTotalMb: r.memTotalMb, tempC: r.tempC });
+    };
+    void read();
+    const t = setInterval(read, 30_000);
+    return () => ((on = false), clearInterval(t));
+  }, [m.id]);
   async function setIdle(minutes: number | null) {
     setIdling("Saving.");
     try {
@@ -186,6 +198,27 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
           <span>of credit left at this rate</span>
         </div>
       </div>
+      {gpu && (
+        <div className="gpustats" aria-label="Live GPU stats">
+          <div>
+            <b>{gpu.use}%</b>
+            <span>GPU use</span>
+            <i style={{ width: `${gpu.use}%` }} />
+          </div>
+          <div>
+            <b>
+              {(gpu.memUsedMb / 1024).toFixed(1)} <small>of {Math.round(gpu.memTotalMb / 1024)} GB</small>
+            </b>
+            <span>GPU memory</span>
+            <i style={{ width: `${Math.min(100, (gpu.memUsedMb / Math.max(1, gpu.memTotalMb)) * 100)}%` }} />
+          </div>
+          <div>
+            <b>{gpu.tempC}°C</b>
+            <span>temperature</span>
+            <i className={gpu.tempC >= 80 ? "hot" : ""} style={{ width: `${Math.min(100, gpu.tempC)}%` }} />
+          </div>
+        </div>
+      )}
       <p className="capline">
         {m.capAt ? `Stops itself ${m.capLabel ?? "at its limit"}, in about ${span(Math.max(1, (new Date(m.capAt).getTime() - now) / 1000))}.` : "No limit set. It runs until you stop it."}
         <span className="capset">

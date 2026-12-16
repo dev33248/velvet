@@ -1,6 +1,6 @@
 // The setups a customer can launch. The image names are filled in
 // when the Akash deploy step is wired up.
-export type SetupId = "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop" | "chat" | "custom";
+export type SetupId = "image-gen" | "jupyter" | "ubuntu-ssh" | "desktop" | "chat" | "custom" | "model";
 
 export interface Setup {
   id: SetupId;
@@ -16,6 +16,7 @@ export const SETUPS: Record<SetupId, Setup> = {
   desktop: { id: "desktop", name: "Browser desktop", blurb: "A full desktop you open in a browser tab.", ready: true },
   chat: { id: "chat", name: "Open WebUI chat", blurb: "A chat page with Ollama behind it. Pull any open model and talk to it.", ready: true },
   custom: { id: "custom", name: "Your own Docker image", blurb: "Any public image, with one web port opened.", ready: true },
+  model: { id: "model", name: "Hugging Face model", blurb: "Paste any public model from Hugging Face. Get a chat page or an API.", ready: true },
 };
 
 // Setups a limit order can start: the ones that need nothing typed in.

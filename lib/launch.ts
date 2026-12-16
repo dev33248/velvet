@@ -33,7 +33,7 @@ async function oneAtATime<T>(sql: Sql, run: () => Promise<T>): Promise<T> {
 export class Capacity extends Error {}
 
 // Places the order on Akash for a machine that was just created.
-export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey" | "region"> = {}): Promise<void> {
+export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey" | "region" | "hf"> = {}): Promise<void> {
   const spec: LaunchSpec = {
     setup: m.setup as SetupId,
     model: m.gpu_model,
@@ -86,7 +86,8 @@ export async function step(sql: Sql, id: string): Promise<void> {
     };
     if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
     if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) return void (await fail("No provider offered this GPU just now, so we cancelled the order. You weren't charged. Try again or pick another GPU."));
-    if (Date.now() - state.at > START_LIMIT_MS) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
+    // An API model loads its whole weights before it answers, so it gets longer.
+    if (Date.now() - state.at > (state.spec.hf?.mode === "api" ? 30 * 60_000 : START_LIMIT_MS)) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
     try {
       const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state)) : await advance(state);
       if (!r.ready) return void (await setAkash(sql, id, r.state, r.waiting));

@@ -2,7 +2,7 @@
 // busiest GPU's use is read from inside the machine, and once it has stayed
 // under IDLE_PCT for that many minutes, the machine stops. If the GPU can't be
 // read, nothing is stopped: a machine is only ever stopped on a real reading.
-import { gpuUse, type AkashState } from "./akash";
+import { gpuStats, type AkashState } from "./akash";
 import { halt } from "./launch";
 import type { Sql } from "./store";
 
@@ -18,8 +18,10 @@ export async function runIdle(sql: Sql, until: number): Promise<{ checked: numbe
   let stopped = 0;
   for (const m of due) {
     if (Date.now() > until) break;
-    const use = await gpuUse(m.akash as AkashState).catch(() => null);
+    const g = await gpuStats(m.akash as AkashState).catch(() => null);
+    const use = g?.use ?? null;
     checked++;
+    if (g) await sql(`UPDATE machines SET gpu_mem_used = $2, gpu_mem_total = $3, gpu_temp = $4 WHERE id = $1`, [m.id, g.memUsedMb, g.memTotalMb, g.tempC]);
     if (use === null) {
       await sql(`UPDATE machines SET gpu_checked_at = now(), gpu_use = NULL WHERE id = $1`, [m.id]);
       continue;

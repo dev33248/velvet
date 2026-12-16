@@ -52,6 +52,8 @@ export async function GET(req: Request) {
         // How long the GPU has sat idle so far, in seconds, when idle stop is on.
         idleFor: m.status === "running" && m.idle_minutes && m.idle_since ? Math.floor((Date.now() - new Date(m.idle_since).getTime()) / 1000) : null,
         gpuUse: m.status === "running" ? (m.gpu_use ?? null) : null,
+        gpuStats: m.status === "running" && m.gpu_use != null ? { use: m.gpu_use, memUsedMb: m.gpu_mem_used, memTotalMb: m.gpu_mem_total, tempC: m.gpu_temp } : null,
+        hfModel: m.hf ? { repo: m.hf.repo, mode: m.hf.mode } : null,
       })),
     });
   });

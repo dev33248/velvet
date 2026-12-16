@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { canLaunch } from "@/lib/akash";
+import { canLaunch, gpuStats, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
 import { fetchOffers } from "@/lib/prices";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
+import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
 import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
 
@@ -70,6 +71,25 @@ export async function POST(req: Request) {
       return r.length ? NextResponse.json({ ok: true, idleMinutes: mins }) : no(404, "That machine isn't running, or isn't yours.");
     }
 
+    // POST { stats: id } reads the GPU on a running machine: use, memory and
+    // temperature. A reading less than 20 seconds old is returned as it is.
+    if (typeof body.stats === "string") {
+      if (!(await mine(body.stats))) return no(404, "That machine isn't running, or isn't yours.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.stats, wallet]);
+      if (!m) return no(404, "That machine isn't running.");
+      const fresh = m.gpu_checked_at && Date.now() - new Date(m.gpu_checked_at).getTime() < 20_000;
+      if (!fresh && m.akash && process.env.LAUNCH_MODE === "live") {
+        const g = await gpuStats(m.akash as AkashState).catch(() => null);
+        if (g) {
+          await sql(`UPDATE machines SET gpu_checked_at = now(), gpu_use = $2, gpu_mem_used = $3, gpu_mem_total = $4, gpu_temp = $5 WHERE id = $1`, [m.id, g.use, g.memUsedMb, g.memTotalMb, g.tempC]);
+          return NextResponse.json({ ok: true, ...g });
+        }
+        await sql(`UPDATE machines SET gpu_checked_at = now() WHERE id = $1`, [m.id]);
+        return NextResponse.json({ ok: false, note: "We couldn't read the GPU on this machine." });
+      }
+      return m.gpu_use == null ? NextResponse.json({ ok: false }) : NextResponse.json({ ok: true, use: m.gpu_use, memUsedMb: m.gpu_mem_used, memTotalMb: m.gpu_mem_total, tempC: m.gpu_temp });
+    }
+
     // POST { share: id } gives a running machine a link that works until it stops.
     if (typeof body.share === "string") {
       if (!(await mine(body.share))) return no(404, "That machine isn't running, or isn't yours.");
@@ -101,7 +121,7 @@ export async function POST(req: Request) {
     if (!SETUPS[setup] || !Number.isInteger(count) || count < 1 || count > 8) return no(400, "That order doesn't look right.");
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
     // Two setups need something from the customer: an image and port, or a public key.
-    const extra: { custom?: { image: string; port: number }; sshKey?: string } = {};
+    const extra: { custom?: { image: string; port: number }; sshKey?: string; hf?: { repo: string; tag: string | null; mode: ModelMode } } = {};
     if (setup === "custom") {
       const image = String(body.image ?? "").trim();
       const port = Number(body.port);
@@ -120,6 +140,20 @@ export async function POST(req: Request) {
     const sizes = (await fetchOffers()).filter((o) => o.model === body.model).sort((a, b) => a.usdPerHour - b.usdPerHour);
     const offer = sizes.length > 1 ? sizes.find((o) => o.memoryGb === Number(body.memoryGb)) : sizes[0];
     if (!offer || offer.available < count) return no(409, "That GPU just ran out. Pick another.");
+
+    // A Hugging Face model: read it and check it fits this card before renting anything.
+    if (setup === "model") {
+      const repo = repoOf(String(body.hf ?? ""));
+      const mode: ModelMode = body.mode === "api" ? "api" : "chat";
+      if (!repo) return no(400, "Paste a Hugging Face model link, like huggingface.co/owner/model.");
+      try {
+        const p = planModel(repo, await readModel(repo), mode, offer.memoryGb, count);
+        extra.hf = { repo: p.repo, tag: p.tag, mode };
+      } catch (e) {
+        if (e instanceof ModelError) return no(400, e.message);
+        throw e;
+      }
+    }
 
     const have = await balance(sql, wallet);
     if (have <= 0) return no(402, "Add credit before starting a machine.");

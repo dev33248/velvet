@@ -69,7 +69,15 @@ IMAGES["image-gen"] = {
 const SSH_IMAGE = "nvidia/cuda:12.4.1-runtime-ubuntu22.04";
 const SSH_SCRIPT =
   'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq openssh-server > /dev/null && mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh && printf "%s\\n" "$SSH_KEY" > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && exec /usr/sbin/sshd -D -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password';
-export const canLaunch = (setup: string): boolean => setup in IMAGES || setup === "custom" || setup === "ubuntu-ssh";
+// A Hugging Face model as a chat page: Open WebUI with Ollama, which pulls the
+// model once Ollama is up. The model name travels as a value, never as part of
+// the script. start.sh is the image's own start command.
+const CHAT_IMAGE = "ghcr.io/open-webui/open-webui:ollama";
+const CHAT_SCRIPT =
+  'cd /app/backend && (for i in $(seq 1 90); do ollama list > /dev/null 2>&1 && break; sleep 2; done; ollama pull "$HF_MODEL") & exec bash start.sh';
+// The same model as an OpenAI-style API, served by vLLM.
+const API_IMAGE = "vllm/vllm-openai:latest";
+export const canLaunch = (setup: string): boolean => setup in IMAGES || setup === "custom" || setup === "ubuntu-ssh" || setup === "model";
 
 export interface LaunchSpec {
   setup: SetupId;
@@ -81,6 +89,7 @@ export interface LaunchSpec {
   custom?: { image: string; port: number }; // the customer's own image
   sshKey?: string; // the customer's public key, for the SSH setup
   region?: RegionId; // only take an offer from a provider in this region
+  hf?: { repo: string; tag: string | null; mode: "chat" | "api" }; // for the Hugging Face setup
 }
 export interface AkashState {
   spec: LaunchSpec;
@@ -100,6 +109,10 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
   let service: Record<string, unknown>;
   if (spec.setup === "custom" && spec.custom) service = { image: spec.custom.image, expose: [{ port: spec.custom.port, as: 80, to: [{ global: true }] }] };
   else if (spec.setup === "ubuntu-ssh" && spec.sshKey) service = { image: SSH_IMAGE, env: [`SSH_KEY=${spec.sshKey}`], command: ["bash", "-c"], args: [SSH_SCRIPT], expose: [{ port: 22, as: 22, to: [{ global: true }] }] };
+  else if (spec.setup === "model" && spec.hf?.mode === "chat")
+    service = { image: CHAT_IMAGE, env: [`HF_MODEL=hf.co/${spec.hf.repo}${spec.hf.tag ? `:${spec.hf.tag}` : ""}`], command: ["bash", "-c"], args: [CHAT_SCRIPT], expose: [{ port: 8080, as: 80, to: [{ global: true }] }] };
+  else if (spec.setup === "model" && spec.hf?.mode === "api")
+    service = { image: API_IMAGE, args: ["--model", spec.hf.repo, "--served-model-name", spec.hf.repo, "--api-key", spec.secret, "--max-model-len", "8192", "--gpu-memory-utilization", "0.9"], expose: [{ port: 8000, as: 80, to: [{ global: true }] }] };
   else if (img) service = { image: img.image, ...(img.env ? { env: img.env(spec.secret) } : {}), expose: [{ port: img.port, as: 80, to: [{ global: true }] }] };
   else throw new Error(`The ${spec.setup} setup can't be launched yet.`);
   const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * 1_000_000) / BLOCKS_PER_HOUR));
@@ -292,7 +305,13 @@ export async function advance(state: AkashState): Promise<Step> {
       return { state, ready: false, waiting: "Setting up SSH on the machine. This takes a minute or two." };
     }
     if (app && app.available >= 1 && uri) {
-      const img = IMAGES[state.spec.setup] ?? { access: () => "This is your own image, so its sign-in is whatever you built into it." };
+      const mdl = state.spec.hf;
+      const img =
+        state.spec.setup === "model" && mdl
+          ? mdl.mode === "api"
+            ? { path: () => "/docs", access: (s: string) => `OpenAI-style API at http://${uri}/v1 with the key ${s}. Model name: ${mdl.repo}. The link opens its docs.` }
+            : { access: () => `Make an account on the first screen; the first account owns this machine. ${mdl.repo} downloads in the background and shows up in the model list when it's ready.` }
+          : (IMAGES[state.spec.setup] ?? { access: () => "This is your own image, so its sign-in is whatever you built into it." });
       // The provider says it's up; make sure the setup itself answers before the clock starts.
       const live = await fetch(`http://${uri}/`, { redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" }).then(
         (r) => r.status < 500,
@@ -328,16 +347,25 @@ export async function isOpen(dseq: string): Promise<boolean> {
 // the provider's shell, the same way the Akash command line does it. Frames
 // come back with a first byte saying what they are: 100 output, 101 errors,
 // 102 the result, 103 a failure.
+export interface GpuStats {
+  use: number; // busiest card, percent
+  memUsedMb: number; // all cards together
+  memTotalMb: number;
+  tempC: number; // hottest card
+}
 export async function gpuUse(state: AkashState): Promise<number | null> {
+  return (await gpuStats(state))?.use ?? null;
+}
+export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
   if (state.stage !== "leased" || !state.host || state.gseq == null || state.oseq == null) return null;
   const { wallet, owner } = await client();
-  const q = new URLSearchParams({ stdin: "0", tty: "0", podIndex: "0", service: "app", cmd0: "nvidia-smi", cmd1: "--query-gpu=utilization.gpu", cmd2: "--format=csv,noheader,nounits" });
+  const q = new URLSearchParams({ stdin: "0", tty: "0", podIndex: "0", service: "app", cmd0: "nvidia-smi", cmd1: "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", cmd2: "--format=csv,noheader,nounits" });
   const url = `${state.host.replace(/^https/, "wss")}/lease/${state.dseq}/${state.gseq}/${state.oseq}/shell?${q}`;
   const jwt = await token(wallet, owner);
-  return new Promise((resolve) => {
+  return new Promise<GpuStats | null>((resolve) => {
     let out = "";
     let done = false;
-    const end = (v: number | null) => {
+    const end = (v: GpuStats | null) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -348,9 +376,11 @@ export async function gpuUse(state: AkashState): Promise<number | null> {
     };
     const ws = new WebSocket(url, { rejectUnauthorized: false, headers: { Authorization: `Bearer ${jwt}` }, handshakeTimeout: 10000 });
     const timer = setTimeout(() => end(null), 15000);
-    const read = () => {
-      const nums = out.split(/\s+/).map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 100);
-      return nums.length ? Math.max(...nums) : null;
+    // One line per card: "87, 10240, 24576, 61".
+    const read = (): GpuStats | null => {
+      const rows = out.split("\n").map((l) => l.split(",").map((x) => parseInt(x.trim(), 10))).filter((r) => r.length >= 4 && r.every(Number.isFinite) && r[0] >= 0 && r[0] <= 100);
+      if (!rows.length) return null;
+      return { use: Math.max(...rows.map((r) => r[0])), memUsedMb: rows.reduce((n, r) => n + r[1], 0), memTotalMb: rows.reduce((n, r) => n + r[2], 0), tempC: Math.max(...rows.map((r) => r[3])) };
     };
     ws.on("message", (data: Buffer) => {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);

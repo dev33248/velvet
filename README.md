@@ -35,6 +35,8 @@ This is the whole product, front end to billing. We're open sourcing it so you c
 - Where each card is, by country, and a region pick when you rent.
 
 **After you rent**
+- Run any public Hugging Face model as a chat page or an OpenAI-style API, with one-tap buttons for popular ones.
+- Live GPU use, memory and temperature on the machine card.
 - Idle stop: the machine stops once its GPU sits idle for the time you pick.
 - Share links, spending totals and a CSV export of every rental.
 - A public [live board](https://www.velvet.computer/live) and [status page](https://www.velvet.computer/status).

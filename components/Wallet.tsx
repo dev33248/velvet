@@ -195,7 +195,8 @@ export function WalletButton() {
   );
 }
 
-export type Machine = { id: string; gpu: string; model?: string; memoryGb?: number | null; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; stoppedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number; capLabel?: string | null; capAt?: string | null; shareLink?: string | null; location?: string | null; byAgent?: boolean; idleMinutes?: number | null; idleFor?: number | null; gpuUse?: number | null };
+export type Machine = { id: string; gpu: string; model?: string; memoryGb?: number | null; count: number; setup: string; usdPerHour: number; status: string; startedAt: string | null; stoppedAt: string | null; url: string | null; access: string | null; note: string | null; spentUsd: number; capLabel?: string | null; capAt?: string | null; shareLink?: string | null; location?: string | null; byAgent?: boolean; idleMinutes?: number | null; idleFor?: number | null; gpuUse?: number | null; gpuStats?: GpuReading | null; hfModel?: { repo: string; mode: "chat" | "api" } | null };
+export type GpuReading = { use: number; memUsedMb: number; memTotalMb: number; tempC: number };
 export type Account = { wallet: string; balanceUsd: number; creditSecondsLeft?: number | null; machines: Machine[] };
 
 // The signed-in account for the connected wallet: balance, machines, sign-in.

@@ -406,3 +406,12 @@ html { background: #f3f1ea; }
 .ap .allow-form .opts.keep input[type="text"] { width: min(100%, 320px); }
 .ap .allow-form .opts .go { background: var(--paper); color: var(--stage); border-color: var(--paper); }
 .ap .rows .where { font-style: normal; }
+.ap .gpustats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 0; }
+.ap .gpustats > div { background: var(--lift); border-radius: 16px; padding: 12px 14px 14px; display: grid; gap: 2px; position: relative; overflow: hidden; }
+.ap .gpustats b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap .gpustats small { font-size: 13px; font-weight: 500; color: var(--mute); }
+.ap .gpustats span { color: var(--mute); font-size: 13px; }
+.ap .gpustats i { position: absolute; left: 0; bottom: 0; height: 4px; background: #2ee02e; transition: width 0.6s; }
+.ap .gpustats i.hot { background: #e62222; }
+@media (max-width: 640px) { .ap .gpustats { grid-template-columns: 1fr; } }
+.ap .jobs.models button:last-child { border-style: dashed; }
