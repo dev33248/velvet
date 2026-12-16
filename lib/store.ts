@@ -78,6 +78,21 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS held_payments (
      ref text PRIMARY KEY, wallet text NOT NULL, token text NOT NULL, raw text NOT NULL,
      reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz)`,
+  // Allowances: keys a wallet hands to an agent. Each key can only spend what
+  // its owner allowed, on the cards they allowed, until it expires or is revoked.
+  `CREATE TABLE IF NOT EXISTS allowances (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, name text NOT NULL, token_hash text NOT NULL,
+     budget_micro bigint NOT NULL CHECK (budget_micro > 0), per text NOT NULL DEFAULT 'once' CHECK (per IN ('once','day','week')),
+     max_rate_micro bigint, max_minutes int, models text[], expires_at timestamptz, revoked_at timestamptz,
+     last_used_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS allowances_wallet ON allowances (wallet, created_at DESC)`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS allowance_id uuid`,
+  `CREATE INDEX IF NOT EXISTS machines_allowance ON machines (allowance_id) WHERE allowance_id IS NOT NULL`,
+  // Idle stop: when the GPU has sat under 5% use for idle_minutes, the machine stops.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_minutes int`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_since timestamptz`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_use int`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_checked_at timestamptz`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -116,13 +131,15 @@ export interface NewMachine {
   rateMicroPerHour: number;
   capSeconds?: number | null;
   capLabel?: string | null;
+  allowanceId?: string | null;
+  idleMinutes?: number | null;
 }
 
 export async function createMachine(sql: Sql, m: NewMachine): Promise<Row> {
   const r = await sql(
-    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status, cap_seconds, cap_label)
-     VALUES ($1, $2, $3, $4, $5, $6, 'starting', $7, $8) RETURNING *`,
-    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour, m.capSeconds ?? null, m.capLabel ?? null],
+    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status, cap_seconds, cap_label, allowance_id, idle_minutes)
+     VALUES ($1, $2, $3, $4, $5, $6, 'starting', $7, $8, $9, $10) RETURNING *`,
+    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour, m.capSeconds ?? null, m.capLabel ?? null, m.allowanceId ?? null, m.idleMinutes ?? null],
   );
   return r[0];
 }
@@ -269,12 +286,12 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
   return { live: r[0].live as number, recent: r[0].recent as number };
 }
 
-export async function account(sql: Sql, wallet: string) {
+export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.akash->>'country' AS country,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
-     FROM machines m WHERE m.wallet = $1 ORDER BY m.created_at DESC LIMIT 50`,
-    [w(wallet)],
+     FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,
+    [w(wallet), allowanceId ?? null],
   );
   return { balanceMicro: await balance(sql, wallet), machines };
 }

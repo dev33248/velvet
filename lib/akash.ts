@@ -17,7 +17,9 @@ import {
   type SDLInput,
 } from "@akashnetwork/chain-sdk";
 import { Secp256k1HdWallet } from "@cosmjs/amino";
+import WebSocket from "ws";
 import type { SetupId } from "./catalog";
+import { countryName, providerPlaces, regionOf, REGIONS, type RegionId } from "./places";
 
 // Public endpoints from github.com/akash-network/net (mainnet/meta.json).
 const list = (v: string | undefined, d: string[]) => (v ? v.split(",").map((x) => x.trim()) : d);
@@ -78,6 +80,7 @@ export interface LaunchSpec {
   secret: string;
   custom?: { image: string; port: number }; // the customer's own image
   sshKey?: string; // the customer's public key, for the SSH setup
+  region?: RegionId; // only take an offer from a provider in this region
 }
 export interface AkashState {
   spec: LaunchSpec;
@@ -89,6 +92,7 @@ export interface AkashState {
   oseq?: number;
   at: number; // when the order was placed, ms
   costUsdPerHour?: number; // what the provider charges us
+  country?: string; // where the provider is, as a two-letter code, when known
 }
 
 export function buildSdl(spec: LaunchSpec): SDLInput {
@@ -253,12 +257,18 @@ export async function advance(state: AkashState): Promise<Step> {
       console.log("akash no open bids", state.dseq, "bids in any state:", all, "order open:", open, "age s:", Math.round((Date.now() - state.at) / 1000));
       return { state, ready: false, waiting: "Waiting for a provider to offer this GPU." };
     }
-    const best = bids.map((b) => b.bid!).sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
+    // Where each bidding provider is. When the customer picked a region, only
+    // offers from providers we know are there count.
+    const places = await providerPlaces().catch(() => null);
+    const where = (owner: string) => places?.get(owner)?.country ?? null;
+    const usable = bids.map((b) => b.bid!).filter((b) => !state.spec.region || regionOf(where(b.id!.provider)) === state.spec.region);
+    if (!usable.length) return { state, ready: false, waiting: `Waiting for a provider in ${REGIONS[state.spec.region!]} to offer this GPU.` };
+    const best = usable.sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
     const bidId = best.id!;
     await sdk.akash.market.v1beta5.createLease({ bidId });
     const { provider } = await sdk.akash.provider.v1beta4.getProvider({ owner: bidId.provider });
     const host = provider!.hostUri.replace(/\/$/, "");
-    const next: AkashState = { ...state, stage: "leased", provider: bidId.provider, host, gseq: bidId.gseq, oseq: bidId.oseq, costUsdPerHour: (Number(best.price?.amount ?? 0) * BLOCKS_PER_HOUR) / 1_000_000 };
+    const next: AkashState = { ...state, stage: "leased", provider: bidId.provider, host, gseq: bidId.gseq, oseq: bidId.oseq, costUsdPerHour: (Number(best.price?.amount ?? 0) * BLOCKS_PER_HOUR) / 1_000_000, ...(where(bidId.provider) ? { country: where(bidId.provider)! } : {}) };
     const { groups } = await manifest(state.spec);
     let put = { status: 0, text: "" };
     for (let i = 0; i < 3 && put.status !== 200 && put.status !== 201 && put.status !== 204; i++) {
@@ -266,7 +276,7 @@ export async function advance(state: AkashState): Promise<Step> {
       put = await providerRequest("PUT", `${host}/deployment/${state.dseq}/manifest`, await token(wallet, owner), manifestToSortedJSON(groups)).catch((e) => ({ status: 0, text: String(e) }));
     }
     if (put.status >= 300 || put.status === 0) throw new Error(`The provider refused the setup (${put.status} ${put.text.slice(0, 160)}).`);
-    return { state: next, ready: false, waiting: "Provider found. Loading your setup onto the machine." };
+    return { state: next, ready: false, waiting: next.country ? `Provider found in ${countryName(next.country)}. Loading your setup onto the machine.` : "Provider found. Loading your setup onto the machine." };
   }
 
   const st = await providerRequest("GET", `${state.host}/lease/${state.dseq}/${state.gseq}/${state.oseq}/status`, await token(wallet, owner));
@@ -311,4 +321,53 @@ export async function isOpen(dseq: string): Promise<boolean> {
   const { sdk, owner } = await client();
   const r = await sdk.akash.deployment.v1beta4.getDeployment({ id: { owner, dseq: BigInt(dseq) } });
   return r.deployment?.state === 1;
+}
+
+// How busy the machine's GPUs are right now, from 0 to 100 (the busiest card),
+// or null when it can't be read. Runs nvidia-smi inside the machine through
+// the provider's shell, the same way the Akash command line does it. Frames
+// come back with a first byte saying what they are: 100 output, 101 errors,
+// 102 the result, 103 a failure.
+export async function gpuUse(state: AkashState): Promise<number | null> {
+  if (state.stage !== "leased" || !state.host || state.gseq == null || state.oseq == null) return null;
+  const { wallet, owner } = await client();
+  const q = new URLSearchParams({ stdin: "0", tty: "0", podIndex: "0", service: "app", cmd0: "nvidia-smi", cmd1: "--query-gpu=utilization.gpu", cmd2: "--format=csv,noheader,nounits" });
+  const url = `${state.host.replace(/^https/, "wss")}/lease/${state.dseq}/${state.gseq}/${state.oseq}/shell?${q}`;
+  const jwt = await token(wallet, owner);
+  return new Promise((resolve) => {
+    let out = "";
+    let done = false;
+    const end = (v: number | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        ws.terminate();
+      } catch {}
+      resolve(v);
+    };
+    const ws = new WebSocket(url, { rejectUnauthorized: false, headers: { Authorization: `Bearer ${jwt}` }, handshakeTimeout: 10000 });
+    const timer = setTimeout(() => end(null), 15000);
+    const read = () => {
+      const nums = out.split(/\s+/).map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 100);
+      return nums.length ? Math.max(...nums) : null;
+    };
+    ws.on("message", (data: Buffer) => {
+      const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
+      if (!buf.length) return;
+      if (buf[0] === 100) out += buf.subarray(1).toString("utf8");
+      else if (buf[0] === 102) {
+        const code = (() => {
+          try {
+            return JSON.parse(buf.subarray(1).toString("utf8")).exit_code;
+          } catch {
+            return 1;
+          }
+        })();
+        end(code === 0 ? read() : null);
+      } else if (buf[0] === 103) end(null);
+    });
+    ws.on("close", () => end(read()));
+    ws.on("error", () => end(null));
+  });
 }

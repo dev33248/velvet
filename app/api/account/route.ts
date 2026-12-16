@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { db, guard, no, sessionWallet } from "@/lib/server";
+import { caller, keyView, usage } from "@/lib/allowances";
+import { countryName } from "@/lib/places";
+import { db, guard, no } from "@/lib/server";
 import { settle } from "@/lib/launch";
 import { account, capAt, runningFor, toUsd } from "@/lib/store";
 
@@ -7,19 +9,22 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// The signed-in wallet's balance and machines.
+// The signed-in wallet's balance and machines. Called with an agent key, it
+// shows only that key's machines, plus what the key has left to spend.
 export async function GET(req: Request) {
   return guard(async () => {
-    const wallet = sessionWallet(req);
-    if (!wallet) return no(401, "Sign in with your wallet first.");
+    const who = await caller(req, db);
+    if (!who) return no(401, "Sign in with your wallet first, or send a live agent key.");
+    const { wallet, key } = who;
     const sql = await db();
     // Bring this wallet up to date first, so the numbers are current and a
     // machine that hit its limit or ran out of credit is already stopped.
     await settle(sql, await runningFor(sql, wallet));
-    const a = await account(sql, wallet);
+    const a = await account(sql, wallet, key?.id);
     const burn = a.machines.filter((m) => m.status === "running").reduce((n, m) => n + Number(m.rate_micro_per_hour), 0);
     return NextResponse.json({
       wallet,
+      ...(key ? { key: keyView(key, await usage(sql, key)) } : {}),
       balanceUsd: toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
       creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
@@ -41,6 +46,12 @@ export async function GET(req: Request) {
         capLabel: m.cap_label ?? null,
         capAt: m.status === "running" ? (capAt(m)?.toISOString() ?? null) : null,
         spentUsd: toUsd(m.spent_micro),
+        location: m.country ? countryName(m.country) : null,
+        byAgent: !!m.allowance_id,
+        idleMinutes: m.idle_minutes ?? null,
+        // How long the GPU has sat idle so far, in seconds, when idle stop is on.
+        idleFor: m.status === "running" && m.idle_minutes && m.idle_since ? Math.floor((Date.now() - new Date(m.idle_since).getTime()) / 1000) : null,
+        gpuUse: m.status === "running" ? (m.gpu_use ?? null) : null,
       })),
     });
   });

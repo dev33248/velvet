@@ -10,7 +10,7 @@ Fifteen features for after launch, in the order we'd build them. Shipped ones ar
 5. A second supplier. More cards, and a fallback when Akash has none free.
 
 ## While it runs
-6. Stop when idle. GPU at zero for ten minutes, the machine stops.
+6. ~~Stop when idle. GPU at zero for ten minutes, the machine stops.~~ Shipped 16 Dec 2026.
 7. Live GPU stats. Usage, memory and temperature on the machine card.
 8. Logs in the browser.
 9. Keep my files. Storage that survives between rentals. Hard on Akash; needs a design pass first.
@@ -21,7 +21,7 @@ Fifteen features for after launch, in the order we'd build them. Shipped ones ar
 12. Run and done. Upload a script, it runs, saves the output and shuts itself off.
 
 ## Agents and teams
-13. Agent keys with a budget. A key that can spend $5 a day and nothing more.
+13. ~~Agent keys with a budget. A key that can spend $5 a day and nothing more.~~ Shipped 16 Dec 2026 as Allowance.
 14. Team wallet. Several wallets on one pool of credit, with who spent what.
 15. Telegram bot. Machine ready, credit low, machine stopped, plus a stop button in the chat.
 

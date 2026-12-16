@@ -33,7 +33,7 @@ async function oneAtATime<T>(sql: Sql, run: () => Promise<T>): Promise<T> {
 export class Capacity extends Error {}
 
 // Places the order on Akash for a machine that was just created.
-export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey"> = {}): Promise<void> {
+export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey" | "region"> = {}): Promise<void> {
   const spec: LaunchSpec = {
     setup: m.setup as SetupId,
     model: m.gpu_model,

@@ -6,6 +6,15 @@ import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
+import { countryName, REGIONS, type RegionId } from "@/lib/places";
+
+// "In the US, Germany and 3 more countries." from two-letter codes.
+function placesLine(codes?: string[]): string {
+  if (!codes?.length) return "";
+  const n = codes.slice(0, 2).map(countryName);
+  const more = codes.length - n.length;
+  return `In ${n.join(n.length === 2 && !more ? " and " : ", ")}${more ? ` and ${more} more ${more === 1 ? "country" : "countries"}` : ""}.`;
+}
 import { PayModal, type PayMethod } from "./PayModal";
 import { useAccount, useModal } from "./Wallet";
 
@@ -329,6 +338,7 @@ export function Market() {
                   ) : (
                     <span>
                       {o.memoryGb} GB GPU memory. {goodFor(o.memoryGb)}.
+                      {o.countries?.length ? <i className="where"> {placesLine(o.countries)}</i> : null}
                     </span>
                   )}
                   <div className="meta">
@@ -495,6 +505,9 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
   const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "none");
+  const [idle, setIdle] = useState<number | null>(null);
+  const [region, setRegion] = useState<RegionId | "any">("any");
+  const regions = (offer.regions ?? []).filter((r): r is RegionId => r in REGIONS);
   const [image, setImage] = useState("");
   const [port, setPort] = useState("");
   const [sshKey, setSshKey] = useState("");
@@ -519,7 +532,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -632,6 +645,39 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                 ? `It stops itself once it has cost ${money(cap.usd)}, after about ${span(cap.usd / perHour)}.`
                 : "It runs until you stop it or your credit runs out."}
           </p>
+
+          <h4>Stop it when it sits idle?</h4>
+          <div className="opts">
+            {([[null, "No"], [15, "After 15 min"], [30, "After 30 min"], [60, "After 1 hour"]] as const).map(([m, l]) => (
+              <button key={l} aria-pressed={idle === m} onClick={() => setIdle(m)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="fine" style={{ margin: "10px 0 0" }}>
+            {idle
+              ? `We check the GPU every few minutes. Once it has stayed under 5% use for ${idle >= 60 ? "an hour" : `${idle} minutes`}, the machine stops, so a forgotten machine doesn't run all night.`
+              : "Leave it on No if you'll be reading or typing for long stretches between jobs."}
+          </p>
+
+          {regions.length > 1 && (
+            <>
+              <h4>Where should it be?</h4>
+              <div className="opts">
+                <button aria-pressed={region === "any"} onClick={() => setRegion("any")}>
+                  Anywhere
+                </button>
+                {regions.map((r) => (
+                  <button key={r} aria-pressed={region === r} onClick={() => setRegion(r)}>
+                    {REGIONS[r]}
+                  </button>
+                ))}
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                {region === "any" ? `Anywhere starts fastest. ${placesLine(offer.countries)}` : `We only take an offer from a provider in ${REGIONS[region]}. If none offers in a few minutes, it's cancelled and you aren't charged.`}
+              </p>
+            </>
+          )}
 
           <h4>Or name your price</h4>
           {canOrder ? (

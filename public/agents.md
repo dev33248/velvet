@@ -23,6 +23,15 @@ Sign `message` with the wallet (EIP-191 personal sign). It costs nothing and mov
 
 Send the token on every later call as `Authorization: Bearer <token>`. It lasts seven days. Sign in again for a new one.
 
+### Or use an Allowance key
+
+A wallet owner can skip all of this for you. On My machines (https://www.velvet.computer/machines) they make an agent key with a budget (in total, per day or per week), and optionally a top hourly rate, a longest run per machine, a list of allowed GPUs and an end date. You get a token starting `vk_`. Send it as `Authorization: Bearer vk_...` on the same endpoints.
+
+- It spends the owner's credit, never more than its allowance. Every machine it starts gets a stop time that fits what's left, whatever you ask for.
+- It only sees and controls machines it started. It can't place limit orders, make keys or change its own limits.
+- `GET /api/account` with a key adds `key`: `budgetUsd`, `per`, `spentUsd`, `heldUsd` (set aside for machines running now), `leftUsd`, `resetsAt`.
+- A request over the allowance gets `402` with how much is left. A revoked or expired key gets `401`, and its machines are stopped.
+
 ## 2. See prices
 
 `GET /api/prices` needs no sign-in. It returns `{ "offers": [{ "model", "name", "memoryGb", "available", "usdPerHour" }] }`. Prices are per card per hour and are billed by the second.
@@ -115,11 +124,17 @@ Authorization: Bearer <token>
 
 Velvet is also a Model Context Protocol server at `https://www.velvet.computer/api/mcp` (plain HTTP, one JSON-RPC request per POST).
 
-Tools: `list_gpus`, `estimate_job`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`.
+Tools: `list_gpus`, `estimate_job`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`, `set_idle_stop`, `place_limit_order`, `list_orders`, `cancel_order`.
 
 - `list_gpus` and `estimate_job` need no sign-in.
-- The rest need `Authorization: Bearer <token>` from `POST /api/auth`, and only spend that wallet's Velvet credit.
+- The rest need `Authorization: Bearer <token>`: a token from `POST /api/auth`, or an Allowance key (`vk_...`) from the wallet owner.
 - After `rent_gpu`, call `check_machine` every 10 to 15 seconds until the status is `running` or `failed`.
+
+## Idle stop and location
+
+Add `idleMinutes` (10 to 1440) to `POST /api/machines` and the machine stops once its GPU has stayed under 5% use that long. Velvet reads the GPU from inside the machine every few minutes, and never stops a machine it couldn't read. On a running machine, `POST /api/machines { "idle": "<id>", "minutes": 30 }` turns it on or changes it, and `"minutes": null` turns it off.
+
+`GET /api/prices` lists `countries` (two-letter codes) and `regions` for each card. Add `region` (`na`, `eu` or `asia`) to `POST /api/machines` to only take a provider there. Leave it out for anywhere, which starts fastest. A running machine's `location` is in `GET /api/account`.
 
 ## Limits on a running machine
 

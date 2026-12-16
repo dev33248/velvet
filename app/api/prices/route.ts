@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchOffers } from "@/lib/prices";
+import { countriesFor, regionOf } from "@/lib/places";
 import { db } from "@/lib/server";
 import { priceHistory, startRecord } from "@/lib/store";
 
@@ -22,7 +23,11 @@ export async function GET() {
         // The price list still works without its history.
       }
     }
-    return NextResponse.json({ offers: offers.map(({ akashUsdPerHour: _cost, ...o }) => ({ ...o, history: kept?.history[`${o.model}-${o.memoryGb}`] ?? [], starts: kept?.starts[o.model] ?? null })) });
+    // Where each card is, as two-letter country codes, most common first.
+    // The provider list is big, so a slow first load doesn't hold up the prices.
+    const none = () => [] as string[];
+    const where = await Promise.race([countriesFor().catch(() => none), new Promise<typeof none>((r) => setTimeout(() => r(none), 4000))]);
+    return NextResponse.json({ offers: offers.map(({ akashUsdPerHour: _cost, ...o }) => ({ ...o, countries: where(o.model, o.memoryGb), regions: [...new Set(where(o.model, o.memoryGb).map(regionOf).filter(Boolean))], history: kept?.history[`${o.model}-${o.memoryGb}`] ?? [], starts: kept?.starts[o.model] ?? null })) });
   } catch {
     return NextResponse.json({ error: "The GPU market can't be reached right now." }, { status: 503 });
   }

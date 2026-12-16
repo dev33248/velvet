@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
 import { Orders } from "./Orders";
+import { Allowances } from "./Allowances";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type Machine } from "./Wallet";
 
@@ -117,6 +118,18 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
   const [shared, setShared] = useState(m.shareLink ?? "");
   const [sharing, setSharing] = useState("");
   const [limiting, setLimiting] = useState("");
+  const [idling, setIdling] = useState("");
+  async function setIdle(minutes: number | null) {
+    setIdling("Saving.");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ idle: m.id, minutes }) });
+      const d = await r.json().catch(() => ({}));
+      setIdling(r.ok ? (minutes ? "Saved." : "Idle stop is off.") : (d.error ?? "That didn't save. Try again."));
+      if (r.ok) window.dispatchEvent(new Event("velvet:refresh"));
+    } catch {
+      setIdling("We couldn't reach the server. Try again.");
+    }
+  }
   async function limit(addMinutes: number | null) {
     setLimiting("Saving.");
     try {
@@ -151,7 +164,11 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
       <header>
         <div>
           <h3>{title(m)}</h3>
-          <span>{setupName(m)}</span>
+          <span>
+            {setupName(m)}
+            {m.location ? `, in ${m.location}` : ""}
+            {m.byAgent ? ". Started by an agent key" : ""}
+          </span>
         </div>
         <em>Running</em>
       </header>
@@ -178,13 +195,33 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
           <button className="link" onClick={() => limit(60)}>
             {m.capAt ? "Add 1 hour" : "Stop in 1 hour"}
           </button>
-          {m.capAt && (
+          {m.capAt && !m.byAgent && (
             <button className="link" onClick={() => limit(null)}>
               Remove limit
             </button>
           )}
         </span>
         {limiting && <i> {limiting}</i>}
+      </p>
+      <p className="capline">
+        {m.idleMinutes
+          ? m.idleFor != null
+            ? `GPU idle for ${span(m.idleFor)}. Stops once that reaches ${m.idleMinutes} minutes.`
+            : `Stops after its GPU sits idle for ${m.idleMinutes} minutes.${m.gpuUse != null ? ` GPU at ${m.gpuUse}% now.` : ""}`
+          : "Idle stop is off."}
+        <span className="capset">
+          {[15, 30, 60].filter((x) => x !== m.idleMinutes).map((x) => (
+            <button key={x} className="link" onClick={() => setIdle(x)}>
+              {x === 60 ? "Idle 1 hour" : `Idle ${x} min`}
+            </button>
+          ))}
+          {m.idleMinutes && (
+            <button className="link" onClick={() => setIdle(null)}>
+              Turn off
+            </button>
+          )}
+        </span>
+        {idling && <i> {idling}</i>}
       </p>
       {m.url && (
         <div className="use">
@@ -472,6 +509,8 @@ export function Machines() {
       )}
 
       {acct && <Orders />}
+
+      {acct && <Allowances />}
 
       {spent.total > 0 && (
         <>

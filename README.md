@@ -32,13 +32,16 @@ This is the whole product, front end to billing. We're open sourcing it so you c
 - Side-by-side comparison, price history, and a start record for each card.
 - Limit orders: name the most you'll pay per hour and Velvet rents the card when the market gets there.
 - Price alerts and saved setups.
+- Where each card is, by country, and a region pick when you rent.
 
 **After you rent**
+- Idle stop: the machine stops once its GPU sits idle for the time you pick.
 - Share links, spending totals and a CSV export of every rental.
 - A public [live board](https://www.velvet.computer/live) and [status page](https://www.velvet.computer/status).
 
 **For agents**
 - A REST API with wallet sign-in. See [`public/agents.md`](public/agents.md).
+- Allowance: agent keys with a budget per day, per week or in total, a top rate, allowed GPUs and an end date. The agent can never spend past it.
 - An MCP tool server at `/api/mcp` with tools to list GPUs, estimate a job, rent, check, stop and place limit orders.
 - A working example agent in [`public/agent-example.mjs`](public/agent-example.mjs).
 

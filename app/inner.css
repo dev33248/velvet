@@ -378,3 +378,31 @@ html { background: #f3f1ea; }
 
 /* Pay with USDG, NVDA or AMD. */
 .veil .opts.pay-with { margin-bottom: 10px; }
+
+/* Allowance: agent keys on My machines. */
+.ap .allow-lede { max-width: 62ch; margin: -6px 0 16px; }
+.ap .allow-list { list-style: none; background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; padding: 8px 10px; margin: 0; }
+.ap .allow-list li { padding: 18px; display: grid; gap: 8px; }
+.ap .allow-list li + li { border-top: 1px solid var(--rule); }
+.ap .allow-list li.off { opacity: 0.55; }
+.ap .allow-list span { color: var(--mute); font-size: 14.5px; }
+.ap .allow-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ap .allow-top b { font-size: 17px; }
+.ap .allow-top em { font-style: normal; font-size: 13px; font-weight: 600; border: 1px solid var(--rule); background: var(--lift); border-radius: 999px; padding: 3px 11px; }
+.ap .allow-bar { height: 8px; border-radius: 999px; background: var(--lift); overflow: hidden; }
+.ap .allow-bar i { display: block; height: 100%; background: #2ee02e; border-radius: 999px; transition: width 0.4s; }
+.ap .allow-list .pastact { display: flex; gap: 16px; }
+.ap .allow-token { background: var(--paper); color: #fff; border-radius: 22px; padding: 20px; display: grid; gap: 12px; margin-bottom: 16px; }
+.ap .allow-token code { font-size: 13px; overflow-wrap: anywhere; background: rgba(255,255,255,0.08); padding: 10px 12px; border-radius: 12px; }
+.ap .allow-token span { color: #b9bac6; font-size: 13.5px; }
+.ap .allow-token div { display: flex; gap: 10px; }
+.ap .allow-token .pill { background: #fff; color: var(--paper); }
+.ap .allow-token .pill.ghost { background: none; color: #fff; border-color: rgba(255,255,255,0.35); }
+.ap .allow-form { background: var(--raised); border: 1px solid var(--rule); border-radius: 26px; padding: 6px 22px 22px; margin-top: 16px; }
+.ap .allow-form h4 { color: var(--mute); font-weight: 600; font-size: 13.5px; margin: 18px 0 9px; }
+.ap .allow-form .opts button { background: none; border: 1.5px solid var(--rule); border-radius: 12px; padding: 9px 13px; }
+.ap .allow-form .opts button[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--stage); }
+.ap .allow-form .opts input { border: 1.5px solid var(--rule); border-radius: 12px; background: none; }
+.ap .allow-form .opts.keep input[type="text"] { width: min(100%, 320px); }
+.ap .allow-form .opts .go { background: var(--paper); color: var(--stage); border-color: var(--paper); }
+.ap .rows .where { font-style: normal; }

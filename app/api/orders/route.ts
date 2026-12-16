@@ -23,6 +23,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return guard(async () => {
     const wallet = sessionWallet(req);
+    if (/^Bearer\s+vk_/i.test(req.headers.get("authorization") ?? "")) return no(403, "Agent keys can't place limit orders yet. Rent with rent_gpu, or have the wallet owner place the order.");
     if (!wallet) return no(401, "Sign in with your wallet first.");
     const body = await req.json().catch(() => ({}));
     const max = Number(body.maxUsd);

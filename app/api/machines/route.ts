@@ -4,7 +4,9 @@ import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
 import { fetchOffers } from "@/lib/prices";
-import { db, guard, no, sessionWallet } from "@/lib/server";
+import { caller, keyRoom, touch, usage } from "@/lib/allowances";
+import { REGIONS, type RegionId } from "@/lib/places";
+import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -13,16 +15,29 @@ export const maxDuration = 60;
 
 // POST { model, count, setup } starts a machine for the signed-in wallet.
 // Add capUsd or capMinutes and the machine stops itself at that limit.
+// Add idleMinutes and it stops after the GPU sits idle that long.
+// Add region (na, eu or asia) to only take a provider there.
+// An agent key (Authorization: Bearer vk_...) can do all of this within its
+// allowance, on machines it started. Every machine it starts gets a stop time.
 // POST { advance: id } moves a starting machine forward and reports on it.
 // POST { stop: id } stops one.
 export async function POST(req: Request) {
   return guard(async () => {
-    const wallet = sessionWallet(req);
-    if (!wallet) return no(401, "Sign in with your wallet first.");
+    const who = await caller(req, db);
+    if (!who) return no(401, "Sign in with your wallet first, or send a live agent key.");
+    const { wallet, key } = who;
     const body = await req.json().catch(() => ({}));
     const sql = await db();
+    // A key only reaches the machines it started.
+    const mine = async (id: unknown) => {
+      if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return false;
+      if (!key) return true;
+      return (await sql(`SELECT 1 FROM machines WHERE id = $1 AND allowance_id = $2`, [id, key.id])).length > 0;
+    };
+    if (key) await touch(sql, key.id);
 
     if (typeof body.stop === "string") {
+      if (!(await mine(body.stop))) return no(404, "That machine isn't running, or isn't yours.");
       const m = await halt(sql, body.stop, wallet);
       return m ? NextResponse.json({ ok: true, status: m.status }) : no(404, "That machine isn't running, or isn't yours.");
     }
@@ -32,17 +47,38 @@ export async function POST(req: Request) {
     if (typeof body.limit === "string") {
       const add = body.addMinutes === null ? null : Number(body.addMinutes);
       if (add !== null && !(Number.isInteger(add) && add >= 1 && add <= 10080)) return no(400, "addMinutes must be a whole number from 1 to 10080, or null for no limit.");
+      if (!(await mine(body.limit))) return no(404, "That machine isn't running, or isn't yours.");
+      if (key) {
+        // A key can push a stop out only as far as its allowance reaches.
+        if (add === null) return no(403, "An agent key can't remove a machine's limit.");
+        const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND status = 'running'`, [body.limit]);
+        if (!m) return no(404, "That machine isn't running.");
+        const room = keyRoom(key, await usage(sql, key), Number(m.rate_micro_per_hour));
+        if (room.seconds < add * 60) return no(402, `This key only has room for about ${Math.floor(room.seconds / 60)} more minutes on this machine. Its owner can raise the budget.`);
+      }
       const m = await moveCap(sql, body.limit, wallet, add === null ? null : add * 60);
       return m ? NextResponse.json({ ok: true, capAt: capAt(m)?.toISOString() ?? null }) : no(404, "That machine isn't running, or isn't yours.");
     }
 
+    // POST { idle: id, minutes } stops a running machine after its GPU sits idle
+    // that many minutes. minutes: null turns idle stop off.
+    if (typeof body.idle === "string") {
+      const mins = body.minutes === null ? null : Number(body.minutes);
+      if (mins !== null && !(Number.isInteger(mins) && mins >= 10 && mins <= 1440)) return no(400, "Idle minutes must be a whole number from 10 to 1440, or null to turn it off.");
+      if (!(await mine(body.idle))) return no(404, "That machine isn't running, or isn't yours.");
+      const r = await sql(`UPDATE machines SET idle_minutes = $3, idle_since = NULL WHERE id = $1 AND wallet = $2 AND status IN ('starting','running') RETURNING id`, [body.idle, wallet, mins]);
+      return r.length ? NextResponse.json({ ok: true, idleMinutes: mins }) : no(404, "That machine isn't running, or isn't yours.");
+    }
+
     // POST { share: id } gives a running machine a link that works until it stops.
     if (typeof body.share === "string") {
+      if (!(await mine(body.share))) return no(404, "That machine isn't running, or isn't yours.");
       const code = await shareMachine(sql, body.share, wallet, randomBytes(8).toString("hex").replace(/[^a-z0-9]/g, "").slice(0, 10).padEnd(10, "0"));
       return code ? NextResponse.json({ link: `https://www.velvet.computer/go/${code}` }) : no(404, "Only a running machine with a web address can be shared.");
     }
 
     if (typeof body.advance === "string") {
+      if (!(await mine(body.advance))) return no(404, "That machine isn't yours.");
       const own = await machine(sql, body.advance, wallet);
       if (!own) return no(404, "That machine isn't yours.");
       if (own.status === "starting" && own.akash) await step(sql, own.id);
@@ -56,6 +92,11 @@ export async function POST(req: Request) {
     if (mode !== "dry" && mode !== "live") return no(503, "Starting machines opens soon.");
 
     const setup = body.setup as SetupId;
+    const idleMinutes = body.idleMinutes == null || body.idleMinutes === "" ? null : Number(body.idleMinutes);
+    if (idleMinutes !== null && !(Number.isInteger(idleMinutes) && idleMinutes >= 10 && idleMinutes <= 1440)) return no(400, "Idle minutes must be a whole number from 10 to 1440.");
+    const region = body.region == null || body.region === "" || body.region === "any" ? null : (String(body.region) as RegionId);
+    if (region && !REGIONS[region]) return no(400, `region must be one of ${Object.keys(REGIONS).join(", ")}, or left out for anywhere.`);
+    if (key?.models && !key.models.includes(String(body.model))) return no(403, `This key can only rent ${key.models.join(", ")}.`);
     const count = Number(body.count);
     if (!SETUPS[setup] || !Number.isInteger(count) || count < 1 || count > 8) return no(400, "That order doesn't look right.");
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
@@ -94,17 +135,30 @@ export async function POST(req: Request) {
     if (capMinutes !== null && !(capMinutes >= 1 && capMinutes <= 10080)) return no(400, "A time limit must be between 1 minute and 7 days.");
     const byUsd = capUsd === null ? Infinity : Math.floor((capUsd / rate) * 3600);
     const byTime = capMinutes === null ? Infinity : Math.round(capMinutes * 60);
-    const capSeconds = Math.min(byUsd, byTime);
+    let capSeconds = Math.min(byUsd, byTime);
+    let keyWhy = "";
+    if (key) {
+      // The key's allowance always caps the machine, whatever the agent asked for.
+      const u = await usage(sql, key);
+      if (key.max_rate_micro != null && u.rateMicro + toMicro(rate) > Number(key.max_rate_micro))
+        return no(402, `That would put this key over its top rate of $${(Number(key.max_rate_micro) / 1e6).toFixed(2)} an hour across its machines.`);
+      const room = keyRoom(key, u, toMicro(rate));
+      if (room.seconds < 60) return no(402, `This key has $${(u.leftMicro / 1e6).toFixed(2)} left${key.per === "once" ? "" : ` this ${key.per}`}, not enough for a minute on this GPU. Its owner can raise the budget.`);
+      if (room.seconds < capSeconds) {
+        capSeconds = room.seconds;
+        keyWhy = room.why;
+      }
+    }
     if (capSeconds !== Infinity && capSeconds < 30) return no(400, "That limit is under 30 seconds on this GPU. Set it a little higher.");
-    const capLabel = capSeconds === Infinity ? null : byUsd <= byTime ? `at $${capUsd!.toFixed(2)} spent` : `after ${capMinutes! >= 120 ? `${Math.round(capMinutes! / 6) / 10} hours` : `${capMinutes} minute${capMinutes === 1 ? "" : "s"}`}`;
+    const capLabel = keyWhy || (capSeconds === Infinity ? null : byUsd <= byTime ? `at $${capUsd!.toFixed(2)} spent` : `after ${capMinutes! >= 120 ? `${Math.round(capMinutes! / 6) / 10} hours` : `${capMinutes} minute${capMinutes === 1 ? "" : "s"}`}`);
 
-    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel });
+    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel, allowanceId: key?.id ?? null, idleMinutes });
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
       return NextResponse.json({ id: m.id, status: "running", dryRun: true });
     }
     try {
-      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, extra);
+      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, { ...extra, region: region ?? undefined });
     } catch (e) {
       return no(503, e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged. Try again.");
     }

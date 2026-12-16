@@ -12,13 +12,13 @@ export const maxDuration = 60;
 const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const str = { type: "string" } as const;
 const TOOLS = [
-  { name: "list_gpus", description: "List the GPUs Velvet can rent right now, with price per hour in USD, GPU memory and how many are free. No sign-in needed.", inputSchema: { type: "object", properties: {} } },
+  { name: "list_gpus", description: "List the GPUs Velvet can rent right now, with price per hour in USD, GPU memory, how many are free, and the countries and regions they're in. No sign-in needed.", inputSchema: { type: "object", properties: {} } },
   {
     name: "estimate_job",
     description: "Rough time and cost for a job on every GPU that can run it. Tasks: sdxl (images), flux (images), whisper (hours of audio). No sign-in needed.",
     inputSchema: { type: "object", properties: { task: { type: "string", enum: TASKS.map((t) => t.id) }, amount: { type: "number", description: "How many images, or hours of audio." } }, required: ["task", "amount"] },
   },
-  { name: "get_account", description: "The signed-in wallet's credit in USD and its machines, with status, address and cost so far.", inputSchema: { type: "object", properties: {} } },
+  { name: "get_account", description: "The signed-in wallet's credit in USD and its machines, with status, address, location and cost so far. With an agent key, only that key's machines, plus `key`: its budget, what it has spent and what is left.", inputSchema: { type: "object", properties: {} } },
   {
     name: "rent_gpu",
     description: "Start a machine. Billing is per second from the moment it is running and comes out of the wallet's Velvet credit. Always pass capMinutes or capUsd unless told otherwise, so it stops itself.",
@@ -31,6 +31,8 @@ const TOOLS = [
         count: { type: "number", description: "How many cards. Default 1." },
         capMinutes: { type: "number", description: "Stop automatically after this many minutes." },
         capUsd: { type: "number", description: "Stop automatically after this much is spent." },
+        idleMinutes: { type: "number", description: "Stop automatically once the GPU has sat idle (under 5% use) this many minutes. 10 to 1440." },
+        region: { type: "string", enum: ["na", "eu", "asia"], description: "Only take a provider in North America, Europe, or Asia and Oceania. Leave out for anywhere, which starts fastest." },
         image: { ...str, description: "For setup custom: a public Docker image." },
         port: { type: "number", description: "For setup custom: the port the app listens on." },
         sshKey: { ...str, description: "For setup ubuntu-ssh: a public SSH key." },
@@ -58,6 +60,7 @@ const TOOLS = [
   },
   { name: "list_orders", description: "The signed-in wallet's limit orders with their status: open, filled, cancelled, expired or failed.", inputSchema: { type: "object", properties: {} } },
   { name: "cancel_order", description: "Cancel an open limit order.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
+  { name: "set_idle_stop", description: "Stop a running machine once its GPU has sat idle (under 5% use) for some minutes. Pass minutes: null to turn it off.", inputSchema: { type: "object", properties: { id: str, minutes: { type: ["number", "null"] } }, required: ["id", "minutes"] } },
   { name: "extend_limit", description: "Push a running machine's automatic stop out by some minutes, or set one if it has none.", inputSchema: { type: "object", properties: { id: str, addMinutes: { type: "number" } }, required: ["id", "addMinutes"] } },
 ];
 
@@ -74,7 +77,7 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
     const d = await r.json().catch(() => ({}));
     return r.ok ? text(d) : text(d.error ?? `Velvet answered ${r.status}.`, true);
   };
-  const needsAuth = () => (auth ? null : text("Sign in first: send an Authorization: Bearer token from POST /api/auth. See https://www.velvet.computer/agents", true));
+  const needsAuth = () => (auth ? null : text("Sign in first: send an Authorization: Bearer token, either an agent key (vk_...) from the wallet owner or a token from POST /api/auth. See https://www.velvet.computer/agents", true));
   switch (name) {
     case "list_gpus":
       return api("/api/prices");
@@ -89,7 +92,7 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
     case "get_account":
       return needsAuth() ?? api("/api/account");
     case "rent_gpu":
-      return needsAuth() ?? api("/api/machines", { model: a.model, memoryGb: a.memoryGb, setup: a.setup, count: a.count ?? 1, capMinutes: a.capMinutes, capUsd: a.capUsd, image: a.image, port: a.port, sshKey: a.sshKey });
+      return needsAuth() ?? api("/api/machines", { model: a.model, memoryGb: a.memoryGb, setup: a.setup, count: a.count ?? 1, capMinutes: a.capMinutes, capUsd: a.capUsd, idleMinutes: a.idleMinutes, region: a.region, image: a.image, port: a.port, sshKey: a.sshKey });
     case "check_machine":
       return needsAuth() ?? api("/api/machines", { advance: String(a.id ?? "") });
     case "stop_machine":
@@ -100,6 +103,8 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
       return needsAuth() ?? api("/api/orders");
     case "cancel_order":
       return needsAuth() ?? api(`/api/orders?id=${encodeURIComponent(String(a.id ?? ""))}`, undefined, "DELETE");
+    case "set_idle_stop":
+      return needsAuth() ?? api("/api/machines", { idle: String(a.id ?? ""), minutes: a.minutes ?? null });
     case "extend_limit":
       return needsAuth() ?? api("/api/machines", { limit: String(a.id ?? ""), addMinutes: a.addMinutes });
     default:
@@ -110,7 +115,7 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
 async function handle(req: Request, m: Rpc) {
   if (m.method === "initialize") {
     const asked = String(m.params?.protocolVersion ?? "");
-    return reply(m.id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "velvet", title: "Velvet", version: "1.0.0" }, instructions: "Velvet rents GPUs by the second. list_gpus and estimate_job need no sign-in. Everything else needs an Authorization: Bearer token for a wallet with credit; see https://www.velvet.computer/agents. Always set a limit when renting." });
+    return reply(m.id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "velvet", title: "Velvet", version: "1.0.0" }, instructions: "Velvet rents GPUs by the second. list_gpus and estimate_job need no sign-in. Everything else needs an Authorization: Bearer token: either a wallet sign-in token, or an agent key (vk_...) its owner made on My machines, which can only spend within the allowance it was given. See https://www.velvet.computer/agents. Always set a limit when renting." });
   }
   if (m.method === "ping") return reply(m.id, {});
   if (m.method === "tools/list") return reply(m.id, { tools: TOOLS });
