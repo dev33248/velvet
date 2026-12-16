@@ -23,14 +23,14 @@ Sign `message` with the wallet (EIP-191 personal sign). It costs nothing and mov
 
 Send the token on every later call as `Authorization: Bearer <token>`. It lasts seven days. Sign in again for a new one.
 
-### Or use an Allowance key
+### Or use a Pocket key
 
-A wallet owner can skip all of this for you. On My machines (https://www.velvet.computer/machines) they make an agent key with a budget (in total, per day or per week), and optionally a top hourly rate, a longest run per machine, a list of allowed GPUs and an end date. You get a token starting `vk_`. Send it as `Authorization: Bearer vk_...` on the same endpoints.
+A wallet owner can skip all of this for you. On My machines (https://www.velvet.computer/machines) they make a Pocket: an agent key with a budget (in total, per day or per week), and optionally a top hourly rate, a longest run per machine, a list of allowed GPUs and an end date. You get a token starting `vk_`. Send it as `Authorization: Bearer vk_...` on the same endpoints.
 
-- It spends the owner's credit, never more than its allowance. Every machine it starts gets a stop time that fits what's left, whatever you ask for.
+- It spends the owner's credit, never more than what is in its Pocket. Every machine it starts gets a stop time that fits what's left, whatever you ask for.
 - It only sees and controls machines it started. It can't place limit orders, make keys or change its own limits.
 - `GET /api/account` with a key adds `key`: `budgetUsd`, `per`, `spentUsd`, `heldUsd` (set aside for machines running now), `leftUsd`, `resetsAt`.
-- A request over the allowance gets `402` with how much is left. A revoked or expired key gets `401`, and its machines are stopped.
+- A request over what is left gets `402` with how much is left. A revoked or expired key gets `401`, and its machines are stopped.
 
 ## 2. See prices
 
@@ -127,7 +127,7 @@ Velvet is also a Model Context Protocol server at `https://www.velvet.computer/a
 Tools: `list_gpus`, `estimate_job`, `get_account`, `rent_gpu`, `check_machine`, `stop_machine`, `extend_limit`, `set_idle_stop`, `place_limit_order`, `list_orders`, `cancel_order`.
 
 - `list_gpus` and `estimate_job` need no sign-in.
-- The rest need `Authorization: Bearer <token>`: a token from `POST /api/auth`, or an Allowance key (`vk_...`) from the wallet owner.
+- The rest need `Authorization: Bearer <token>`: a token from `POST /api/auth`, or a Pocket key (`vk_...`) from the wallet owner.
 - After `rent_gpu`, call `check_machine` every 10 to 15 seconds until the status is `running` or `failed`.
 
 ## Idle stop and location

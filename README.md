@@ -41,7 +41,7 @@ This is the whole product, front end to billing. We're open sourcing it so you c
 
 **For agents**
 - A REST API with wallet sign-in. See [`public/agents.md`](public/agents.md).
-- Allowance: agent keys with a budget per day, per week or in total, a top rate, allowed GPUs and an end date. The agent can never spend past it.
+- Pocket: agent keys with a budget per day, per week or in total, a top rate, allowed GPUs and an end date. The agent can never spend past it.
 - An MCP tool server at `/api/mcp` with tools to list GPUs, estimate a job, rent, check, stop and place limit orders.
 - A working example agent in [`public/agent-example.mjs`](public/agent-example.mjs).
 

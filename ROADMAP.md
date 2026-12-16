@@ -21,7 +21,7 @@ Fifteen features for after launch, in the order we'd build them. Shipped ones ar
 12. Run and done. Upload a script, it runs, saves the output and shuts itself off.
 
 ## Agents and teams
-13. ~~Agent keys with a budget. A key that can spend $5 a day and nothing more.~~ Shipped 16 Dec 2026 as Allowance.
+13. ~~Agent keys with a budget. A key that can spend $5 a day and nothing more.~~ Shipped 16 Dec 2026 as Pocket.
 14. Team wallet. Several wallets on one pool of credit, with who spent what.
 15. Telegram bot. Machine ready, credit low, machine stopped, plus a stop button in the chat.
 

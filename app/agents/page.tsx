@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const STEPS: [string, string, string][] = [
-  ["Sign in", "POST /api/auth", "Ask for a message, sign it with the wallet, and get a token back. Or skip it: use an Allowance key the wallet owner made for you."],
+  ["Sign in", "POST /api/auth", "Ask for a message, sign it with the wallet, and get a token back. Or skip it: use a Pocket key the wallet owner made for you."],
   ["See prices", "GET /api/prices", "Every GPU that's free right now, with its price per hour. No sign-in needed."],
   ["Add credit", "POST /api/topup", "Pay USDG to the Velvet contract on Robinhood Chain, then send the transaction. Any amount works."],
   ["Rent", "POST /api/machines", "Name the card and the setup. Check on the order every ten seconds until it's running."],
@@ -54,11 +54,11 @@ export default function AgentsPage() {
         <p className="quiet">
           Velvet runs a tool server (Model Context Protocol) at <b>https://www.velvet.computer/api/mcp</b>. Add that address to any agent that takes a remote tool server and it gets eleven tools to list GPUs, price a job, rent, check, stop, set limits and idle stop, and place limit orders.
         </p>
-        <p className="quiet">Listing GPUs and pricing a job work with no sign-in. The rest need a token sent as an Authorization header: the wallet token from above, or an Allowance key.</p>
+        <p className="quiet">Listing GPUs and pricing a job work with no sign-in. The rest need a token sent as an Authorization header: the wallet token from above, or a Pocket key.</p>
 
-        <h3 className="sub">Allowance</h3>
+        <h3 className="sub">Pocket</h3>
         <p className="quiet">
-          Give your agent a budget instead of your wallet. On <a href="/machines">My machines</a>, make an agent key with a budget in total, per day or per week. You can also cap its hourly rate, how long one machine runs, which GPUs it may rent and when the key ends. The agent sends the key as Authorization: Bearer and rents like any wallet.
+          Give your agent a budget instead of your wallet. On <a href="/machines">My machines</a>, make a Pocket: an agent key with a budget in total, per day or per week. You can also cap its hourly rate, how long one machine runs, which GPUs it may rent and when the key ends. The agent sends the key as Authorization: Bearer and rents like any wallet.
         </p>
         <p className="quiet">
           Every machine it starts gets a stop time that fits what&apos;s left, so it can&apos;t go over even if nobody is watching. It only sees its own machines, and it can&apos;t move credit or make keys. Revoke the key and its machines stop at once.

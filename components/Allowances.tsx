@@ -36,7 +36,7 @@ function rules(k: Key) {
   return r.join(", ");
 }
 
-// Allowance: keys that let an AI agent rent GPUs on your credit, inside the
+// Pocket: keys that let an AI agent rent GPUs on your credit, inside the
 // limits you set. Shown on My machines.
 export function Allowances() {
   const [keys, setKeys] = useState<Key[]>([]);
@@ -97,8 +97,8 @@ export function Allowances() {
 
   return (
     <>
-      <h3 className="sub">Allowance</h3>
-      <p className="quiet allow-lede">Give an AI agent its own key to rent GPUs on your credit. It can only spend what you allow, and you can take the key back at any time.</p>
+      <h3 className="sub">Pocket</h3>
+      <p className="quiet allow-lede">Give an AI agent its own pocket to rent GPUs from. It spends your credit, but only what you put in the pocket, and you can take it back at any time.</p>
 
       {token && (
         <div className="allow-token" role="status">
@@ -154,7 +154,7 @@ export function Allowances() {
       {!open ? (
         <p style={{ marginTop: 12 }}>
           <button className="pill ghost" onClick={() => setOpen(true)}>
-            New agent key
+            New pocket
           </button>
         </p>
       ) : (
@@ -220,7 +220,7 @@ export function Allowances() {
           {msg && <p className="err">{msg}</p>}
           <div className="opts keep">
             <button className="go" disabled={busy === "make" || !(f.budget >= 1)} onClick={make}>
-              {busy === "make" ? "Making" : "Make key"}
+              {busy === "make" ? "Making" : "Make pocket"}
             </button>
             <button onClick={() => setOpen(false)}>Cancel</button>
           </div>

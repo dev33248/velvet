@@ -115,7 +115,7 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
 async function handle(req: Request, m: Rpc) {
   if (m.method === "initialize") {
     const asked = String(m.params?.protocolVersion ?? "");
-    return reply(m.id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "velvet", title: "Velvet", version: "1.0.0" }, instructions: "Velvet rents GPUs by the second. list_gpus and estimate_job need no sign-in. Everything else needs an Authorization: Bearer token: either a wallet sign-in token, or an agent key (vk_...) its owner made on My machines, which can only spend within the allowance it was given. See https://www.velvet.computer/agents. Always set a limit when renting." });
+    return reply(m.id, { protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: "velvet", title: "Velvet", version: "1.0.0" }, instructions: "Velvet rents GPUs by the second. list_gpus and estimate_job need no sign-in. Everything else needs an Authorization: Bearer token: either a wallet sign-in token, or an agent key (vk_...) its owner made on My machines, a Pocket key that can only spend what its owner put in it. See https://www.velvet.computer/agents. Always set a limit when renting." });
   }
   if (m.method === "ping") return reply(m.id, {});
   if (m.method === "tools/list") return reply(m.id, { tools: TOOLS });
