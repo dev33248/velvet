@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 // Early access to abliterated models.
 // GET: this wallet's status. An admin also gets the requests waiting.
-// POST { email, reason }: ask for access. The email is only shown to admins.
+// POST { contact, reason }: ask for access.
 // POST { approve: wallet } or { decline: wallet }: an admin decides.
 export async function GET(req: Request) {
   return guard(async () => {
@@ -42,9 +42,9 @@ export async function POST(req: Request) {
       );
       return NextResponse.json({ ok: true, wallet: target.toLowerCase(), status });
     }
-    const contact = String(body.email ?? body.contact ?? "").trim().toLowerCase().slice(0, 120);
+    const contact = String(body.contact ?? "").trim().slice(0, 80);
     const reason = String(body.reason ?? "").trim().slice(0, 500);
-    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(contact)) return no(400, "Add an email we can reach you on.");
+    if (contact.length < 2) return no(400, "Add your X or Telegram handle so we can reach you.");
     if (reason.length < 10) return no(400, "Tell us in a sentence what you'll use it for.");
     const now = await accessStatus(sql, wallet);
     if (now === "approved") return NextResponse.json({ status: now });
