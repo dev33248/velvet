@@ -549,7 +549,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   }, [gated]);
   async function requestAccess() {
     setAsking("Sending.");
-    const r = await fetch("/api/access", { method: "POST", body: JSON.stringify({ contact, reason }) }).catch(() => null);
+    const r = await fetch("/api/access", { method: "POST", body: JSON.stringify({ email: contact, reason }) }).catch(() => null);
     const d = await r?.json().catch(() => ({}));
     if (r?.ok) {
       setAccess({ status: d.status, signedIn: true });
@@ -702,7 +702,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             <div className="early-box">
               <b>Abliterated models are in early access.</b>
               {access.status === "requested" ? (
-                <span>You're on the list. We'll reach you on {contact || "the handle you gave"} when you're in.</span>
+                <span>You're on the list. We'll email {contact || "you"} when you're in.</span>
               ) : access.status === "declined" ? (
                 <span>Your request wasn't approved this time. Reach us on Telegram if you think that's a mistake.</span>
               ) : !a.acct ? (
@@ -710,7 +710,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               ) : (
                 <>
                   <span>Tell us who you are and what you'll use it for. We let people in by hand.</span>
-                  <input type="text" maxLength={80} placeholder="Your X or Telegram handle" aria-label="Your X or Telegram handle" value={contact} onChange={(e) => setContact(e.target.value)} />
+                  <input type="email" maxLength={120} placeholder="Your email" aria-label="Your email" value={contact} onChange={(e) => setContact(e.target.value)} />
                   <input type="text" maxLength={500} placeholder="What you'll use it for" aria-label="What you'll use it for" value={reason} onChange={(e) => setReason(e.target.value)} />
                   <button className="go" disabled={asking === "Sending."} onClick={requestAccess}>
                     Request early access
