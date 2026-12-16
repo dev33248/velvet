@@ -8,6 +8,7 @@ import { Chat } from "./Chat";
 import { useOffers, type Offer } from "./Live";
 import { countryName, REGIONS, type RegionId } from "@/lib/places";
 import { FEATURED, repoOf, type ModelMode, type ModelPlan } from "@/lib/hf";
+import { isAbliterated } from "@/lib/access";
 
 // "In the US, Germany and 3 more countries." from two-letter codes.
 function placesLine(codes?: string[]): string {
@@ -251,6 +252,7 @@ export function Market() {
             {FEATURED.map((f) => (
               <button key={f.repo} title={f.blurb} onClick={() => openModel(f.repo, f.minGb)}>
                 {f.name}
+                {f.uncensored && <i className="early">Early access</i>}
               </button>
             ))}
             <button onClick={() => openModel("", 24)}>Paste any Hugging Face model</button>
@@ -535,6 +537,26 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [hf, setHf] = useState(init?.hf ?? "");
   const [mode, setMode] = useState<ModelMode>("chat");
   const [fit, setFit] = useState<{ plan?: ModelPlan; error?: string; checking?: boolean }>({});
+  // Abliterated models are early access: check this wallet's status.
+  const gated = setup === "model" && isAbliterated(hf);
+  const [access, setAccess] = useState<{ status: string; signedIn?: boolean }>({ status: "none" });
+  const [contact, setContact] = useState("");
+  const [reason, setReason] = useState("");
+  const [asking, setAsking] = useState("");
+  useEffect(() => {
+    if (!gated) return;
+    fetch("/api/access").then((r) => r.json()).then(setAccess).catch(() => {});
+  }, [gated]);
+  async function requestAccess() {
+    setAsking("Sending.");
+    const r = await fetch("/api/access", { method: "POST", body: JSON.stringify({ contact, reason }) }).catch(() => null);
+    const d = await r?.json().catch(() => ({}));
+    if (r?.ok) {
+      setAccess({ status: d.status, signedIn: true });
+      setAsking("");
+    } else setAsking(d?.error ?? "That didn't send. Try again.");
+  }
+  const locked = gated && access.status !== "approved";
   // Check the pasted model against this card as the customer types.
   useEffect(() => {
     if (setup !== "model") return;
@@ -675,6 +697,28 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                         : "Any public model with safetensors weights. You get an OpenAI-style address and a key."}
               </p>
             </>
+          )}
+          {locked && (
+            <div className="early-box">
+              <b>Abliterated models are in early access.</b>
+              {access.status === "requested" ? (
+                <span>You're on the list. We'll reach you on {contact || "the handle you gave"} when you're in.</span>
+              ) : access.status === "declined" ? (
+                <span>Your request wasn't approved this time. Reach us on Telegram if you think that's a mistake.</span>
+              ) : !a.acct ? (
+                <span>Sign in below, then request access. It takes a minute.</span>
+              ) : (
+                <>
+                  <span>Tell us who you are and what you'll use it for. We let people in by hand.</span>
+                  <input type="text" maxLength={80} placeholder="Your X or Telegram handle" aria-label="Your X or Telegram handle" value={contact} onChange={(e) => setContact(e.target.value)} />
+                  <input type="text" maxLength={500} placeholder="What you'll use it for" aria-label="What you'll use it for" value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <button className="go" disabled={asking === "Sending."} onClick={requestAccess}>
+                    Request early access
+                  </button>
+                  {asking && asking !== "Sending." && <span className="err">{asking}</span>}
+                </>
+              )}
+            </div>
           )}
           {setup === "ubuntu-ssh" && (
             <div className="opts keep" style={{ marginTop: 10 }}>
@@ -841,7 +885,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </button>
           ) : credit > 0 ? (
             <>
-              <button className="btn" disabled={starting || (setup === "model" && !fit.plan)} onClick={start}>
+              <button className="btn" disabled={starting || (setup === "model" && !fit.plan) || locked} onClick={start}>
                 {starting ? "Starting" : "Start machine"}
               </button>
               <button className="btn alt" disabled={empty} onClick={() => setPaying(true)}>

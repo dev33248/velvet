@@ -137,7 +137,7 @@ Set `setup` to `model` and add `hf` (a public Hugging Face link or `owner/name`)
 - `chat`: Open WebUI with Ollama. Needs a single-file GGUF in the repo. The page opens first and the model downloads in the background, on the meter.
 - `api`: vLLM with an OpenAI-style API at `http://<address>/v1`. Needs safetensors weights, one card. The key comes back in `access`. You aren't charged until the model has loaded.
 
-`GET /api/hf?model=owner/name&mode=chat&gb=24` checks the fit first and says what it downloads. With no `model` it lists the one-tap models. Gated and private models aren't supported yet.
+`GET /api/hf?model=owner/name&mode=chat&gb=24` checks the fit first and says what it downloads. With no `model` it lists the one-tap models. Gated and private models aren't supported yet. Abliterated models (refusals removed) are early access: the wallet must be approved first, or `rent_gpu` gets `403`. Request access on the marketplace.
 
 ## Save files
 

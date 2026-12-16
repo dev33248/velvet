@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUPS, type SetupId } from "@/lib/catalog";
 import { Orders } from "./Orders";
 import { Allowances } from "./Allowances";
+import { EarlyAccess } from "./EarlyAccess";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type GpuReading, type Machine } from "./Wallet";
 
@@ -572,6 +573,8 @@ export function Machines() {
       {acct && <Orders />}
 
       {acct && <Allowances />}
+
+      {acct && <EarlyAccess />}
 
       {spent.total > 0 && (
         <>

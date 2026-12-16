@@ -7,6 +7,7 @@ import { fetchOffers } from "@/lib/prices";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
 import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
+import { accessStatus, isAbliterated } from "@/lib/access";
 import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
@@ -165,6 +166,7 @@ export async function POST(req: Request) {
       const repo = repoOf(String(body.hf ?? ""));
       const mode: ModelMode = body.mode === "api" ? "api" : "chat";
       if (!repo) return no(400, "Paste a Hugging Face model link, like huggingface.co/owner/model.");
+      if (isAbliterated(repo) && (await accessStatus(sql, wallet)) !== "approved") return no(403, "Abliterated models are in early access. Request access on the marketplace at velvet.computer/market.");
       try {
         const p = planModel(repo, await readModel(repo), mode, offer.memoryGb, count);
         extra.hf = { repo: p.repo, tag: p.tag, mode };

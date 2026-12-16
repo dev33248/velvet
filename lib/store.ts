@@ -99,6 +99,9 @@ export const SCHEMA = [
   // Folders saved from a machine before it stopped. Storage deletes them after 7 days.
   `CREATE TABLE IF NOT EXISTS saves (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), machine_id uuid NOT NULL, wallet text NOT NULL, url text NOT NULL, folder text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS saves_machine ON saves (machine_id, created_at DESC)`,
+  // Early access to abliterated models: who asked, and what an admin decided.
+  `CREATE TABLE IF NOT EXISTS early_access (wallet text PRIMARY KEY, contact text NOT NULL, reason text NOT NULL,
+     status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','approved','declined')), created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz)`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
