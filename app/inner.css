@@ -415,3 +415,8 @@ html { background: #f3f1ea; }
 .ap .gpustats i.hot { background: #e62222; }
 @media (max-width: 640px) { .ap .gpustats { grid-template-columns: 1fr; } }
 .ap .jobs.models button:last-child { border-style: dashed; }
+.ap .saverow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 16px; }
+.ap .saverow > span { font-size: 14px; font-weight: 600; }
+.ap .saverow input { flex: 1 1 180px; min-width: 0; border: 1.5px solid var(--rule); border-radius: 12px; padding: 8px 10px; font: 500 13.5px var(--sans); background: none; }
+.ap .saverow i { flex-basis: 100%; font-style: normal; color: var(--mute); font-size: 13.5px; }
+.ap .saverow a { flex-basis: 100%; font-size: 13.5px; }

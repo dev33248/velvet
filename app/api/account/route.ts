@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { caller, keyView, usage } from "@/lib/allowances";
 import { countryName } from "@/lib/places";
+import { SAVE_FOLDER, savesReady } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { settle } from "@/lib/launch";
 import { account, capAt, runningFor, toUsd } from "@/lib/store";
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       wallet,
       ...(key ? { key: keyView(key, await usage(sql, key)) } : {}),
+      canSave: savesReady(),
       balanceUsd: toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
       creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
@@ -53,6 +55,8 @@ export async function GET(req: Request) {
         idleFor: m.status === "running" && m.idle_minutes && m.idle_since ? Math.floor((Date.now() - new Date(m.idle_since).getTime()) / 1000) : null,
         gpuUse: m.status === "running" ? (m.gpu_use ?? null) : null,
         gpuStats: m.status === "running" && m.gpu_use != null ? { use: m.gpu_use, memUsedMb: m.gpu_mem_used, memTotalMb: m.gpu_mem_total, tempC: m.gpu_temp } : null,
+        saveFolder: SAVE_FOLDER[m.setup] ?? "/root",
+        saves: (typeof m.saves === "string" ? JSON.parse(m.saves) : m.saves) ?? [],
         hfModel: m.hf ? { repo: m.hf.repo, mode: m.hf.mode } : null,
       })),
     });

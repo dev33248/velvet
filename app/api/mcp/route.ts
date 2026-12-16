@@ -67,6 +67,8 @@ const TOOLS = [
     description: "Check whether a public Hugging Face model fits a card before renting it: what it downloads and how much GPU memory it needs. No sign-in needed. With no model, lists the one-tap models.",
     inputSchema: { type: "object", properties: { model: { ...str, description: "A Hugging Face link or owner/name." }, mode: { type: "string", enum: ["chat", "api"] }, memoryGb: { type: "number", description: "The card's GPU memory, from list_gpus." } } },
   },
+  { name: "save_files", description: "Pack a folder on a running machine into one .tar.gz (up to 500 MB) and get a download link that lasts 7 days. Do this before stop_machine: files on a stopped machine are deleted.", inputSchema: { type: "object", properties: { id: str, folder: { ...str, description: "Full path. Leave out for the setup's usual folder." } }, required: ["id"] } },
+  { name: "gpu_stats", description: "Read the GPU inside a running machine: use percent, memory used and total, temperature.", inputSchema: { type: "object", properties: { id: str }, required: ["id"] } },
   { name: "set_idle_stop", description: "Stop a running machine once its GPU has sat idle (under 5% use) for some minutes. Pass minutes: null to turn it off.", inputSchema: { type: "object", properties: { id: str, minutes: { type: ["number", "null"] } }, required: ["id", "minutes"] } },
   { name: "extend_limit", description: "Push a running machine's automatic stop out by some minutes, or set one if it has none.", inputSchema: { type: "object", properties: { id: str, addMinutes: { type: "number" } }, required: ["id", "addMinutes"] } },
 ];
@@ -112,6 +114,10 @@ async function call(req: Request, name: string, a: Record<string, unknown>) {
       return needsAuth() ?? api(`/api/orders?id=${encodeURIComponent(String(a.id ?? ""))}`, undefined, "DELETE");
     case "check_model":
       return api(`/api/hf?${new URLSearchParams({ ...(a.model ? { model: String(a.model) } : {}), mode: String(a.mode ?? "chat"), gb: String(a.memoryGb ?? 24) })}`);
+    case "save_files":
+      return needsAuth() ?? api("/api/machines", { save: String(a.id ?? ""), folder: a.folder });
+    case "gpu_stats":
+      return needsAuth() ?? api("/api/machines", { stats: String(a.id ?? "") });
     case "set_idle_stop":
       return needsAuth() ?? api("/api/machines", { idle: String(a.id ?? ""), minutes: a.minutes ?? null });
     case "extend_limit":

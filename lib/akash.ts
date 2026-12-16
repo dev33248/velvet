@@ -356,48 +356,56 @@ export interface GpuStats {
 export async function gpuUse(state: AkashState): Promise<number | null> {
   return (await gpuStats(state))?.use ?? null;
 }
-export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
-  if (state.stage !== "leased" || !state.host || state.gseq == null || state.oseq == null) return null;
+// Runs one command inside a leased machine through the provider's shell, the
+// way the Akash command line does it, and returns its output. Frames come back
+// with a first byte saying what they are: 100 output, 101 errors, 102 the
+// result (with the exit code), 103 a failure. argv is passed as separate
+// values, never joined into a shell line.
+export async function leaseExec(state: AkashState, argv: string[], timeoutMs = 15000): Promise<{ code: number | null; out: string; err: string }> {
+  if (state.stage !== "leased" || !state.host || state.gseq == null || state.oseq == null) return { code: null, out: "", err: "not leased" };
   const { wallet, owner } = await client();
-  const q = new URLSearchParams({ stdin: "0", tty: "0", podIndex: "0", service: "app", cmd0: "nvidia-smi", cmd1: "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", cmd2: "--format=csv,noheader,nounits" });
+  const q = new URLSearchParams({ stdin: "0", tty: "0", podIndex: "0", service: "app" });
+  argv.forEach((a, i) => q.set(`cmd${i}`, a));
   const url = `${state.host.replace(/^https/, "wss")}/lease/${state.dseq}/${state.gseq}/${state.oseq}/shell?${q}`;
   const jwt = await token(wallet, owner);
-  return new Promise<GpuStats | null>((resolve) => {
+  return new Promise((resolve) => {
     let out = "";
+    let err = "";
     let done = false;
-    const end = (v: GpuStats | null) => {
+    const end = (code: number | null) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       try {
         ws.terminate();
       } catch {}
-      resolve(v);
+      resolve({ code, out, err });
     };
     const ws = new WebSocket(url, { rejectUnauthorized: false, headers: { Authorization: `Bearer ${jwt}` }, handshakeTimeout: 10000 });
-    const timer = setTimeout(() => end(null), 15000);
-    // One line per card: "87, 10240, 24576, 61".
-    const read = (): GpuStats | null => {
-      const rows = out.split("\n").map((l) => l.split(",").map((x) => parseInt(x.trim(), 10))).filter((r) => r.length >= 4 && r.every(Number.isFinite) && r[0] >= 0 && r[0] <= 100);
-      if (!rows.length) return null;
-      return { use: Math.max(...rows.map((r) => r[0])), memUsedMb: rows.reduce((n, r) => n + r[1], 0), memTotalMb: rows.reduce((n, r) => n + r[2], 0), tempC: Math.max(...rows.map((r) => r[3])) };
-    };
+    const timer = setTimeout(() => end(null), timeoutMs);
     ws.on("message", (data: Buffer) => {
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
       if (!buf.length) return;
       if (buf[0] === 100) out += buf.subarray(1).toString("utf8");
+      else if (buf[0] === 101) err += buf.subarray(1).toString("utf8");
       else if (buf[0] === 102) {
-        const code = (() => {
-          try {
-            return JSON.parse(buf.subarray(1).toString("utf8")).exit_code;
-          } catch {
-            return 1;
-          }
-        })();
-        end(code === 0 ? read() : null);
+        let code = 1;
+        try {
+          code = JSON.parse(buf.subarray(1).toString("utf8")).exit_code ?? 1;
+        } catch {}
+        end(code);
       } else if (buf[0] === 103) end(null);
     });
-    ws.on("close", () => end(read()));
+    ws.on("close", () => end(null));
     ws.on("error", () => end(null));
   });
+}
+
+// One line per card: "87, 10240, 24576, 61".
+export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
+  const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]);
+  if (r.code !== 0 && !r.out) return null;
+  const rows = r.out.split("\n").map((l) => l.split(",").map((x) => parseInt(x.trim(), 10))).filter((x) => x.length >= 4 && x.every(Number.isFinite) && x[0] >= 0 && x[0] <= 100);
+  if (!rows.length) return null;
+  return { use: Math.max(...rows.map((x) => x[0])), memUsedMb: rows.reduce((n, x) => n + x[1], 0), memTotalMb: rows.reduce((n, x) => n + x[2], 0), tempC: Math.max(...rows.map((x) => x[3])) };
 }

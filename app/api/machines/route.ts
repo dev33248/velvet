@@ -7,6 +7,7 @@ import { fetchOffers } from "@/lib/prices";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
 import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
+import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
 
@@ -88,6 +89,24 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, note: "We couldn't read the GPU on this machine." });
       }
       return m.gpu_use == null ? NextResponse.json({ ok: false }) : NextResponse.json({ ok: true, use: m.gpu_use, memUsedMb: m.gpu_mem_used, memTotalMb: m.gpu_mem_total, tempC: m.gpu_temp });
+    }
+
+    // POST { save: id, folder? } packs a folder on a running machine into one
+    // .tar.gz and keeps it for 7 days. Returns its download link.
+    if (typeof body.save === "string") {
+      if (!(await mine(body.save))) return no(404, "That machine isn't running, or isn't yours.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.save, wallet]);
+      if (!m) return no(404, "That machine isn't running.");
+      if (!m.akash || process.env.LAUNCH_MODE !== "live") return no(400, "Only a real running machine can save files.");
+      const recent = await sql(`SELECT count(*)::int AS n FROM saves WHERE wallet = $1 AND created_at > now() - interval '1 hour'`, [wallet]);
+      if (recent[0].n >= 10) return no(429, "That's a lot of saves in one hour. Try again a little later.");
+      try {
+        const r = await saveFolder(sql, { id: m.id, wallet, akash: m.akash as AkashState }, String(body.folder || SAVE_FOLDER[m.setup] || "/root").trim());
+        return NextResponse.json({ ok: true, ...r, keepDays: KEEP_DAYS });
+      } catch (e) {
+        if (e instanceof SaveError) return no(400, e.message);
+        throw e;
+      }
     }
 
     // POST { share: id } gives a running machine a link that works until it stops.

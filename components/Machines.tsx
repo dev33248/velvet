@@ -113,12 +113,25 @@ const postLink = (m: Machine, seconds: number) =>
 const againLink = (m: Machine) =>
   `/market?gpu=${encodeURIComponent(m.model ?? "")}${m.memoryGb ? `&gb=${m.memoryGb}` : ""}&setup=${encodeURIComponent(m.setup)}&count=${m.count}`;
 
-function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left: number; busy: boolean; onStop: () => void }) {
+function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: number; left: number; busy: boolean; onStop: () => void; canSave?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(m.shareLink ?? "");
   const [sharing, setSharing] = useState("");
   const [limiting, setLimiting] = useState("");
   const [idling, setIdling] = useState("");
+  const [folder, setFolder] = useState(m.saveFolder ?? "/root");
+  const [saving, setSaving] = useState("");
+  async function save() {
+    setSaving("Packing and uploading. Big folders take a minute.");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ save: m.id, folder }) });
+      const d = await r.json().catch(() => ({}));
+      setSaving(r.ok ? "Saved. The link is below and lasts 7 days." : (d.error ?? "That didn't save. Try again."));
+      if (r.ok) window.dispatchEvent(new Event("velvet:refresh"));
+    } catch {
+      setSaving("We couldn't reach the server. Try again.");
+    }
+  }
   // Live GPU stats, read from inside the machine every 30 seconds while this card is open.
   const [gpu, setGpu] = useState<GpuReading | null>(m.gpuStats ?? null);
   useEffect(() => {
@@ -281,6 +294,21 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
           </button>
         </div>
       )}
+      {canSave && (
+        <div className="saverow">
+          <span>Save a folder before it stops</span>
+          <input type="text" maxLength={200} aria-label="Folder to save" value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <button className="pill ghost" disabled={saving.startsWith("Packing")} onClick={save}>
+            {saving.startsWith("Packing") ? "Saving" : "Save files"}
+          </button>
+          {saving && <i>{saving}</i>}
+          {(m.saves ?? []).map((sv) => (
+            <a key={sv.url} className="link" href={sv.url} target="_blank" rel="noreferrer">
+              {sv.folder}, saved {new Date(sv.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+            </a>
+          ))}
+        </div>
+      )}
       <ul className="tips">
         {(shared || sharing) && (
           <li>
@@ -296,7 +324,7 @@ function Running({ m, now, left, busy, onStop }: { m: Machine; now: number; left
         {m.access && !ssh && <li>{m.access}</li>}
         {ssh && <li>Paste that command into a terminal on the computer that holds your key.</li>}
         {m.setup === "jupyter" && <li>First thing to try: open a Terminal in Jupyter and run nvidia-smi to see your card.</li>}
-        <li>Files on the machine are deleted when it stops. Download what you want to keep.</li>
+        <li>{canSave ? "Files on the machine are deleted when it stops. Save a folder above, or download what you want to keep." : "Files on the machine are deleted when it stops. Download what you want to keep."}</li>
       </ul>
     </article>
   );
@@ -509,7 +537,7 @@ export function Machines() {
         <div className="mcards">
           {live.map((m) =>
             m.status === "running" ? (
-              <Running key={m.id} m={m} now={now} left={left} busy={busy} onStop={() => stopMachine(m.id)} />
+              <Running key={m.id} m={m} now={now} left={left} busy={busy} canSave={acct?.canSave} onStop={() => stopMachine(m.id)} />
             ) : (
               <Starting key={m.id} m={m} now={now} busy={busy} onStop={() => stopMachine(m.id)} />
             ),
@@ -593,6 +621,11 @@ export function Machines() {
                   </div>
                   <em className={charged ? "done" : "off"}>{charged ? "Finished" : "Cancelled, not charged"}</em>
                   <span className="pastact">
+                    {(m.saves ?? []).slice(0, 2).map((sv) => (
+                      <a key={sv.url} className="link" href={sv.url} target="_blank" rel="noreferrer">
+                        Saved files
+                      </a>
+                    ))}
                     {m.model && (
                       <a className="link" href={againLink(m)}>
                         Rent again
