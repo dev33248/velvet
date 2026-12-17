@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canLaunch, gpuStats, type AkashState } from "@/lib/akash";
+import { canLaunch, gpuStats, leaseExec, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
@@ -7,7 +7,7 @@ import { fetchOffers, markup } from "@/lib/prices";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
 import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
-import { accessStatus, isAbliterated } from "@/lib/access";
+import { accessStatus, isAbliterated, isAdmin } from "@/lib/access";
 import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
@@ -24,6 +24,9 @@ export const maxDuration = 60;
 // allowance, on machines it started. Every machine it starts gets a stop time.
 // POST { advance: id } moves a starting machine forward and reports on it.
 // POST { stop: id } stops one.
+const DIAG =
+  'env | grep -iE "nvidia|cuda|ollama|LD_LIB"; echo ---; nvidia-smi -L; echo ---; ls /usr/lib/ollama /usr/local/lib/ollama 2>&1 | head -40; echo ---; ls /usr/lib/x86_64-linux-gnu | grep -iE "nvidia|cuda" | head -20; echo ---; ollama --version; ollama ps; echo ---; OLLAMA_HOST=127.0.0.1:11999 OLLAMA_DEBUG=1 timeout 12 ollama serve 2>&1 | grep -iE "gpu|cuda|compute|nvidia|error|library" | cut -c1-400 | head -40';
+
 export async function POST(req: Request) {
   return guard(async () => {
     const who = await caller(req, db);
@@ -86,6 +89,16 @@ export async function POST(req: Request) {
       const next = { ...st, spec: { ...st.spec, maxUsdPerHour: st.cheapestUsd * 1.001 } };
       await sql(`UPDATE machines SET rate_micro_per_hour = $2, akash = $3::jsonb WHERE id = $1 AND status = 'starting'`, [m.id, toMicro(newRate), JSON.stringify(next)]);
       return NextResponse.json({ ok: true, usdPerHour: newRate });
+    }
+
+    // POST { diag: id } is for an admin checking their own running machine: one
+    // fixed command that reports whether the model runner can see the GPU.
+    if (typeof body.diag === "string") {
+      if (!isAdmin(wallet)) return no(403, "Admins only.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.diag, wallet]);
+      if (!m?.akash) return no(404, "That machine isn't running.");
+      const r = await leaseExec(m.akash as AkashState, ["sh", "-c", DIAG], 25000);
+      return NextResponse.json({ code: r.code, out: r.out.slice(-6000), err: r.err.slice(-3000) });
     }
 
     // POST { stats: id } reads the GPU on a running machine: use, memory and
