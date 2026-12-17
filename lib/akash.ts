@@ -425,3 +425,28 @@ export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
   if (!rows.length) return null;
   return { use: Math.max(...rows.map((x) => x[0])), memUsedMb: rows.reduce((n, x) => n + x[1], 0), memTotalMb: rows.reduce((n, x) => n + x[2], 0), tempC: Math.max(...rows.map((x) => x[3])) };
 }
+
+// ACT pays for rentals, but it can't be sent between wallets: it's minted by
+// burning AKT from the same wallet. So Velvet keeps its own ACT topped up: when
+// ACT is under ACT_LOW, it burns spare AKT for more, always keeping AKT_KEEP AKT
+// back for transaction fees. New ACT shows up at the chain's next epoch.
+const ACT_LOW = Number(process.env.AKASH_ACT_LOW) || 15;
+const AKT_KEEP = Number(process.env.AKASH_AKT_KEEP) || 20;
+const MINT_MAX_AKT = 100; // the most burned in one go
+export async function walletState(): Promise<{ act: number; akt: number }> {
+  const { sdk, owner } = await client();
+  const [a, k] = await Promise.all([
+    sdk.cosmos.bank.v1beta1.getBalance({ address: owner, denom: ACT_DENOM }),
+    sdk.cosmos.bank.v1beta1.getBalance({ address: owner, denom: "uakt" }),
+  ]);
+  return { act: Number(a.balance?.amount ?? "0") / 1e6, akt: Number(k.balance?.amount ?? "0") / 1e6 };
+}
+export async function topUpAct(): Promise<{ act: number; akt: number; burnedAkt: number }> {
+  const w = await walletState();
+  if (w.act >= ACT_LOW) return { ...w, burnedAkt: 0 };
+  const burn = Math.min(MINT_MAX_AKT, Math.floor((w.akt - AKT_KEEP) * 100) / 100);
+  if (burn < 1) return { ...w, burnedAkt: 0 };
+  const { sdk, owner } = await client();
+  await sdk.akash.bme.v1.mintACT({ owner, to: owner, coinsToBurn: { denom: "uakt", amount: String(Math.round(burn * 1e6)) } });
+  return { ...w, burnedAkt: burn };
+}
