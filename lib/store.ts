@@ -93,6 +93,10 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_since timestamptz`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_use int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_checked_at timestamptz`,
+  // How far a chat machine's model download has got.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS model_ready boolean`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS model_bytes bigint`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS model_checked_at timestamptz`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_mem_used int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_mem_total int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS gpu_temp int`,
@@ -304,7 +308,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
             coalesce((SELECT json_agg(json_build_object('url', s.url, 'folder', s.folder, 'at', s.created_at) ORDER BY s.created_at DESC) FROM saves s WHERE s.machine_id = m.id AND s.created_at > now() - interval '7 days'), '[]') AS saves,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,

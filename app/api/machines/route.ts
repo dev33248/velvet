@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canLaunch, driverVersion, gpuStats, leaseExec, MIN_DRIVER, type AkashState } from "@/lib/akash";
+import { canLaunch, driverVersion, gpuStats, leaseExec, MIN_DRIVER, modelProgress, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
@@ -102,6 +102,28 @@ export async function POST(req: Request) {
       const provider = (m.akash as AkashState).provider;
       if (drv != null && drv < MIN_DRIVER && provider) await sql(`INSERT INTO avoid (provider, reason) VALUES ($1, $2) ON CONFLICT (provider) DO UPDATE SET at = now(), reason = $2`, [provider, `driver ${drv}`]);
       return NextResponse.json({ driver: drv, provider, code: r.code, out: r.out.slice(-6000), err: r.err.slice(-3000) });
+    }
+
+    // POST { progress: id } reads how far a chat machine's model download has
+    // got. A reading less than 8 seconds old is returned as it is, and once the
+    // model is ready the machine isn't asked again.
+    if (typeof body.progress === "string") {
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.progress, wallet]);
+      if (!m) return no(404, "That machine isn't running, or isn't yours.");
+      const hf = (m.akash as AkashState | null)?.spec?.hf;
+      if (hf?.mode !== "chat") return no(400, "That machine has no model download.");
+      const fresh = m.model_ready || (m.model_checked_at && Date.now() - new Date(m.model_checked_at).getTime() < 8000);
+      let ready = !!m.model_ready;
+      let bytes = m.model_bytes != null ? Number(m.model_bytes) : null;
+      if (!fresh && process.env.LAUNCH_MODE === "live") {
+        const p = await modelProgress(m.akash as AkashState).catch(() => null);
+        if (p) {
+          ready = p.ready;
+          bytes = p.bytes;
+          await sql(`UPDATE machines SET model_checked_at = now(), model_ready = $2, model_bytes = $3 WHERE id = $1`, [m.id, ready, bytes]);
+        } else await sql(`UPDATE machines SET model_checked_at = now() WHERE id = $1`, [m.id]);
+      }
+      return NextResponse.json({ ok: true, ready, gotGb: bytes != null ? bytes / 1e9 : null, sizeGb: hf.sizeGb ?? null });
     }
 
     // POST { stats: id } reads the GPU on a running machine: use, memory and

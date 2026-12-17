@@ -440,6 +440,15 @@ export async function driverVersion(state: AkashState): Promise<number | null> {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
+// How far a chat machine's model download has got: whether Ollama lists the
+// model yet, and how many bytes are on disk so far.
+export async function modelProgress(state: AkashState): Promise<{ ready: boolean; bytes: number } | null> {
+  const r = await leaseExec(state, ["sh", "-c", 'ollama list 2>/dev/null | grep -c "hf.co/"; du -sb "${OLLAMA_MODELS:-$HOME/.ollama/models}" 2>/dev/null | cut -f1']);
+  const [n, b] = r.out.trim().split("\n").map((x) => parseInt(x.trim(), 10));
+  if (!Number.isFinite(n)) return null;
+  return { ready: n > 0, bytes: Number.isFinite(b) ? b : 0 };
+}
+
 export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
   const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]);
   if (r.code !== 0 && !r.out) return null;

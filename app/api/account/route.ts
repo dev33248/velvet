@@ -64,6 +64,8 @@ export async function GET(req: Request) {
         saveFolder: SAVE_FOLDER[m.setup] ?? "/root",
         saves: (typeof m.saves === "string" ? JSON.parse(m.saves) : m.saves) ?? [],
         hfModel: m.hf ? { repo: m.hf.repo, mode: m.hf.mode } : null,
+        // A chat machine is up before its model is: how far the download has got.
+        modelLoad: m.status === "running" && m.hf?.mode === "chat" ? { ready: !!m.model_ready, gotGb: m.model_bytes != null ? Number(m.model_bytes) / 1e9 : null, sizeGb: m.hf.sizeGb ?? null } : null,
       })),
     });
   });

@@ -145,6 +145,22 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
     const t = setInterval(read, 30_000);
     return () => ((on = false), clearInterval(t));
   }, [m.id]);
+  // A chat machine is up before its model is. Until the model is ready, ask
+  // every 10 seconds how far the download has got.
+  const [load, setLoad] = useState(m.modelLoad ?? null);
+  useEffect(() => {
+    if (!m.modelLoad || m.modelLoad.ready) return;
+    let on = true;
+    let t: ReturnType<typeof setTimeout>;
+    const read = async () => {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ progress: m.id }) }).then((x) => x.json()).catch(() => null);
+      if (!on) return;
+      if (r?.ok) setLoad({ ready: r.ready, gotGb: r.gotGb, sizeGb: r.sizeGb });
+      if (!r?.ready) t = setTimeout(read, 10_000);
+    };
+    void read();
+    return () => ((on = false), clearTimeout(t));
+  }, [m.id, m.modelLoad?.ready]);
   async function setIdle(minutes: number | null) {
     setIdling("Saving.");
     try {
@@ -212,6 +228,24 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
           <span>of credit left at this rate</span>
         </div>
       </div>
+      {load && !load.ready && (
+        <div className="modelload" role="status">
+          <b>
+            Downloading {setupName(m)}
+            {load.gotGb != null && load.sizeGb ? `: ${Math.min(load.gotGb, load.sizeGb).toFixed(1)} of ${load.sizeGb.toFixed(1)} GB` : load.gotGb ? `: ${load.gotGb.toFixed(1)} GB so far` : ""}
+          </b>
+          <i>
+            <u style={{ width: `${load.gotGb != null && load.sizeGb ? Math.min(100, (load.gotGb / load.sizeGb) * 100) : 4}%` }} />
+          </i>
+          <span>The chat page is open already, but the model can't reply until this finishes. It appears in the model list by itself.</span>
+        </div>
+      )}
+      {load?.ready && m.modelLoad && !m.modelLoad.ready && (
+        <div className="modelload done" role="status">
+          <b>{setupName(m)} is ready</b>
+          <span>Pick it in the chat page. The first reply takes up to a minute while it loads onto the GPU.</span>
+        </div>
+      )}
       {gpu && (
         <div className="gpustats" aria-label="Live GPU stats">
           <div>
