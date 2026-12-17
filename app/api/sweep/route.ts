@@ -42,10 +42,13 @@ export async function GET() {
     }
     const idle = live && Date.now() < until - 25_000 ? await runIdle(sql, until - 25_000).catch((e) => (console.error("idle failed", e), { checked: 0, stopped: 0 })) : { checked: 0, stopped: 0 };
     stopped += idle.stopped;
-    // Keep enough ACT for new rentals, converted from the wallet's spare AKT.
-    const wallet = live ? await topUpAct().catch((e) => (console.error("act top-up failed", e), null)) : null;
-    if (wallet) await beat(sql, "akash-wallet", JSON.stringify(wallet)).catch(() => {});
     await beat(sql, "sweep").catch(() => {});
+    // Keep enough ACT for new rentals, converted from the wallet's spare AKT.
+    // Runs after billing is recorded, and gives up after 15 seconds so it can never hold billing up.
+    const wallet = live
+      ? await Promise.race([topUpAct(), new Promise<null>((r) => setTimeout(() => r(null), 15_000))]).catch((e) => (console.error("act top-up failed", e), null))
+      : null;
+    if (wallet) await beat(sql, "akash-wallet", JSON.stringify(wallet)).catch(() => {});
     const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
     return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, orders, idle: idle.checked });
