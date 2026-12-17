@@ -257,6 +257,7 @@ export function Market() {
             ))}
             <button onClick={() => openModel("", 24)}>Paste any Hugging Face model</button>
           </div>
+          <p className="modelnote">Works with any public model on Hugging Face, including the 5,000+ abliterated ones. Abliterated models are in early access.</p>
         </div>
 
         <div className="jobs">
