@@ -102,7 +102,13 @@ export interface AkashState {
   at: number; // when the order was placed, ms
   costUsdPerHour?: number; // what the provider charges us
   country?: string; // where the provider is, as a two-letter code, when known
+  bidsSeen?: number; // offers received so far, for diagnosing a start that got none we could take
+  cheapestUsd?: number; // the cheapest offer received, USD an hour for the whole machine
 }
+
+// The order lets providers bid up to this much over what we'll actually pay, so
+// we can see what they're asking. We still only accept offers within maxUsdPerHour.
+const BID_ROOM = 1.4;
 
 export function buildSdl(spec: LaunchSpec): SDLInput {
   const img = IMAGES[spec.setup];
@@ -115,7 +121,7 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
     service = { image: API_IMAGE, args: ["--model", spec.hf.repo, "--served-model-name", spec.hf.repo, "--api-key", spec.secret, "--max-model-len", "8192", "--gpu-memory-utilization", "0.9"], expose: [{ port: 8000, as: 80, to: [{ global: true }] }] };
   else if (img) service = { image: img.image, ...(img.env ? { env: img.env(spec.secret) } : {}), expose: [{ port: img.port, as: 80, to: [{ global: true }] }] };
   else throw new Error(`The ${spec.setup} setup can't be launched yet.`);
-  const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * 1_000_000) / BLOCKS_PER_HOUR));
+  const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * BID_ROOM * 1_000_000) / BLOCKS_PER_HOUR));
   const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model, ...(spec.ramGi ? { ram: `${spec.ramGi}Gi` } : {}) }] } } } } : {};
   return {
     version: "2.0",
@@ -274,8 +280,18 @@ export async function advance(state: AkashState): Promise<Step> {
     // offers from providers we know are there count.
     const places = await providerPlaces().catch(() => null);
     const where = (owner: string) => places?.get(owner)?.country ?? null;
-    const usable = bids.map((b) => b.bid!).filter((b) => !state.spec.region || regionOf(where(b.id!.provider)) === state.spec.region);
-    if (!usable.length) return { state, ready: false, waiting: `Waiting for a provider in ${REGIONS[state.spec.region!]} to offer this GPU.` };
+    const usd = (b: { price?: { amount?: string } }) => (Number(b.price?.amount ?? 0) * BLOCKS_PER_HOUR) / 1_000_000;
+    const inRegion = bids.map((b) => b.bid!).filter((b) => !state.spec.region || regionOf(where(b.id!.provider)) === state.spec.region);
+    const usable = inRegion.filter((b) => usd(b) <= state.spec.maxUsdPerHour);
+    const seen: AkashState = { ...state, bidsSeen: bids.length, ...(inRegion.length ? { cheapestUsd: Math.min(...inRegion.map(usd)) } : {}) };
+    if (!usable.length)
+      return {
+        state: seen,
+        ready: false,
+        waiting: inRegion.length
+          ? "Providers are asking more than usual for this GPU right now. Waiting for one at the listed price."
+          : `Waiting for a provider in ${REGIONS[state.spec.region!]} to offer this GPU.`,
+      };
     const best = usable.sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
     const bidId = best.id!;
     await sdk.akash.market.v1beta5.createLease({ bidId });

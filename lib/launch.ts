@@ -9,7 +9,7 @@ export const MAX_LIVE = 3; // machines one wallet can run at once
 export const MAX_STARTS_PER_HOUR = 10; // stops start-stop loops from burning launch fees
 const START_LIMIT_MS = 12 * 60_000; // a machine that isn't up by then is cancelled
 const CEILING = Math.min(Number(process.env.AKASH_CEILING) || 1.2, 1.24); // how far over the list price we'll pay
-const OFFER_LIMIT_MS = 3 * 60_000; // how long to wait for a provider to offer the GPU
+const OFFER_LIMIT_MS = 5 * 60_000; // how long to wait for a provider to offer the GPU
 const MAX_DEPOSIT_USD = 50; // the most set aside on Akash for one rental
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -88,7 +88,19 @@ export async function step(sql: Sql, id: string): Promise<void> {
       await shut(sql, m);
     };
     if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
-    if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) return void (await fail("No provider offered this GPU just now, so we cancelled the order. You weren't charged. Try again or pick another GPU."));
+    if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) {
+      // Keep what happened, so a start that got no usable offer can be diagnosed.
+      const cap = state.spec.maxUsdPerHour;
+      const detail = state.bidsSeen
+        ? `No usable offer in ${OFFER_LIMIT_MS / 60000} min: ${state.bidsSeen} bids, cheapest ${state.cheapestUsd != null ? `$${state.cheapestUsd.toFixed(3)}/h` : "outside the region"}, our cap $${cap.toFixed(3)}/h, region ${state.spec.region ?? "any"}.`
+        : `No bids at all in ${OFFER_LIMIT_MS / 60000} min. Cap $${cap.toFixed(3)}/h, region ${state.spec.region ?? "any"}.`;
+      await sql(`UPDATE machines SET fail_detail = $2 WHERE id = $1`, [id, detail]).catch(() => {});
+      return void (await fail(
+        state.cheapestUsd != null && state.cheapestUsd > cap
+          ? "Providers wanted more than this GPU's listed price just now, so we cancelled the order. You weren't charged. Try again in a few minutes or pick another GPU."
+          : "No provider offered this GPU just now, so we cancelled the order. You weren't charged. Try again or pick another GPU.",
+      ));
+    }
     // An API model loads its whole weights before it answers, so it gets longer.
     if (Date.now() - state.at > (state.spec.hf?.mode === "api" ? 30 * 60_000 : START_LIMIT_MS)) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
     try {
