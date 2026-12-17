@@ -156,7 +156,7 @@ export async function POST(req: Request) {
     if (!SETUPS[setup] || !Number.isInteger(count) || count < 1 || count > 8) return no(400, "That order doesn't look right.");
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
     // Two setups need something from the customer: an image and port, or a public key.
-    const extra: { custom?: { image: string; port: number }; sshKey?: string; hf?: { repo: string; tag: string | null; mode: ModelMode } } = {};
+    const extra: { custom?: { image: string; port: number }; sshKey?: string; hf?: { repo: string; tag: string | null; mode: ModelMode; sizeGb: number } } = {};
     if (setup === "custom") {
       const image = String(body.image ?? "").trim();
       const port = Number(body.port);
@@ -184,7 +184,7 @@ export async function POST(req: Request) {
       if (isAbliterated(repo) && (await accessStatus(sql, wallet)) !== "approved") return no(403, "Abliterated models are in early access. Request access on the marketplace at velvet.computer/market.");
       try {
         const p = planModel(repo, await readModel(repo), mode, offer.memoryGb, count);
-        extra.hf = { repo: p.repo, tag: p.tag, mode };
+        extra.hf = { repo: p.repo, tag: p.tag, mode, sizeGb: p.downloadGb };
       } catch (e) {
         if (e instanceof ModelError) return no(400, e.message);
         throw e;

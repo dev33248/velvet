@@ -91,7 +91,7 @@ export interface LaunchSpec {
   custom?: { image: string; port: number }; // the customer's own image
   sshKey?: string; // the customer's public key, for the SSH setup
   region?: RegionId; // only take an offer from a provider in this region
-  hf?: { repo: string; tag: string | null; mode: "chat" | "api" }; // for the Hugging Face setup
+  hf?: { repo: string; tag: string | null; mode: "chat" | "api"; sizeGb?: number }; // for the Hugging Face setup
 }
 export interface AkashState {
   spec: LaunchSpec;
@@ -135,8 +135,10 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
         app: {
           resources: {
             cpu: { units: spec.model ? 4 * spec.count : 1 },
-            memory: { size: spec.model ? `${16 * spec.count}Gi` : "2Gi" },
-            storage: [{ size: spec.model ? "60Gi" : "10Gi" }],
+            // A model is read through RAM on its way to the GPU, so a model machine gets
+            // RAM and disk to match the model, or it runs out of memory while loading.
+            memory: { size: spec.model ? `${Math.max(16 * spec.count, spec.hf?.sizeGb ? Math.ceil(spec.hf.sizeGb * 1.5 + 8) : 0)}Gi` : "2Gi" },
+            storage: [{ size: spec.model ? `${Math.max(60, spec.hf?.sizeGb ? Math.ceil(spec.hf.sizeGb * 1.5 + 30) : 0)}Gi` : "10Gi" }],
             ...gpu,
           },
         },
