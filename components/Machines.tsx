@@ -12,6 +12,33 @@ const TOPUPS = [1, 5, 10, 25, 50];
 const setupName = (m: Machine) => (m.hfModel ? `${m.hfModel.repo.split("/")[1].replace(/-GGUF$/i, "")}${m.hfModel.mode === "api" ? " as an API" : ""}` : (SETUPS[m.setup as SetupId]?.name ?? m.setup));
 const title = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
 
+// Numbers that are counting are drawn as lit clock digits, like the sets on the home page.
+const SEGS: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg" };
+function Seg({ text, color }: { text: string; color: string }) {
+  const H = 100, W = 56, T = 14, g = 1, vh = (H - 3 * T) / 2;
+  const out: JSX.Element[] = [];
+  let x = 0;
+  const bar = (k: string, X: number, Y: number, w: number, h: number, on: boolean) => <rect key={k} x={X} y={Y} width={w} height={h} rx={Math.min(w, h) * 0.3} fill={on ? color : "rgba(255,255,255,.07)"} />;
+  [...text].forEach((ch, i) => {
+    if (ch === "$") { out.push(<text key={i} x={x} y={H * 0.86} fontSize={H * 0.86} fontWeight={600} fill={color}>$</text>); x += H * 0.6; return; }
+    if (ch === ".") { out.push(<circle key={i} cx={x + T * 0.6} cy={H - T * 0.6} r={T * 0.6} fill={color} />); x += T * 2; return; }
+    if (ch === ":") { out.push(<circle key={`${i}a`} cx={x + T * 0.6} cy={H * 0.32} r={T * 0.58} fill={color} />, <circle key={`${i}b`} cx={x + T * 0.6} cy={H * 0.68} r={T * 0.58} fill={color} />); x += T * 2; return; }
+    const on = SEGS[ch] ?? "";
+    out.push(
+      bar(`${i}a`, x + T + g, 0, W - 2 * T - 2 * g, T, on.includes("a")), bar(`${i}g`, x + T + g, (H - T) / 2, W - 2 * T - 2 * g, T, on.includes("g")), bar(`${i}d`, x + T + g, H - T, W - 2 * T - 2 * g, T, on.includes("d")),
+      bar(`${i}f`, x, T + g, T, vh - 2 * g, on.includes("f")), bar(`${i}b`, x + W - T, T + g, T, vh - 2 * g, on.includes("b")),
+      bar(`${i}e`, x, 2 * T + vh + g, T, vh - 2 * g, on.includes("e")), bar(`${i}c`, x + W - T, 2 * T + vh + g, T, vh - 2 * g, on.includes("c")),
+    );
+    x += W + T * 0.9;
+  });
+  x -= T * 0.9;
+  return (
+    <svg className="segd" viewBox={`0 0 ${x} ${H}`} role="img" aria-label={text} style={{ filter: `drop-shadow(0 0 7px ${color}66)` }}>
+      {out}
+    </svg>
+  );
+}
+
 function clock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
   const p = (n: number) => String(n).padStart(2, "0");
@@ -216,11 +243,11 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
       </header>
       <div className="meter3">
         <div>
-          <b>{clock(ran)}</b>
+          <Seg text={clock(ran)} color="#ffffff" />
           <span>running</span>
         </div>
         <div>
-          <b className="cost">${spent.toFixed(4)}</b>
+          <Seg text={`$${spent.toFixed(4)}`} color="#e6e619" />
           <span>charged so far at ${m.usdPerHour.toFixed(2)} an hour</span>
         </div>
         <div>

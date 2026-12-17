@@ -261,7 +261,7 @@ export function Market() {
         </div>
 
         <div className="jobs">
-          <span>What do you want to run?</span>
+          <span>What are you running?</span>
           <div>
             {JOBS.map((j) => (
               <button key={j.id} aria-pressed={job === j.id} onClick={() => setJob(job === j.id ? "" : j.id)}>
@@ -353,6 +353,7 @@ export function Market() {
           <ul className="rows">
             {shown.map(({ o, est }, i) => (
               <li key={`${o.model}-${o.memoryGb}`} className={(job || sized) && i === 0 ? "best" : undefined}>
+                <i className="tvset" aria-hidden="true" />
                 <div>
                   <h3>
                     {o.name}

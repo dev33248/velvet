@@ -502,3 +502,18 @@ html { background: #060608; }
 .ap.dk input, .ap.dk select, .ap.dk textarea, .veil input, .veil select, .veil textarea { color: #fff; }
 .ap.dk .lang select option, .lp.dk .lang select option { color: #0b0b10; }
 .ap.dk .mcard .steps li.done, .ap.dk .mcard .steps li.now { color: #fff; }
+
+/* Little sets on the GPU rows, lit numbers and the colour strip on a running machine */
+.ap.dk .rows li .tvset { flex: none; width: 104px; height: 74px; border-radius: 12px; position: relative; overflow: hidden; box-shadow: 0 0 0 4px #050507, 0 0 0 5px rgba(255, 255, 255, 0.14), 0 0 26px rgba(120, 120, 255, 0.2);
+  background: linear-gradient(90deg, #2222d6 0 14.286%, #141414 0 28.571%, #e619d2 0 42.857%, #141414 0 57.143%, #19e0e6 0 71.429%, #141414 0 85.714%, #c9c9c9 0) bottom / 100% 24% no-repeat, linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0) top / 100% 76% no-repeat; }
+.ap.dk .rows li .tvset::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 2px, transparent 2px 4px), radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.5)); }
+.ap.dk .rows.skel li .tvset { display: none; }
+.ap.dk .mcard.run { position: relative; overflow: hidden; }
+.ap.dk .mcard.run::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0); }
+.ap.dk .meter3 .segd { display: block; height: 46px; max-width: 100%; overflow: visible; }
+.ap.dk .modelload u { background: linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0); }
+@media (max-width: 640px) { .ap.dk .rows li .tvset { display: none; } .ap.dk .meter3 .segd { height: 30px; } .ap.dk .meter3 > div:first-child .segd { height: 38px; } }
+@media (min-width: 641px) { .ap.dk .rows:not(.skel) li { grid-template-columns: auto 1fr auto 150px auto; gap: 22px; } }
+.ap.dk .lowbar { background: rgba(230, 230, 25, 0.1); border: 1px solid rgba(230, 230, 25, 0.35); color: #fff; }
+.ap.dk .lowbar .pill.ghost { color: #fff; }
+.ap.dk .lowbar .pill:hover { background: #fff; color: #0b0b10; border-color: #fff; }

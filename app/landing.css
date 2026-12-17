@@ -495,3 +495,7 @@
 .lp.dk .v-row.on, .lp.dk .v-row.on b { color: #0b0b10; }
 .lp.dk .lp-board b i { background: #3a3a44; }
 .lp.dk .err { color: #ff8a8a; }
+
+.lp.dk .lp-hero-top h1 { white-space: normal; font-weight: 600; font-size: clamp(60px, 8.4cqw, 190px); line-height: 0.97; }
+.lp.dk .lp-how li:not(.on) .vig { opacity: 0.75; }
+@media (max-width: 760px) { .lp.dk .lp-hero { padding-top: calc(52vh + 60px); } .lp-wall { height: calc(62vh + 80px); } .lp.dk .lp-hero-top h1 { font-size: clamp(54px, 15vw, 90px); } }

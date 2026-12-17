@@ -37,7 +37,10 @@ export default function Home() {
           <div className="lp-hero-top">
             <h1>
               <span>
-                <b>GPUs by the second.</b>
+                <b>GPUs by</b>
+              </span>
+              <span>
+                <b>the second.</b>
               </span>
             </h1>
             <div className="lp-hero-side">
