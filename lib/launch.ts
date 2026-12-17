@@ -54,6 +54,9 @@ export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUs
     await setAkash(sql, m.id, state, "Order placed. Waiting for a provider to offer this GPU.");
   } catch (e) {
     console.error("launch failed", m.id, e);
+    // Keep the real reason, cleaned of long hex strings, so a failed start can be diagnosed from the status page.
+    const detail = `${(e as Error)?.name ?? "Error"}: ${String((e as Error)?.message ?? e)}`.replace(/[0-9a-fA-F]{40,}/g, "[hex]").replace(/\s+/g, " ").slice(0, 400);
+    await sql(`UPDATE machines SET fail_detail = $2 WHERE id = $1`, [m.id, detail]).catch(() => {});
     await markFailed(sql, m.id, new Date(), e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged.");
     throw e;
   }

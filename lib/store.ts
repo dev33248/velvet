@@ -102,6 +102,8 @@ export const SCHEMA = [
   // Early access to abliterated models: who asked, and what an admin decided.
   `CREATE TABLE IF NOT EXISTS early_access (wallet text PRIMARY KEY, contact text NOT NULL, reason text NOT NULL,
      status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','approved','declined')), created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz)`,
+  // Why a start failed, in the system's own words, for fixing it. Never shown to customers.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS fail_detail text`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
