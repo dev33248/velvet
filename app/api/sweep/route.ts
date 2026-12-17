@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { runAlerts } from "@/lib/alerts";
 import { runOrders } from "@/lib/orders";
 import { runIdle } from "@/lib/idle";
-import { topUpAct } from "@/lib/akash";
+import { topUpAct, walletState } from "@/lib/akash";
 import { gone, halt, settle, shut, step } from "@/lib/launch";
 import { db, guard } from "@/lib/server";
 import { liveMachines, startingMachines, toUsd, unclosedMachines, beat } from "@/lib/store";
@@ -45,10 +45,16 @@ export async function GET() {
     await beat(sql, "sweep").catch(() => {});
     // Keep enough ACT for new rentals, converted from the wallet's spare AKT.
     // Runs after billing is recorded, and gives up after 15 seconds so it can never hold billing up.
-    const wallet = live
-      ? await Promise.race([topUpAct(), new Promise<null>((r) => setTimeout(() => r(null), 15_000))]).catch((e) => (console.error("act top-up failed", e), null))
-      : null;
-    if (wallet) await beat(sql, "akash-wallet", JSON.stringify(wallet)).catch(() => {});
+    if (live) {
+      const limit = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("timed out after 15 s")), 15_000))]);
+      const w = await limit(walletState()).catch((e) => (beat(sql, "akash-wallet-error", `balance: ${String(e?.message ?? e).slice(0, 300)}`).catch(() => {}), null));
+      if (w) {
+        let note = "ok";
+        const r = await limit(topUpAct()).catch((e) => ((note = `mint: ${String(e?.message ?? e).slice(0, 300)}`), null));
+        await beat(sql, "akash-wallet", JSON.stringify(r ?? { ...w, burnedAkt: 0 })).catch(() => {});
+        await beat(sql, "akash-wallet-error", note).catch(() => {});
+      }
+    }
     const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
     return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, orders, idle: idle.checked });
