@@ -104,11 +104,15 @@ export async function step(sql: Sql, id: string): Promise<void> {
     // An API model loads its whole weights before it answers, so it gets longer.
     if (Date.now() - state.at > (state.spec.hf?.mode === "api" ? 30 * 60_000 : START_LIMIT_MS)) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
     try {
-      const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state)) : await advance(state);
+      const prefer =
+        state.stage === "deployed" ? (await sql(`SELECT provider FROM warm WHERE setup = $1 AND at > now() - interval '3 days'`, [state.spec.setup]).catch(() => [])).map((r) => r.provider as string) : [];
+      const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state, prefer)) : await advance(state);
       if (!r.ready) return void (await setAkash(sql, id, r.state, r.waiting));
       await setAkash(sql, id, r.state);
       // If the customer stopped it while it was loading, don't leave it rented.
       if (!(await markRunning(sql, id, new Date(), r.url, state.dseq, r.access))) await shut(sql, m);
+      else if (r.state.provider && state.spec.setup !== "custom" && state.spec.setup !== "model")
+        await sql(`INSERT INTO warm (provider, setup) VALUES ($1, $2) ON CONFLICT (provider, setup) DO UPDATE SET at = now()`, [r.state.provider, state.spec.setup]).catch(() => {});
     } catch (e) {
       console.error("advance failed", id, e);
       // A provider that accepted the order and then refused the setup won't recover.

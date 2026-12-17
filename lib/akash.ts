@@ -261,7 +261,9 @@ function answers(host: string, port: number): Promise<boolean> {
 }
 
 // Moves a launch forward by one step. Call it every few seconds until ready.
-export async function advance(state: AkashState): Promise<Step> {
+// prefer: providers that ran this setup recently. Their copy of the image is
+// probably still there, so the machine loads in seconds instead of minutes.
+export async function advance(state: AkashState, prefer: string[] = []): Promise<Step> {
   const { sdk, owner, wallet } = await client();
   const dseq = BigInt(state.dseq);
 
@@ -292,7 +294,10 @@ export async function advance(state: AkashState): Promise<Step> {
           ? "Providers are asking more than usual for this GPU right now. Waiting for one at the listed price."
           : `Waiting for a provider in ${REGIONS[state.spec.region!]} to offer this GPU.`,
       };
-    const best = usable.sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0))[0];
+    usable.sort((a, b) => Number(a.price?.amount ?? 0) - Number(b.price?.amount ?? 0));
+    // A warm provider wins if it's within 15% of the cheapest offer.
+    const warm = usable.find((b) => prefer.includes(b.id!.provider) && usd(b) <= usd(usable[0]) * 1.15);
+    const best = warm ?? usable[0];
     const bidId = best.id!;
     await sdk.akash.market.v1beta5.createLease({ bidId });
     const { provider } = await sdk.akash.provider.v1beta4.getProvider({ owner: bidId.provider });

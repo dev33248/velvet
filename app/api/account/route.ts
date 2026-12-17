@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { caller, keyView, usage } from "@/lib/allowances";
 import { countryName } from "@/lib/places";
+import { markup } from "@/lib/prices";
 import { SAVE_FOLDER, savesReady } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { settle } from "@/lib/launch";
@@ -49,6 +50,11 @@ export async function GET(req: Request) {
         capAt: m.status === "running" ? (capAt(m)?.toISOString() ?? null) : null,
         spentUsd: toUsd(m.spent_micro),
         location: m.country ? countryName(m.country) : null,
+        // Where a starting machine is: ordered (waiting for a provider) or loading (provider found).
+        stage: m.status === "starting" ? (m.stage === "leased" ? "loading" : "ordered") : null,
+        orderedAt: m.status === "starting" && m.ordered_at ? new Date(Number(m.ordered_at)).toISOString() : null,
+        // When providers only offer above the listed price: what the customer would pay to take the cheapest offer.
+        askUsdPerHour: m.status === "starting" && m.stage !== "leased" && m.cheapest_usd != null && m.cap_usd != null && m.cheapest_usd > m.cap_usd ? Math.ceil(m.cheapest_usd * markup() * 100) / 100 : null,
         byAgent: !!m.allowance_id,
         idleMinutes: m.idle_minutes ?? null,
         // How long the GPU has sat idle so far, in seconds, when idle stop is on.

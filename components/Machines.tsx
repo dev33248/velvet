@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SETUPS, type SetupId } from "@/lib/catalog";
+import { SETUP_ETA, SETUPS, type SetupId } from "@/lib/catalog";
 import { Orders } from "./Orders";
 import { Allowances } from "./Allowances";
 import { EarlyAccess } from "./EarlyAccess";
@@ -332,7 +332,34 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
 }
 
 function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boolean; onStop: () => void }) {
-  const [since] = useState(() => Date.now());
+  const [mounted] = useState(() => Date.now());
+  const since = m.orderedAt ? new Date(m.orderedAt).getTime() : mounted;
+  const waited = Math.max(0, (now - since) / 1000);
+  const eta = SETUP_ETA[m.setup as SetupId];
+  const loading = m.stage === "loading";
+  const [accepting, setAccepting] = useState("");
+  const [alt, setAlt] = useState<{ model: string; name: string; memoryGb: number; usdPerHour: number } | null>(null);
+  // A card that gets no offer for a while: suggest one that's free now.
+  useEffect(() => {
+    if (loading || m.askUsdPerHour || waited < 100 || alt) return;
+    fetch("/api/prices").then((r) => r.json()).then((d) => {
+      const pick = (d.offers ?? []).filter((o: { model: string; available: number; memoryGb: number }) => o.model !== m.model && o.available > 0 && o.memoryGb >= (m.memoryGb ?? 0)).sort((a: { usdPerHour: number }, b: { usdPerHour: number }) => a.usdPerHour - b.usdPerHour)[0];
+      if (pick) setAlt(pick);
+    }).catch(() => {});
+  }, [loading, m.askUsdPerHour, waited > 100]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function accept() {
+    setAccepting("Taking that offer.");
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ acceptPrice: m.id }) }).catch(() => null);
+    const d = await r?.json().catch(() => ({}));
+    setAccepting(r?.ok ? `Done. It starts at $${d.usdPerHour.toFixed(2)} an hour.` : (d?.error ?? "That didn't work. Try again."));
+    if (r?.ok) window.dispatchEvent(new Event("velvet:refresh"));
+  }
+  const steps = [
+    { label: "Order placed", done: true },
+    { label: loading ? `Provider found${m.location ? ` in ${m.location}` : ""}` : "Finding a provider", done: loading, now: !loading },
+    { label: `Loading ${setupName(m)}, usually ${eta?.text ?? "a few minutes"}`, done: false, now: loading },
+    { label: "Ready", done: false },
+  ];
   return (
     <article className="mcard wait">
       <header>
@@ -344,11 +371,36 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
         </div>
         <em className="off">Starting up</em>
       </header>
-      <p className="mnote">
-        <i className="spin" /> {m.note ?? "Placing your order."}
-      </p>
+      <ol className="steps">
+        {steps.map((s) => (
+          <li key={s.label} className={s.done ? "done" : s.now ? "now" : ""}>
+            <i>{s.done ? "✓" : s.now ? <span className="spin" /> : ""}</i>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      {m.askUsdPerHour ? (
+        <div className="nudge">
+          <span>
+            Providers want ${m.askUsdPerHour.toFixed(2)} an hour for this right now, a bit over the listed ${m.usdPerHour.toFixed(2)}. Take it, or keep waiting for one at the listed price.
+          </span>
+          <button className="pill" disabled={!!accepting && accepting.startsWith("Taking")} onClick={accept}>
+            Rent at ${m.askUsdPerHour.toFixed(2)}
+          </button>
+          {accepting && <i>{accepting}</i>}
+        </div>
+      ) : alt ? (
+        <div className="nudge">
+          <span>
+            No {title(m)} offers yet. {alt.name} is free right now at ${alt.usdPerHour.toFixed(2)} an hour.
+          </span>
+          <a className="pill" href={`/market?gpu=${encodeURIComponent(alt.model)}&gb=${alt.memoryGb}&setup=${encodeURIComponent(m.setup)}&count=${m.count}`} onClick={onStop}>
+            Switch to {alt.name}
+          </a>
+        </div>
+      ) : null}
       <div className="use">
-        <span className="quiet">Waiting {span((now - since) / 1000)}. You aren't charged until it's up.</span>
+        <span className="quiet">Waiting {span(waited)}. You aren't charged until it's up.</span>
         <button className="stop" disabled={busy} onClick={onStop}>
           Cancel
         </button>

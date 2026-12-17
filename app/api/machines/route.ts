@@ -3,7 +3,7 @@ import { canLaunch, gpuStats, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
-import { fetchOffers } from "@/lib/prices";
+import { fetchOffers, markup } from "@/lib/prices";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
 import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
@@ -71,6 +71,21 @@ export async function POST(req: Request) {
       if (!(await mine(body.idle))) return no(404, "That machine isn't running, or isn't yours.");
       const r = await sql(`UPDATE machines SET idle_minutes = $3, idle_since = NULL WHERE id = $1 AND wallet = $2 AND status IN ('starting','running') RETURNING id`, [body.idle, wallet, mins]);
       return r.length ? NextResponse.json({ ok: true, idleMinutes: mins }) : no(404, "That machine isn't running, or isn't yours.");
+    }
+
+    // POST { acceptPrice: id } takes the cheapest offer on a starting machine when
+    // providers only offer above the listed price. The customer pays the new rate,
+    // with the same markup over our cost, from the moment it's up.
+    if (typeof body.acceptPrice === "string") {
+      if (!(await mine(body.acceptPrice))) return no(404, "That machine isn't yours.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'starting'`, [body.acceptPrice, wallet]);
+      const st = m?.akash as AkashState | undefined;
+      if (!m || !st || st.stage !== "deployed" || st.cheapestUsd == null || st.cheapestUsd <= st.spec.maxUsdPerHour) return no(409, "That offer has gone. It may start at the listed price, or try again.");
+      const newRate = Math.ceil(st.cheapestUsd * markup() * 100) / 100;
+      if (key?.max_rate_micro != null && toMicro(newRate) > Number(key.max_rate_micro)) return no(402, "That price is over this key's top rate.");
+      const next = { ...st, spec: { ...st.spec, maxUsdPerHour: st.cheapestUsd * 1.001 } };
+      await sql(`UPDATE machines SET rate_micro_per_hour = $2, akash = $3::jsonb WHERE id = $1 AND status = 'starting'`, [m.id, toMicro(newRate), JSON.stringify(next)]);
+      return NextResponse.json({ ok: true, usdPerHour: newRate });
     }
 
     // POST { stats: id } reads the GPU on a running machine: use, memory and

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { goodFor, ORDER_SETUPS, SETUPS, type SetupId } from "@/lib/catalog";
+import { goodFor, ORDER_SETUPS, SETUP_ETA, SETUPS, type SetupId } from "@/lib/catalog";
 import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
@@ -532,8 +532,13 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [setup, setSetup] = useState<SetupId>(init?.setup ?? "jupyter");
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
-  const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "none");
-  const [idle, setIdle] = useState<number | null>(null);
+  // Safe by default: a 1-hour stop and idle stop at 30 minutes, so nobody burns credit overnight by accident.
+  const [capId, setCapId] = useState(CAPS.some((c) => c.id === init?.capId) ? init!.capId! : "m60");
+  const [busyNow, setBusyNow] = useState(false);
+  useEffect(() => {
+    fetch("/api/capacity").then((r) => r.json()).then((d) => setBusyNow(!!d.busy)).catch(() => {});
+  }, []);
+  const [idle, setIdle] = useState<number | null>(30);
   const [hf, setHf] = useState(init?.hf ?? "");
   const [mode, setMode] = useState<ModelMode>("chat");
   const [fit, setFit] = useState<{ plan?: ModelPlan; error?: string; checking?: boolean }>({});
@@ -664,7 +669,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
           </div>
 
           <p className="fine" style={{ margin: "10px 0 0" }}>
-            {SETUPS[setup].blurb}
+            {SETUPS[setup].blurb} Ready in {SETUP_ETA[setup].text}.
           </p>
           {setup === "custom" && (
             <div className="opts keep" style={{ marginTop: 10 }}>
@@ -756,6 +761,9 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                 ? `It stops itself once it has cost ${money(cap.usd)}, after about ${span(cap.usd / perHour)}.`
                 : "It runs until you stop it or your credit runs out."}
           </p>
+
+          <details className="more">
+            <summary>More options <span>Idle stop {idle ? `after ${idle >= 60 ? "1 hour" : `${idle} min`}` : "off"}, {region === "any" ? "anywhere" : REGIONS[region]}</span></summary>
 
           <h4>Stop it when it sits idle?</h4>
           <div className="opts">
@@ -856,6 +864,8 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </>
           )}
 
+          </details>
+
           <h4>{credit > 0 ? "Add more credit (optional)" : "How much credit to add?"}</h4>
           <div className="opts">
             {BUDGETS.map((b) => (
@@ -874,6 +884,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               You have <b>{money(credit)}</b> of credit{credit > 0 ? `, enough for about ${span(credit / perHour)} on this.` : "."}
             </p>
           )}
+          {busyNow && <p className="err">Velvet is busy right now and can't start new machines. Try again in a few minutes. Nothing will be charged.</p>}
           {(msg || a.note || a.error) && <p className="err">{msg || a.note || a.error}</p>}
           {!a.acct && !a.address ? (
             <button className="btn" onClick={a.connect}>
@@ -885,7 +896,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </button>
           ) : credit > 0 ? (
             <>
-              <button className="btn" disabled={starting || (setup === "model" && !fit.plan) || locked} onClick={start}>
+              <button className="btn" disabled={starting || (setup === "model" && !fit.plan) || locked || busyNow} onClick={start}>
                 {starting ? "Starting" : "Start machine"}
               </button>
               <button className="btn alt" disabled={empty} onClick={() => setPaying(true)}>

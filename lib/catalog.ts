@@ -50,3 +50,15 @@ export const GPU_NAMES: Record<string, string> = {
 // What a customer may send with an order for the setups that need more than a name.
 export const IMAGE_RE = /^[a-z0-9][a-z0-9._/:@-]{0,198}[a-zA-Z0-9]$/;
 export const SSH_KEY_RE = /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]{40,1200}={0,3}( [\w.@+-]{1,80})?$/;
+
+// Roughly how long each setup takes from order to ready, mostly the download.
+// Shown when choosing a setup and while a machine starts.
+export const SETUP_ETA: Record<SetupId, { text: string; minutes: number }> = {
+  desktop: { text: "about 1 minute", minutes: 1.5 },
+  "ubuntu-ssh": { text: "about 1 minute", minutes: 1.5 },
+  "image-gen": { text: "2 to 3 minutes", minutes: 3 },
+  chat: { text: "3 to 4 minutes", minutes: 4 },
+  jupyter: { text: "3 to 5 minutes", minutes: 5 },
+  custom: { text: "depends on your image", minutes: 4 },
+  model: { text: "depends on the model's size", minutes: 6 },
+};
