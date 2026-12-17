@@ -23,13 +23,15 @@ const FAQ = [
 
 export default function Home() {
   return (
-    <main className="lp">
+    <main className="lp dk">
       <Reveal />
       <Header />
 
       <div className="lp-hero">
-        <div className="lp-curtain" aria-hidden="true">
-          <i />
+        <div className="lp-wall" aria-hidden="true">
+          <video autoPlay muted loop playsInline preload="auto" poster="/wall.jpg">
+            <source src="/wall.mp4" type="video/mp4" />
+          </video>
         </div>
         <div className="lp-in lp-hero-in">
           <div className="lp-hero-top">
@@ -50,7 +52,7 @@ export default function Home() {
               </div>
             </div>
           </div>
-          <Readout />
+          <Readout bare />
         </div>
       </div>
 

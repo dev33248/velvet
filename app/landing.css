@@ -459,3 +459,39 @@
 /* The one $VVET contract, on every page. */
 .lp-foot-token { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 14px; }
 .lp-foot-token code { font-size: 13px; color: var(--paper); word-break: break-all; }
+
+
+/* ---------- The dark room: the home page in the look of the films ---------- */
+.lp.dk { --stage: #060608; --raised: #0e0e12; --lift: #17171d; --paper: #ffffff; --mute: #9a9aa6; --rule: rgba(255, 255, 255, 0.12); --hot: #19e0e6; --edge: rgba(255, 255, 255, 0.24); }
+.lp.dk .lp-top { background: rgba(6, 6, 8, 0.6); }
+.lp.dk .lp-brand svg { display: none; }
+.lp.dk .lp-brand::before { content: ""; width: 50px; height: 38px; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 26px rgba(120, 120, 255, 0.4);
+  background:
+    linear-gradient(90deg, #2222d6 0 14.286%, #141414 0 28.571%, #e619d2 0 42.857%, #141414 0 57.143%, #19e0e6 0 71.429%, #141414 0 85.714%, #c9c9c9 0) bottom / 100% 24% no-repeat,
+    linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0) top / 100% 76% no-repeat; }
+.lp.dk .lp-hero { padding-top: calc(66vh + 84px); padding-bottom: 150px; }
+.lp.dk .lp-hero::before { display: none; }
+.lp-wall { position: absolute; top: -80px; left: 0; right: 0; height: calc(78vh + 80px); overflow: hidden; }
+.lp-wall video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; display: block; }
+.lp-wall::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 6, 8, 0.55) 0, rgba(6, 6, 8, 0) 22%, rgba(6, 6, 8, 0) 58%, var(--stage) 96%); }
+.lp.dk .lp-hero-in { position: relative; }
+.lp.dk .lp-read { margin-top: 70px; padding-top: 34px; border-top: 1px solid var(--rule); }
+.lp.dk .lp-read-foot p b { color: #fff; }
+.lp.dk .lp-hero-side p { color: #c9c9d3; }
+.lp.dk .lp-btn { border-color: var(--go); box-shadow: 0 0 44px rgba(230, 230, 25, 0.28); }
+.lp.dk .lp-btn.quiet { border-color: rgba(255, 255, 255, 0.32); color: #fff; box-shadow: none; }
+.lp.dk .lp-picks button[aria-pressed="true"] span { color: #62636e; }
+.lp.dk .lp-band.alt { background: #0b0b10; }
+.lp.dk .lp-how li.on, .lp.dk .lp-yc, .lp.dk .yc-out, .lp.dk .yc-flow > div, .lp.dk .yc-ruler .track, .lp.dk .yc-rate button, .lp.dk .yc-tabs button:hover { border-color: var(--edge); }
+.lp.dk .yc-tabs button, .lp.dk .yc-rate button { color: #fff; }
+.lp.dk .yc-tabs button[aria-pressed="true"] { background: #fff; color: #0b0b10; border-color: #fff; }
+.lp.dk .yc-marks button:hover, .lp.dk .yc-marks button[aria-pressed="true"] { color: #fff; }
+.lp.dk .yc-ruler .track b { background: #fff; color: #0b0b10; }
+.lp.dk .yc-flow .win { background: var(--go); border-color: var(--go); }
+.lp.dk .yc-flow .win span { color: #3a3a10; }
+.lp.dk .yc-flow .win b { color: #0b0b10; }
+.lp.dk .yc-slide input::-webkit-slider-runnable-track { border-color: var(--edge); }
+.lp.dk .yc-slide input::-webkit-slider-thumb { background: #fff; border-color: var(--raised); box-shadow: 0 0 0 1.5px #fff, 0 8px 18px rgba(0, 0, 0, 0.5); }
+.lp.dk .v-row.on, .lp.dk .v-row.on b { color: #0b0b10; }
+.lp.dk .lp-board b i { background: #3a3a44; }
+.lp.dk .err { color: #ff8a8a; }

@@ -410,7 +410,7 @@ function Digit({ ch }: { ch: string }) {
 }
 
 // The hero: the cost of the visitor's own time on the page, in giant digits.
-export function Readout() {
+export function Readout({ bare = false }: { bare?: boolean }) {
   const { offers } = useOffers();
   const [secs, setSecs] = useState(0);
   const [pick, setPick] = useState(0);
@@ -432,13 +432,15 @@ export function Readout() {
 
   return (
     <div className="lp-read">
-      <div className="lp-digits" role="img" aria-label={`$${cost.toFixed(5)}`}>
-        <span className="cur">$</span>
-        {[...text].map((ch, i) => (ch === "." ? <i key={i} className="pt" /> : <Digit key={i} ch={ch} />))}
-      </div>
+      {!bare && (
+        <div className="lp-digits" role="img" aria-label={`$${cost.toFixed(5)}`}>
+          <span className="cur">$</span>
+          {[...text].map((ch, i) => (ch === "." ? <i key={i} className="pt" /> : <Digit key={i} ch={ch} />))}
+        </div>
+      )}
       <div className="lp-read-foot">
         <p>
-          You've been on this page for <b>{clock(secs)}</b>. On {/^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a"} {gpu.name}, that's what it would have cost.
+          You've been on this page for <b>{clock(secs)}</b>. On {/^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a"} {gpu.name}, that's {bare ? <b>${cost.toFixed(4)}</b> : "what it would have cost"}.
         </p>
         <div className="lp-picks" role="group" aria-label="Choose a GPU for the meter">
           {list.map((o, i) => (
