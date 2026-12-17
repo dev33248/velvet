@@ -589,3 +589,8 @@
 .lp-sets span { font-size: inherit; color: inherit; }
 .lp-sets a > span { font-size: 17px; color: var(--mute); }
 .lp-tv .lp-picks { margin-top: -7%; }
+.lp-tv-set { -webkit-mask-image: radial-gradient(ellipse 52% 53% at 52% 49%, #000 64%, transparent 98%); mask-image: radial-gradient(ellipse 52% 53% at 52% 49%, #000 64%, transparent 98%); }
+.lp-tv-scr { padding-top: 16px; }
+.lp.dk .lp-how p { font-size: 20px; }
+.lp-sets a > span { font-size: 19px; }
+.lp.dk .lp-head p { font-size: 21px; }
