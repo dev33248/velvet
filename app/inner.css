@@ -2,7 +2,7 @@
    landing page's look. Pages sit under .ap. Pop-ups carry their own tokens,
    because the wallet picker is drawn at page level, outside .lp. */
 
-html { background: #f3f1ea; }
+html { background: #060608; }
 
 .veil {
   --sans: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -471,3 +471,34 @@ html { background: #f3f1ea; }
   .ap .use .pill, .ap .use button { white-space: nowrap; }
   .ap .use button { padding-left: 14px; padding-right: 14px; font-size: 14px; }
 }
+
+
+/* ---------- The dark room, for every page inside the app ---------- */
+.veil { --stage: #060608; --raised: #0e0e12; --lift: #17171d; --paper: #ffffff; --mute: #9a9aa6; --rule: rgba(255, 255, 255, 0.12); --hot: #19e0e6; --edge: rgba(255, 255, 255, 0.24); background: rgba(0, 0, 0, 0.66); }
+.veil .box { border-color: var(--edge); box-shadow: 0 50px 110px -40px #000; }
+.ap.dk .market::before { opacity: 0.9; }
+.ap.dk .pill, .veil .pill, .veil .btn, .ap.dk .credit button { border-color: var(--go); color: #0b0b10; }
+.ap.dk .pill.ghost, .veil .pill.ghost, .veil .btn.alt { border-color: rgba(255, 255, 255, 0.3); color: #fff; }
+.ap.dk .pill.ghost:hover, .veil .pill.ghost:hover, .veil .btn.alt:hover { color: #0b0b10; }
+.veil .helper .pill.ghost { border-color: var(--edge); }
+.ap.dk .err, .veil .err { color: #ff8a8a; }
+.veil .modal .ok { color: #2ee02e; }
+.ap.dk .credit, .ap.dk .mcard.run { border-color: var(--edge); }
+.ap.dk .mcard.run { box-shadow: 0 40px 110px -60px rgba(90, 90, 255, 0.5); }
+.ap.dk .empty { border-color: rgba(255, 255, 255, 0.25); }
+.ap.dk .mcard em, .ap.dk .rows .fit, .ap.dk .hitline, .ap.dk .past em.done, .ap.dk .past em.wait { color: #0b0b10; }
+.ap.dk .meter3 { background: #000; border: 1px solid var(--edge); }
+.ap.dk .ag-code, .ap.dk .allow-token { background: #000; border: 1px solid var(--rule); color: #e9e7df; }
+.ap.dk .allow-token .pill { background: #fff; color: #0b0b10; border-color: #fff; }
+.ap.dk .allow-token .pill.ghost { background: none; color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.ap.dk .rows.skel h3, .ap.dk .rows.skel span, .ap.dk .rows.skel i { background: linear-gradient(90deg, var(--lift) 25%, #2a2a33 50%, var(--lift) 75%); background-size: 200% 100%; }
+.ap.dk .docs-body p, .ap.dk .docs-body li, .ap.dk .docs-body td { color: #c9c9d3; }
+.ap.dk .capline, .ap.dk .mcard .nudge { background: rgba(230, 230, 25, 0.1); border-color: rgba(230, 230, 25, 0.32); }
+.ap.dk .rows li.best, .veil .versus td.win { background: rgba(230, 230, 25, 0.1); }
+.ap.dk .jobs button i.early, .ap.dk .jobs.models button i.early { background: #fff; color: #0b0b10; }
+.veil .early-box { background: #000; border: 1px solid var(--edge); }
+.veil .order details.more { border-color: var(--rule); }
+.ap.dk .rows em::before, .ap.dk .mcard em, .ap.dk .rows .fit, .ap.dk .hitline, .ap.dk .past em.done, .ap.dk .past em.bad, .ap.dk .past em.wait, .veil .live::before { border-color: transparent; }
+.ap.dk input, .ap.dk select, .ap.dk textarea, .veil input, .veil select, .veil textarea { color: #fff; }
+.ap.dk .lang select option, .lp.dk .lang select option { color: #0b0b10; }
+.ap.dk .mcard .steps li.done, .ap.dk .mcard .steps li.now { color: #fff; }

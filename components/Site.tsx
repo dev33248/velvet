@@ -56,7 +56,7 @@ export function Footer() {
 // The frame for every page that isn't the landing page.
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="lp ap">
+    <main className="lp ap dk">
       <Header />
       <div className="ap-body">{children}</div>
       <Footer />
