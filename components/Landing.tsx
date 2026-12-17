@@ -404,6 +404,46 @@ function Digit({ ch }: { ch: string }) {
   );
 }
 
+// The bottom band of the test card on the home page, used for four live numbers.
+export function ScreenStrip() {
+  const { offers } = useOffers();
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setInterval(() => setSecs((Date.now() - t0) / 1000), still ? 1000 : 200);
+    return () => clearInterval(t);
+  }, []);
+  const live = offers?.length ? offers : null;
+  const gpu = [...(live ?? FALLBACK)].sort((a, b) => a.usdPerHour - b.usdPerHour)[0];
+  const free = live ? live.reduce((n, o) => n + o.available, 0) : null;
+  const an = /^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a";
+  return (
+    <div className="lp-strip">
+      <div>
+        <span>You've been on this page for</span>
+        <b>{clock(secs)}</b>
+      </div>
+      <div>
+        <span>
+          On {an} {gpu.name}, that's
+        </span>
+        <b className="c">${((secs * gpu.usdPerHour) / 3600).toFixed(4)}</b>
+      </div>
+      <div>
+        <span>Cheapest GPU right now</span>
+        <b>
+          ${gpu.usdPerHour.toFixed(2)} <small>an hour</small>
+        </b>
+      </div>
+      <div>
+        <span>{free == null ? "How you're billed" : "Free to rent right now"}</span>
+        <b>{free == null ? "By the second" : `${free} ${free === 1 ? "GPU" : "GPUs"}`}</b>
+      </div>
+    </div>
+  );
+}
+
 // Where the screen of the set in /tv.jpg sits, as fractions of the picture: top left, top right, bottom right, bottom left.
 const TV_QUAD = [[0.13919, 0.16006], [0.73743, 0.1668], [0.73433, 0.75188], [0.14678, 0.7949]];
 const TV_W = 400, TV_H = 300;

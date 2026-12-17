@@ -1,4 +1,4 @@
-import { NowShowing, Reveal, Steps, TvMeter, YieldCalc } from "@/components/Landing";
+import { NowShowing, Reveal, ScreenStrip, Steps, YieldCalc } from "@/components/Landing";
 import { Notify } from "@/components/Notify";
 import { Footer, Header } from "@/components/Site";
 
@@ -28,36 +28,27 @@ export default function Home() {
       <Header />
 
       <div className="lp-hero">
-        <div className="lp-wall" aria-hidden="true">
-          <video autoPlay muted loop playsInline preload="auto" poster="/wall.jpg">
-            <source src="/wall.mp4" type="video/mp4" />
-          </video>
-        </div>
-        <div className="lp-in lp-hero-in">
-          <div className="lp-hero-top">
-            <div className="lp-hero-copy">
-              <h1>
-                <span>
-                  <b>GPUs by</b>
-                </span>
-                <span>
-                  <b>the second.</b>
-                </span>
-              </h1>
-              <div className="lp-hero-side">
-                <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
-                <div className="lp-cta">
-                  <a className="lp-btn" href="/market">
-                    Rent a GPU
-                  </a>
-                  <a className="lp-btn quiet" href="#how">
-                    How it works
-                  </a>
-                </div>
-              </div>
+        <div className="lp-screen">
+          <div className="lp-screen-in">
+            <h1>
+              <span>
+                <b>GPUs by</b>
+              </span>
+              <span>
+                <b>the second.</b>
+              </span>
+            </h1>
+            <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
+            <div className="lp-cta">
+              <a className="lp-btn" href="/market">
+                Rent a GPU
+              </a>
+              <a className="lp-btn quiet" href="#how">
+                How it works
+              </a>
             </div>
-            <TvMeter />
           </div>
+          <ScreenStrip />
         </div>
       </div>
 
