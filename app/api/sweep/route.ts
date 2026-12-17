@@ -44,7 +44,7 @@ export async function GET() {
     stopped += idle.stopped;
     // Keep enough ACT for new rentals, converted from the wallet's spare AKT.
     const wallet = live ? await topUpAct().catch((e) => (console.error("act top-up failed", e), null)) : null;
-    if (wallet) await sql(`INSERT INTO beats (name, at) VALUES ('akash-wallet:' || $1, now()) ON CONFLICT (name) DO UPDATE SET at = now()`, [`${wallet.act.toFixed(2)}/${wallet.akt.toFixed(2)}/${wallet.burnedAkt}`]).catch(() => {});
+    if (wallet) await beat(sql, "akash-wallet", JSON.stringify(wallet)).catch(() => {});
     await beat(sql, "sweep").catch(() => {});
     const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
