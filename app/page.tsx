@@ -1,4 +1,4 @@
-import { NowShowing, Readout, Reveal, Steps, YieldCalc } from "@/components/Landing";
+import { NowShowing, Reveal, Steps, TvMeter, YieldCalc } from "@/components/Landing";
 import { Notify } from "@/components/Notify";
 import { Footer, Header } from "@/components/Site";
 
@@ -35,27 +35,29 @@ export default function Home() {
         </div>
         <div className="lp-in lp-hero-in">
           <div className="lp-hero-top">
-            <h1>
-              <span>
-                <b>GPUs by</b>
-              </span>
-              <span>
-                <b>the second.</b>
-              </span>
-            </h1>
-            <div className="lp-hero-side">
-              <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
-              <div className="lp-cta">
-                <a className="lp-btn" href="/market">
-                  Rent a GPU
-                </a>
-                <a className="lp-btn quiet" href="#how">
-                  How it works
-                </a>
+            <div className="lp-hero-copy">
+              <h1>
+                <span>
+                  <b>GPUs by</b>
+                </span>
+                <span>
+                  <b>the second.</b>
+                </span>
+              </h1>
+              <div className="lp-hero-side">
+                <p>Rent a real GPU on Robinhood Chain and pay only while it runs. Add a dollar of USDG, press start, and you're in a notebook with the card attached.</p>
+                <div className="lp-cta">
+                  <a className="lp-btn" href="/market">
+                    Rent a GPU
+                  </a>
+                  <a className="lp-btn quiet" href="#how">
+                    How it works
+                  </a>
+                </div>
               </div>
             </div>
+            <TvMeter />
           </div>
-          <Readout bare />
         </div>
       </div>
 
@@ -90,9 +92,14 @@ export default function Home() {
         <div className="lp-in">
           <i className="lp-rule" data-rv />
           <div className="lp-vram">
-          <div data-rv>
+          <div className="lp-head lp-vram-head" data-rv>
             <h2>Next, your yield pays the bill.</h2>
-            <p className="lp-lede">vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
+            <p>vRAM isn't live yet. It will turn the interest on your USDG into GPU time, so you keep your dollars and what they earn runs the machine.</p>
+          </div>
+          <div className="lp-calc" data-rv style={{ ["--d" as string]: "0.15s" }}>
+            <YieldCalc />
+          </div>
+          <div data-rv>
             <ol className="lp-flow">
               {VRAM_STEPS.map(([t, d]) => (
                 <li key={t}>
@@ -105,9 +112,6 @@ export default function Home() {
               <h3>Want in when it opens?</h3>
               <Notify />
             </div>
-          </div>
-          <div className="lp-calc" data-rv style={{ ["--d" as string]: "0.15s" }}>
-            <YieldCalc />
           </div>
           </div>
         </div>

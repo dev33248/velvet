@@ -71,31 +71,26 @@ export function NowShowing() {
   if (!offers) return <p className="lp-quiet">Loading live prices.</p>;
   const rows = [...offers].sort((a, b) => a.usdPerHour - b.usdPerHour).slice(0, 5);
   return (
-    <div className="lp-board">
-      <div className="lp-board-head" aria-hidden="true">
-        <span>GPU</span>
-        <span>GPU memory</span>
-        <span>A second</span>
-        <span>An hour</span>
-      </div>
-      <ul>
-        {rows.map((o) => (
-          <li key={`${o.model}-${o.memoryGb}`}>
-            <a href={`/market?gpu=${o.model}`}>
-              <b>
-                <i className={o.available > 0 ? "on" : undefined} />
-                {o.name}
-              </b>
-              <span>{o.memoryGb} GB</span>
-              <span className="per-s">${(o.usdPerHour / 3600).toFixed(5)}</span>
+    <ul className="lp-sets">
+      {rows.map((o) => (
+        <li key={`${o.model}-${o.memoryGb}`}>
+          <a href={`/market?gpu=${o.model}`}>
+            <div className="set-scr">
               <em>
                 <CountUp to={o.usdPerHour} />
               </em>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
+              <small>an hour</small>
+            </div>
+            <b>
+              <i className={o.available > 0 ? "on" : undefined} />
+              {o.name}
+            </b>
+            <span>{o.memoryGb} GB of GPU memory</span>
+            <span>${(o.usdPerHour / 3600).toFixed(5)} a second</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -408,6 +403,72 @@ function Digit({ ch }: { ch: string }) {
     </svg>
   );
 }
+
+// Where the screen of the set in /tv.jpg sits, as fractions of the picture: top left, top right, bottom right, bottom left.
+const TV_QUAD = [[0.13919, 0.16006], [0.73743, 0.1668], [0.73433, 0.75188], [0.14678, 0.7949]];
+const TV_W = 400, TV_H = 300;
+// The page meter, shown on the screen of an old set: how long you've been here and what that would have cost.
+export function TvMeter() {
+  const { offers } = useOffers();
+  const [secs, setSecs] = useState(0);
+  const [pick, setPick] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const [mat, setMat] = useState("");
+
+  useEffect(() => {
+    const t0 = Date.now();
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setInterval(() => setSecs((Date.now() - t0) / 1000), still ? 1000 : 200);
+    return () => clearInterval(t);
+  }, []);
+
+  // Lay the words flat on the screen: work out the tilt that carries a plain box onto the screen's four corners.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = TV_QUAD.map(([x, y]) => [x * w, y * h]);
+      const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+      const den = dx1 * dy2 - dx2 * dy1, g = (dx3 * dy2 - dx2 * dy3) / den, k = (dx1 * dy3 - dx3 * dy1) / den;
+      const a = (x1 - x0 + g * x1) / TV_W, b = (x3 - x0 + k * x3) / TV_H, d = (y1 - y0 + g * y1) / TV_W, e = (y3 - y0 + k * y3) / TV_H;
+      setMat(`matrix3d(${a},${d},0,${g / TV_W},${b},${e},0,${k / TV_H},0,0,1,0,${x0},${y0},0,1)`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const list = picks(offers?.length ? offers : FALLBACK);
+  const gpu = list[Math.min(pick, list.length - 1)];
+  const cost = (secs * gpu.usdPerHour) / 3600;
+
+  return (
+    <div className="lp-tv">
+      <div className="lp-tv-set" ref={box}>
+        <img src="/tv.jpg" alt="" width={1200} height={900} />
+        <div className="lp-tv-scr" style={{ transform: mat || undefined, opacity: mat ? 1 : 0 }}>
+          <p>You've been on this page for</p>
+          <b>{clock(secs)}</b>
+          <p>
+            On {/^[AEFHILMNORSX]/.test(gpu.name) ? "an" : "a"} {gpu.name}, that's
+          </p>
+          <b>${cost.toFixed(4)}</b>
+        </div>
+      </div>
+      <div className="lp-picks" role="group" aria-label="Choose a GPU for the meter">
+        {list.map((o, i) => (
+          <button key={`${o.model}-${o.memoryGb}`} aria-pressed={i === pick} onClick={() => setPick(i)}>
+            {o.name}
+            <span>${o.usdPerHour.toFixed(2)} an hour</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
 // The hero: the cost of the visitor's own time on the page, in giant digits.
 export function Readout({ bare = false }: { bare?: boolean }) {
