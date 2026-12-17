@@ -3,6 +3,7 @@ import { VVET } from "@/lib/token";
 import { Lang } from "./Lang";
 import { Mark } from "./Smile";
 import { WalletButton } from "./Wallet";
+import { Dash } from "./Dash";
 
 // Shared page frame: the menu bar and the footer, the same on every page.
 export function Header() {
@@ -56,10 +57,6 @@ export function Footer() {
 // The frame for every page that isn't the landing page.
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="lp ap dk">
-      <Header />
-      <div className="ap-body">{children}</div>
-      <Footer />
-    </main>
+    <Dash footer={<Footer />}>{children}</Dash>
   );
 }

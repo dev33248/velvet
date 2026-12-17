@@ -1,0 +1,197 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Seg } from "./Machines";
+import { useAccount, WalletButton, type Machine } from "./Wallet";
+
+// Small line icons for the side panel.
+const ICONS: Record<string, React.ReactNode> = {
+  rent: (<><rect x="3" y="5" width="18" height="13" rx="3" /><path d="M8 21h8" /></>),
+  machines: (<><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></>),
+  pocket: (<><path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" /></>),
+  spending: <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />,
+  vram: (<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>),
+  agents: <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12" />,
+  docs: (<><path d="M6 4h9l4 4v12H6z" /><path d="M14 4v5h5M9 13h7M9 17h5" /></>),
+  status: <path d="M3 12h4l2-6 4 12 2-6h6" />,
+  vvet: (<><circle cx="12" cy="12" r="8" /><path d="M9 9l3 6 3-6" /></>),
+};
+function Icon({ name }: { name: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+const MAIN: [string, string, string][] = [
+  ["/market", "Rent a GPU", "rent"],
+  ["/machines", "My machines", "machines"],
+  ["/machines#pocket", "Pocket", "pocket"],
+  ["/machines#spending", "Spending", "spending"],
+  ["/#vram", "vRAM", "vram"],
+];
+const MORE: [string, string, string][] = [
+  ["/agents", "Agents", "agents"],
+  ["/docs", "Docs", "docs"],
+  ["/status", "Status", "status"],
+  ["/vvet", "$VVET", "vvet"],
+];
+
+const span = (s: number) => (s >= 5400 ? `${Math.round(s / 3600)} hours` : s >= 90 ? `${Math.round(s / 60)} minutes` : "under a minute");
+const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
+const hms = (s: number) => `${pad(s / 3600)}:${pad((s % 3600) / 60)}:${pad(s % 60)}`;
+const ms = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${pad((s % 3600) / 60)}:${pad(s % 60)}` : `${pad(s / 60)}:${pad(s % 60)}`);
+const whatRuns = (m: Machine) => (m.hfModel ? (m.hfModel.repo.split("/").pop() ?? "").replace(/-GGUF$/i, "") : ({ jupyter: "Jupyter notebook", desktop: "Browser desktop", comfyui: "ComfyUI", "ubuntu-ssh": "Ubuntu with SSH", chat: "Open WebUI chat", custom: "Your Docker image" } as Record<string, string>)[m.setup] ?? "");
+
+// The frame of the app: a side panel on the left, and what is running on the right.
+export function Dash({ children, footer }: { children: React.ReactNode; footer: React.ReactNode }) {
+  const path = usePathname();
+  const { acct, load } = useAccount();
+  const [now, setNow] = useState(() => Date.now());
+
+  // Opening any page also nudges the billing sweep, as the old menu did.
+  useEffect(() => {
+    fetch("/api/sweep").catch(() => null);
+  }, []);
+  useEffect(() => {
+    const a = setInterval(() => setNow(Date.now()), 1000);
+    const b = setInterval(() => void load(), 20_000);
+    return () => (clearInterval(a), clearInterval(b));
+  }, []);
+
+  const running = acct?.machines.filter((m) => m.status === "running") ?? [];
+  const m = running[0];
+  const showRail = !!m && path !== "/machines";
+  const ran = m?.startedAt ? Math.max(0, (now - new Date(m.startedAt).getTime()) / 1000) : 0;
+  const cost = m ? (ran * m.usdPerHour) / 3600 : 0;
+  const capLeft = m?.capAt ? Math.max(0, (new Date(m.capAt).getTime() - now) / 1000) : null;
+  const load2 = m?.modelLoad && !m.modelLoad.ready ? m.modelLoad : null;
+
+  const link = ([href, label, icon]: [string, string, string]) => (
+    <a key={href} href={href} aria-current={href === path ? "page" : undefined}>
+      <Icon name={icon} />
+      {label}
+      {href === "/machines" && running.length > 0 && (
+        <em>
+          <i className="dot" />
+          {running.length}
+        </em>
+      )}
+      {icon === "vram" && <em className="soon">Soon</em>}
+    </a>
+  );
+
+  return (
+    <main className={`lp ap dk dash${showRail ? " with-rail" : ""}`}>
+      <aside className="dash-side">
+        <a href="/" className="dash-brand" aria-label="Velvet home">
+          <i />
+          Velvet
+        </a>
+        <nav>
+          {MAIN.map(link)}
+          <hr />
+          {MORE.map(link)}
+        </nav>
+        <div className="dash-credit">
+          {acct ? (
+            <>
+              <span>Credit</span>
+              <b>${acct.balanceUsd.toFixed(2)}</b>
+              <span>{acct.creditSecondsLeft != null && running.length ? `About ${span(acct.creditSecondsLeft)} left at this rate` : "Billed by the second, no minimum"}</span>
+              <a className="pill" href="/machines">
+                Add credit
+              </a>
+            </>
+          ) : (
+            <>
+              <span>Your wallet is your account</span>
+              <b>Sign in</b>
+              <span>Connect a wallet to see your credit and machines.</span>
+            </>
+          )}
+        </div>
+        <div className="dash-wallet">
+          <WalletButton />
+        </div>
+      </aside>
+
+      <header className="dash-top">
+        <a href="/" className="dash-brand" aria-label="Velvet home">
+          <i />
+          Velvet
+        </a>
+        <WalletButton />
+      </header>
+
+      <div className="dash-main">
+        <div className="ap-body">{children}</div>
+        {footer}
+      </div>
+
+      {showRail && m && (
+        <aside className="dash-rail">
+          <div className="dash-run">
+            <h3>
+              {m.gpu}
+              <em>
+                <i className="dot" />
+                Running
+              </em>
+            </h3>
+            <small>
+              {whatRuns(m)}
+              {m.location ? `${whatRuns(m) ? ", in " : "In "}${m.location}` : ""}
+            </small>
+            <div className="tile big">
+              <Seg text={hms(ran)} color="#ffffff" />
+              <span>running</span>
+            </div>
+            <div className="two">
+              <div className="tile">
+                <Seg text={`$${cost.toFixed(3)}`} color="#e6e619" />
+                <span>charged</span>
+              </div>
+              <div className="tile">
+                {capLeft != null ? <Seg text={ms(capLeft)} color="#19e0e6" /> : <b>No limit</b>}
+                <span>{capLeft != null ? "until its limit" : "set one on the machine"}</span>
+              </div>
+            </div>
+            {load2 && (
+              <>
+                <div className="bar">
+                  <i style={{ width: `${load2.gotGb != null && load2.sizeGb ? Math.min(100, (load2.gotGb / load2.sizeGb) * 100) : 4}%` }} />
+                </div>
+                <small>Downloading the model{load2.gotGb != null && load2.sizeGb ? `: ${Math.min(load2.gotGb, load2.sizeGb).toFixed(1)} of ${load2.sizeGb.toFixed(1)} GB` : ""}</small>
+              </>
+            )}
+            {m.url && (
+              <a className="pill" href={m.url} target="_blank" rel="noreferrer">
+                Open
+              </a>
+            )}
+            <a className="pill ghost" href="/machines">
+              Manage
+            </a>
+          </div>
+          {running.length > 1 && (
+            <a className="dash-more" href="/machines">
+              {running.length - 1} more running
+            </a>
+          )}
+        </aside>
+      )}
+
+      <nav className="dash-bar" aria-label="Main">
+        {[MAIN[0], MAIN[1], MAIN[2], MORE[1]].map(([href, label, icon]) => (
+          <a key={href} href={href} aria-current={href === path ? "page" : undefined}>
+            <Icon name={icon} />
+            {label}
+          </a>
+        ))}
+      </nav>
+    </main>
+  );
+}

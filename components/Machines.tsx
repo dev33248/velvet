@@ -14,7 +14,7 @@ const title = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
 
 // Numbers that are counting are drawn as lit clock digits, like the sets on the home page.
 const SEGS: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg" };
-function Seg({ text, color }: { text: string; color: string }) {
+export function Seg({ text, color }: { text: string; color: string }) {
   const H = 100, W = 56, T = 14, g = 1, vh = (H - 3 * T) / 2;
   const out: JSX.Element[] = [];
   let x = 0;
@@ -691,7 +691,7 @@ export function Machines() {
 
       {spent.total > 0 && (
         <>
-          <h3 className="sub">Spending</h3>
+          <h3 className="sub" id="spending">Spending</h3>
           <ul className="board small">
             <li>
               <span>All time</span>
