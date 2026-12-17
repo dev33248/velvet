@@ -118,7 +118,7 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
   if (spec.setup === "custom" && spec.custom) service = { image: spec.custom.image, expose: [{ port: spec.custom.port, as: 80, to: [{ global: true }] }] };
   else if (spec.setup === "ubuntu-ssh" && spec.sshKey) service = { image: SSH_IMAGE, env: [`SSH_KEY=${spec.sshKey}`], command: ["bash", "-c"], args: [SSH_SCRIPT], expose: [{ port: 22, as: 22, to: [{ global: true }] }] };
   else if (spec.setup === "model" && spec.hf?.mode === "chat")
-    service = { image: CHAT_IMAGE, env: [`HF_MODEL=hf.co/${spec.hf.repo}${spec.hf.tag ? `:${spec.hf.tag}` : ""}`], command: ["bash", "-c"], args: [CHAT_SCRIPT], expose: [{ port: 8080, as: 80, to: [{ global: true }] }] };
+    service = { image: CHAT_IMAGE, env: [`HF_MODEL=hf.co/${spec.hf.repo}${spec.hf.tag ? `:${spec.hf.tag}` : ""}`, "OLLAMA_CONTEXT_LENGTH=16384", "OLLAMA_FLASH_ATTENTION=1", "OLLAMA_KV_CACHE_TYPE=q8_0"], command: ["bash", "-c"], args: [CHAT_SCRIPT], expose: [{ port: 8080, as: 80, to: [{ global: true }] }] };
   else if (spec.setup === "model" && spec.hf?.mode === "api")
     service = { image: API_IMAGE, args: ["--model", spec.hf.repo, "--served-model-name", spec.hf.repo, "--api-key", spec.secret, "--max-model-len", "8192", "--gpu-memory-utilization", "0.9"], expose: [{ port: 8000, as: 80, to: [{ global: true }] }] };
   else if (img) service = { image: img.image, ...(img.env ? { env: img.env(spec.secret) } : {}), expose: [{ port: img.port, as: 80, to: [{ global: true }] }] };
