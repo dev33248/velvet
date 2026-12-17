@@ -71,10 +71,12 @@ const SSH_SCRIPT =
   'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq openssh-server > /dev/null && mkdir -p /run/sshd /root/.ssh && chmod 700 /root/.ssh && printf "%s\\n" "$SSH_KEY" > /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && exec /usr/sbin/sshd -D -o PasswordAuthentication=no -o PermitRootLogin=prohibit-password';
 // A Hugging Face model as a chat page: Open WebUI with Ollama, which pulls the
 // model once Ollama is up. The model name travels as a value, never as part of
-// the script. start.sh is the image's own start command.
+// the script. start.sh is the image's own start command. The pull retries
+// (up to 30 times, 10 s apart) because a big download can be interrupted, and
+// Ollama resumes from what it already has.
 const CHAT_IMAGE = "ghcr.io/open-webui/open-webui:ollama";
 const CHAT_SCRIPT =
-  'cd /app/backend && (for i in $(seq 1 90); do ollama list > /dev/null 2>&1 && break; sleep 2; done; ollama pull "$HF_MODEL") & exec bash start.sh';
+  'cd /app/backend && (for i in $(seq 1 90); do ollama list > /dev/null 2>&1 && break; sleep 2; done; n=0; until ollama pull "$HF_MODEL" || [ $n -ge 30 ]; do n=$((n+1)); sleep 10; done) & exec bash start.sh';
 // The same model as an OpenAI-style API, served by vLLM.
 const API_IMAGE = "vllm/vllm-openai:latest";
 export const canLaunch = (setup: string): boolean => setup in IMAGES || setup === "custom" || setup === "ubuntu-ssh" || setup === "model";
