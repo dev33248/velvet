@@ -627,3 +627,37 @@
   .lp-strip span { font-size: 17px; }
   .lp-strip b { font-size: 44px; }
 }
+
+/* ---------- vRAM calculator without a slider: a sentence you can change, and a month of screens ---------- */
+.yc2-say { margin: 0; max-width: 22em; font-size: clamp(30px, 3.1vw, 54px); font-weight: 500; line-height: 1.5; letter-spacing: -0.02em; color: #b9b9c6; }
+.yc2-say .tok { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.02em 0.42em; border-radius: 0.4em; background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.yc2-say .pct button { width: 1em; height: 1em; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 0.72em; line-height: 1; display: grid; place-items: center; transition: background 0.15s; }
+.yc2-say .pct button:hover:not(:disabled) { background: var(--go); color: #0b0b10; }
+.yc2-say .pct button:disabled { opacity: 0.3; }
+.yc2-big { display: flex; align-items: flex-end; gap: 28px; margin: 18px 0 46px; }
+.yc2-big b { font-size: clamp(120px, 15vw, 280px); font-weight: 600; letter-spacing: -0.05em; line-height: 0.86; color: #f6f65a; font-variant-numeric: tabular-nums; text-shadow: 0 0 80px rgba(246, 246, 90, 0.28); }
+.yc2-big span { font-size: clamp(30px, 3.1vw, 54px); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; padding-bottom: 0.2em; }
+.yc2-picks { display: flex; flex-wrap: wrap; gap: 16px 44px; margin-bottom: 54px; }
+.yc2-picks > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.yc2-picks button { border: 1px solid rgba(255, 255, 255, 0.18); background: none; color: #fff; border-radius: 999px; padding: 13px 22px; font-size: 19px; font-weight: 600; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+.yc2-picks button span { font-weight: 400; color: var(--mute); margin-left: 6px; }
+.yc2-picks button:hover { border-color: #fff; }
+.yc2-picks button[aria-pressed="true"] { background: #fff; border-color: #fff; color: #0b0b10; }
+.yc2-picks button[aria-pressed="true"] span { color: #62636e; }
+.yc2-month { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 12px; }
+.yc2-month i { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 10px; background: #15151b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.yc2-month i::before { content: ""; position: absolute; inset: 0; opacity: var(--on); background: linear-gradient(90deg, #2222d6 0 14.286%, #141414 0 28.571%, #e619d2 0 42.857%, #141414 0 57.143%, #19e0e6 0 71.429%, #141414 0 85.714%, #c9c9c9 0) bottom / 100% 24% no-repeat, linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0) top / 100% 76% no-repeat; }
+.yc2-month i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 4px); }
+.yc2-days { margin: 22px 0 44px; font-size: 20px; color: var(--mute); }
+.yc2-days b { color: #fff; font-weight: 600; }
+@media (max-width: 900px) { .yc2-month { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 7px; } .yc2-big { gap: 16px; } .yc2-picks button { padding: 11px 16px; font-size: 16px; } }
+
+/* The home page is drawn a fifth smaller on laptops and desktops */
+@media (min-width: 901px) {
+  .lp.dk:not(.ap) { zoom: 0.48; min-height: 209vh; }
+  .lp.dk:not(.ap) .lp-screen { min-height: max(900px, calc(208vh - 190px)); }
+}
+.lp.dk .lp-screen h1 { font-size: clamp(56px, 7.6cqw, 210px); line-height: 0.98; }
+.lp-screen-in { align-content: end; padding-bottom: 6cqw; }
+.lp-screen-in p { margin: 34px 0 34px; }
+@media (max-width: 900px) { .lp.dk .lp-screen h1 { font-size: clamp(46px, 12.5cqw, 100px); } .lp-screen-in { padding-bottom: 46px; } }

@@ -285,84 +285,55 @@ export function YieldCalc() {
   const perDay = hours / 30.4;
 
   return (
-    <div className="lp-yc">
-      <div className="yc-top">
-        <div>
-          <span>You deposit</span>
-          <b>${deposit.toLocaleString("en-US")}</b>
-        </div>
-        <div className="yc-rate">
-          <span>earning</span>
-          <div>
-            <button aria-label="Lower the rate" disabled={rate <= 1} onClick={() => setRate(Math.max(1, rate - 0.5))}>
-              −
-            </button>
-            <b>{rate}%</b>
-            <button aria-label="Raise the rate" disabled={rate >= 12} onClick={() => setRate(Math.min(12, rate + 0.5))}>
-              +
-            </button>
-          </div>
-          <span>a year</span>
-        </div>
+    <div className="lp-yc yc2">
+      <p className="yc2-say">
+        Deposit <b className="tok">${deposit.toLocaleString("en-US")}</b> at{" "}
+        <span className="tok pct">
+          <button aria-label="Lower the rate" disabled={rate <= 1} onClick={() => setRate(Math.max(1, rate - 0.5))}>
+            −
+          </button>
+          {rate}%
+          <button aria-label="Raise the rate" disabled={rate >= 12} onClick={() => setRate(Math.min(12, rate + 0.5))}>
+            +
+          </button>
+        </span>{" "}
+        a year, and the interest runs {/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"} <b className="tok">{card.name}</b> for
+      </p>
+      <div className="yc2-big">
+        <b>{Math.round(shownHours).toLocaleString("en-US")}</b>
+        <span>
+          hours
+          <br />a month
+        </span>
       </div>
 
-      <div className="yc-slide" style={{ ["--p" as string]: `${pos / 10}%` }}>
-        <input
-          type="range"
-          min={0}
-          max={1000}
-          step={5}
-          value={pos}
-          onChange={(e) => setPos(Number(e.target.value))}
-          aria-label="How much USDG you deposit"
-          aria-valuetext={`$${deposit.toLocaleString("en-US")}`}
-        />
-        <div className="yc-marks">
+      <div className="yc2-picks">
+        <div role="group" aria-label="How much USDG you deposit">
           {MARKS.map((m) => (
-            <button key={m} style={{ left: `${toT(m) * 100}%` }} aria-pressed={deposit === m} onClick={() => setDeposit(m)}>
+            <button key={m} aria-pressed={deposit === m} onClick={() => setDeposit(m)}>
               {short(m)}
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="yc-out">
-        <div className="yc-result">
-          <span>That pays for</span>
-          <b>
-            {Math.round(shownHours).toLocaleString("en-US")} <i>hours</i>
-          </b>
-          <span>
-            a month on {/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"} {card.name}
-            {hours >= 30 ? `, about ${perDay >= 23.5 ? "all day" : `${perDay.toFixed(1)} hours a day`}` : ""}
-          </span>
-        </div>
         {cards.length > 1 && (
-          <div className="yc-tabs" role="group" aria-label="Which GPU">
+          <div role="group" aria-label="Which GPU">
             {cards.map((c, i) => (
               <button key={`${c.model}-${c.memoryGb}`} aria-pressed={card === c} onClick={() => setPick(i)}>
-                {c.name}
-                <span>${c.usdPerHour.toFixed(2)}/hr</span>
+                {c.name} <span>${c.usdPerHour.toFixed(2)}/hr</span>
               </button>
             ))}
           </div>
         )}
-        <div className="yc-ruler" role="img" aria-label={`${daysText} of nonstop GPU time every month`}>
-          <div className="track">
-            <i style={{ width: `${(shownDays / 30) * 100}%` }} />
-            <b style={{ left: `${(shownDays / 30) * 100}%` }} className={shownDays > 22 ? "flip" : undefined}>
-              {daysText} nonstop
-            </b>
-          </div>
-          <div className="weeks" aria-hidden="true">
-            <span>Day 1</span>
-            <span>1 week</span>
-            <span>2 weeks</span>
-            <span>3 weeks</span>
-            <span>Full month</span>
-          </div>
-        </div>
       </div>
+
+      <div className="yc2-month" role="img" aria-label={`${daysText} of nonstop GPU time every month`}>
+        {Array.from({ length: 30 }, (_, d) => (
+          <i key={d} style={{ ["--on" as string]: Math.max(0, Math.min(1, shownDays - d)) }} />
+        ))}
+      </div>
+      <p className="yc2-days">
+        Each screen is a day of the month. That's <b>{daysText}</b> of it running nonstop{hours >= 30 && perDay < 23.5 ? `, or about ${perDay.toFixed(1)} hours every day` : ""}.
+      </p>
 
       <div className="yc-flow">
         <div>
