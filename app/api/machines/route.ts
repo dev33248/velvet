@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canLaunch, gpuStats, leaseExec, type AkashState } from "@/lib/akash";
+import { canLaunch, driverVersion, gpuStats, leaseExec, MIN_DRIVER, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
@@ -98,7 +98,10 @@ export async function POST(req: Request) {
       const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.diag, wallet]);
       if (!m?.akash) return no(404, "That machine isn't running.");
       const r = await leaseExec(m.akash as AkashState, ["sh", "-c", DIAG], 25000);
-      return NextResponse.json({ code: r.code, out: r.out.slice(-6000), err: r.err.slice(-3000) });
+      const drv = await driverVersion(m.akash as AkashState).catch(() => null);
+      const provider = (m.akash as AkashState).provider;
+      if (drv != null && drv < MIN_DRIVER && provider) await sql(`INSERT INTO avoid (provider, reason) VALUES ($1, $2) ON CONFLICT (provider) DO UPDATE SET at = now(), reason = $2`, [provider, `driver ${drv}`]);
+      return NextResponse.json({ driver: drv, provider, code: r.code, out: r.out.slice(-6000), err: r.err.slice(-3000) });
     }
 
     // POST { stats: id } reads the GPU on a running machine: use, memory and

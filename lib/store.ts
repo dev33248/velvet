@@ -107,6 +107,8 @@ export const SCHEMA = [
   // Providers that ran a setup recently, so the next order for it can go to one
   // that probably still has the image downloaded.
   `CREATE TABLE IF NOT EXISTS warm (provider text NOT NULL, setup text NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (provider, setup))`,
+  // Providers that can't run models on the GPU, so model orders skip them.
+  `CREATE TABLE IF NOT EXISTS avoid (provider text PRIMARY KEY, reason text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 

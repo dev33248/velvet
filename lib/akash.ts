@@ -267,7 +267,7 @@ function answers(host: string, port: number): Promise<boolean> {
 // Moves a launch forward by one step. Call it every few seconds until ready.
 // prefer: providers that ran this setup recently. Their copy of the image is
 // probably still there, so the machine loads in seconds instead of minutes.
-export async function advance(state: AkashState, prefer: string[] = []): Promise<Step> {
+export async function advance(state: AkashState, prefer: string[] = [], avoid: string[] = []): Promise<Step> {
   const { sdk, owner, wallet } = await client();
   const dseq = BigInt(state.dseq);
 
@@ -288,13 +288,17 @@ export async function advance(state: AkashState, prefer: string[] = []): Promise
     const where = (owner: string) => places?.get(owner)?.country ?? null;
     const usd = (b: { price?: { amount?: string } }) => (Number(b.price?.amount ?? 0) * BLOCKS_PER_HOUR) / 1_000_000;
     const inRegion = bids.map((b) => b.bid!).filter((b) => !state.spec.region || regionOf(where(b.id!.provider)) === state.spec.region);
-    const usable = inRegion.filter((b) => usd(b) <= state.spec.maxUsdPerHour);
+    const priced = inRegion.filter((b) => usd(b) <= state.spec.maxUsdPerHour);
+    // Providers whose GPU driver is too old to run models are passed over.
+    const usable = priced.filter((b) => !avoid.includes(b.id!.provider));
     const seen: AkashState = { ...state, bidsSeen: bids.length, ...(inRegion.length ? { cheapestUsd: Math.min(...inRegion.map(usd)) } : {}) };
     if (!usable.length)
       return {
         state: seen,
         ready: false,
-        waiting: inRegion.length
+        waiting: priced.length
+          ? "Waiting for a provider with an up-to-date GPU driver to offer this GPU."
+          : inRegion.length
           ? "Providers are asking more than usual for this GPU right now. Waiting for one at the listed price."
           : `Waiting for a provider in ${REGIONS[state.spec.region!]} to offer this GPU.`,
       };
@@ -427,6 +431,15 @@ export async function leaseExec(state: AkashState, argv: string[], timeoutMs = 1
 }
 
 // One line per card: "87, 10240, 24576, 61".
+// The chat setup's model runner only uses a GPU whose NVIDIA driver is this
+// version or newer. On an older one it silently runs the model on the CPU.
+export const MIN_DRIVER = 550;
+export async function driverVersion(state: AkashState): Promise<number | null> {
+  const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]);
+  const v = parseInt(r.out.trim().split("\n")[0] ?? "", 10);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
 export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
   const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]);
   if (r.code !== 0 && !r.out) return null;

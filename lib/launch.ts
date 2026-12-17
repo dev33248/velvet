@@ -1,7 +1,7 @@
 // Ties the Akash steps to the billing records: place the order, move it
 // forward, and close it. Used by the machines route and the sweep.
 import { randomBytes } from "node:crypto";
-import { actBalanceUsd, advance, close, deploy, isOpen, type AkashState, type LaunchSpec } from "./akash";
+import { actBalanceUsd, advance, close, deploy, driverVersion, isOpen, MIN_DRIVER, type AkashState, type LaunchSpec } from "./akash";
 import type { SetupId } from "./catalog";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql, bill, capAt } from "./store";
 
@@ -106,8 +106,25 @@ export async function step(sql: Sql, id: string): Promise<void> {
     try {
       const prefer =
         state.stage === "deployed" ? (await sql(`SELECT provider FROM warm WHERE setup = $1 AND at > now() - interval '3 days'`, [state.spec.setup]).catch(() => [])).map((r) => r.provider as string) : [];
-      const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state, prefer)) : await advance(state);
+      const chat = state.spec.setup === "model" && state.spec.hf?.mode === "chat";
+      const avoid = state.stage === "deployed" && chat ? (await sql(`SELECT provider FROM avoid WHERE at > now() - interval '30 days'`).catch(() => [])).map((r) => r.provider as string) : [];
+      const r = state.stage === "deployed" ? await oneAtATime(sql, () => advance(state, prefer, avoid)) : await advance(state);
       if (!r.ready) return void (await setAkash(sql, id, r.state, r.waiting));
+      // A chat model on a provider with an old GPU driver would run on the CPU.
+      // Remember that provider and move the order to another one.
+      if (chat) {
+        const drv = await driverVersion(r.state).catch(() => null);
+        if (drv != null && drv < MIN_DRIVER) {
+          if (r.state.provider) await sql(`INSERT INTO avoid (provider, reason) VALUES ($1, $2) ON CONFLICT (provider) DO UPDATE SET at = now(), reason = $2`, [r.state.provider, `driver ${drv}`]).catch(() => {});
+          const tries = (state as { retries?: number }).retries ?? 0;
+          if (tries >= 2) return void (await fail("We couldn't find a provider that can run this model on the GPU just now, so we cancelled it. You weren't charged. Try again or pick another GPU."));
+          await oneAtATime(sql, () => close(state.dseq)); // if this throws, the next pass tries again
+          const deposit = Math.min(10, (await actBalanceUsd()) - 0.5);
+          if (deposit < 5) return void (await markFailed(sql, id, new Date(), "We're at capacity right now. Try again a little later."));
+          const fresh = await oneAtATime(sql, () => deploy(state.spec, deposit));
+          return void (await setAkash(sql, id, { ...fresh, retries: tries + 1 }, "That provider's GPU driver was out of date, so we moved your order to another one."));
+        }
+      }
       await setAkash(sql, id, r.state);
       // If the customer stopped it while it was loading, don't leave it rented.
       if (!(await markRunning(sql, id, new Date(), r.url, state.dseq, r.access))) await shut(sql, m);
