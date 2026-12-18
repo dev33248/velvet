@@ -63,11 +63,6 @@ contract MockVault {
         return (a * totalShares + t - 1) / t; // rounds up, as the standard says
     }
 
-    function maxRedeem(address who) external view returns (uint256) {
-        uint256 cash = convertToShares(token.balanceOf(address(this)));
-        return balanceOf[who] < cash ? balanceOf[who] : cash;
-    }
-
     function deposit(uint256 a, address to) external returns (uint256 s) {
         s = convertToShares(a);
         token.transferFrom(msg.sender, address(this), a);
