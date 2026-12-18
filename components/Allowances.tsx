@@ -97,7 +97,6 @@ export function Allowances() {
 
   return (
     <>
-      <h3 className="sub" id="pocket">Pocket</h3>
       <p className="quiet allow-lede">Give an AI agent its own pocket to rent GPUs from. It spends your credit, but only what you put in the pocket, and you can take it back at any time.</p>
 
       {token && (

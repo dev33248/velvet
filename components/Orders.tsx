@@ -46,7 +46,16 @@ export function Orders() {
     setBusy("");
   }
 
-  if (!orders.length) return null;
+  if (!orders.length)
+    return (
+      <div className="empty">
+        <h3>No orders yet</h3>
+        <p>Open any GPU in the marketplace, set the price you want to pay under More options, and it will show up here until the market reaches it.</p>
+        <a className="pill" href="/market">
+          Browse GPUs
+        </a>
+      </div>
+    );
   return (
     <>
       <h3 className="sub">Your orders</h3>

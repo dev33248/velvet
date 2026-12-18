@@ -2,13 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Seg } from "./Machines";
-import { useAccount, WalletButton, type Machine } from "./Wallet";
+import { Seg, TOPUPS } from "./Machines";
+import { PayModal } from "./PayModal";
+import { useAccount, useModal, WalletButton, type Machine } from "./Wallet";
 
 // Small line icons for the side panel.
 const ICONS: Record<string, React.ReactNode> = {
   rent: (<><rect x="3" y="5" width="18" height="13" rx="3" /><path d="M8 21h8" /></>),
   machines: (<><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></>),
+  orders: (<><path d="M5 6h14M5 12h14M5 18h9" /><path d="M17 16l2 2 3-4" /></>),
   pocket: (<><path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" /></>),
   spending: <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />,
   vram: (<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>),
@@ -28,9 +30,10 @@ function Icon({ name }: { name: string }) {
 const MAIN: [string, string, string][] = [
   ["/market", "Rent a GPU", "rent"],
   ["/machines", "My machines", "machines"],
-  ["/machines#pocket", "Pocket", "pocket"],
-  ["/machines#spending", "Spending", "spending"],
-  ["/#vram", "vRAM", "vram"],
+  ["/orders", "Orders", "orders"],
+  ["/pocket", "Pocket", "pocket"],
+  ["/spending", "Spending", "spending"],
+  ["/vram", "vRAM", "vram"],
 ];
 const MORE: [string, string, string][] = [
   ["/agents", "Agents", "agents"],
@@ -50,6 +53,11 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const path = usePathname();
   const { acct, load } = useAccount();
   const [now, setNow] = useState(() => Date.now());
+  // Add credit opens here, on whatever page you're on.
+  const [topup, setTopup] = useState(false);
+  const [amount, setAmount] = useState(5);
+  const [paying, setPaying] = useState(false);
+  useModal(() => setTopup(false), topup);
 
   // Opening any page also nudges the billing sweep, as the old menu did.
   useEffect(() => {
@@ -101,9 +109,9 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
               <span>Credit</span>
               <b>${acct.balanceUsd.toFixed(2)}</b>
               <span>{acct.creditSecondsLeft != null && running.length ? `About ${span(acct.creditSecondsLeft)} left at this rate` : "Billed by the second, no minimum"}</span>
-              <a className="pill" href="/machines">
+              <button className="pill" onClick={() => setTopup(true)}>
                 Add credit
-              </a>
+              </button>
             </>
           ) : (
             <>
@@ -184,8 +192,41 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
         </aside>
       )}
 
+      {(topup || paying) && (
+        <div className="dash-modal">
+          {paying ? (
+            <PayModal amountUsd={amount} payer={acct?.wallet} onClose={() => setPaying(false)} onPaid={() => void load()} />
+          ) : (
+            <div className="veil" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && setTopup(false)}>
+              <div className="box modal">
+                <div className="box-head">
+                  <h2>Add credit</h2>
+                </div>
+                <div className="body">
+                  <p>Credit works on any GPU and is spent by the second. What you don't use stays in your account.</p>
+                  <div className="opts">
+                    {TOPUPS.map((b) => (
+                      <button key={b} aria-pressed={amount === b} onClick={() => setAmount(b)}>
+                        ${b}
+                      </button>
+                    ))}
+                    <input type="number" min={1} max={5000} placeholder="Other" aria-label="A different amount in dollars" value={TOPUPS.includes(amount) ? "" : amount} onChange={(e) => setAmount(Math.min(5000, Math.max(0, Math.round(Number(e.target.value) || 0))))} />
+                  </div>
+                  <button className="btn" style={{ marginTop: 16 }} disabled={amount <= 0} onClick={() => (setTopup(false), setPaying(true))}>
+                    Add ${amount.toFixed(2)} in USDG
+                  </button>
+                  <button className="ghost" onClick={() => setTopup(false)}>
+                    Not now
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       <nav className="dash-bar" aria-label="Main">
-        {[MAIN[0], MAIN[1], MAIN[2], MORE[1]].map(([href, label, icon]) => (
+        {[MAIN[0], MAIN[1], MAIN[3], MAIN[4]].map(([href, label, icon]) => (
           <a key={href} href={href} aria-current={href === path ? "page" : undefined}>
             <Icon name={icon} />
             {label}

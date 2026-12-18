@@ -20,7 +20,7 @@ html { background: #060608; }
 .ap { display: flex; flex-direction: column; }
 .ap > .lp-in { width: 100%; margin-top: auto; }
 .ap-body { zoom: 1.5; }
-.ap .market { max-width: 1120px; margin: 0 auto !important; padding: 44px 24px 30px; animation: ap-up 0.5s ease-out both; }
+.ap .market { max-width: 1120px; margin: 0 auto !important; padding: 44px 24px 30px; animation: ap-up 0.5s ease-out backwards; }
 .ap .market::before { content: ""; display: block; height: 4px; border-radius: 2px; margin-bottom: 44px; background: linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0); }
 .ap .lp-foot { margin-top: 60px; }
 
@@ -617,3 +617,24 @@ html { background: #060608; }
   .veil .order .body > h4 { break-after: avoid; }
   .veil .order .body > .rate-line { column-span: all; }
 }
+
+.dash-modal { zoom: 1.5; }
+.dash-credit button.pill { width: 100%; cursor: pointer; }
+@media (max-width: 900px) { .dash-modal { zoom: 1.1; } }
+
+/* Pages that hold one thing */
+.ap .solo > h3.sub:first-of-type { margin-top: 8px; }
+.ap .vram-calc { zoom: 0.5; margin: 6px 0 34px; }
+.ap .vram-calc .yc2-say, .ap .vram-calc .yc2-big span { font-size: 44px; }
+.ap .vram-calc .yc2-big b { font-size: 200px; }
+.ap .vram-steps { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ap .vram-steps li { display: grid; gap: 6px; align-content: start; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 18px; background: var(--raised); }
+.ap .vram-steps b { font-size: 17px; }
+.ap .vram-steps span { font-size: 14.5px; line-height: 1.5; color: var(--mute); }
+@media (max-width: 760px) { .ap .vram-steps { grid-template-columns: 1fr; } .ap .vram-calc { zoom: 0.42; } }
+
+.ap .solo .allow-lede { display: none; }
+.ap.dash .lp-foot { font-size: 21px; }
+.ap.dash .lp-foot-token { font-size: 19px; }
+.ap.dash .lp-foot-token code { font-size: 18px; }
+.ap .vram-calc { zoom: 0.62; }

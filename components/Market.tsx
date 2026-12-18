@@ -391,38 +391,7 @@ export function Market() {
                     </span>
                   )}
                   <div className="meta">
-                    <button
-                      className="cmp"
-                      aria-pressed={cmp.includes(keyOf(o))}
-                      disabled={!cmp.includes(keyOf(o)) && cmp.length >= 3}
-                      onClick={() => setCmp(cmp.includes(keyOf(o)) ? cmp.filter((k) => k !== keyOf(o)) : [...cmp, keyOf(o)])}
-                    >
-                      {cmp.includes(keyOf(o)) ? "Comparing" : "Compare"}
-                    </button>
-                    {watch.some((a) => a.key === keyOf(o)) ? (
-                      <button className="cmp" aria-pressed="true" onClick={() => dropAlert(keyOf(o))} title="Remove this alert">
-                        Alert at {money(watch.find((a) => a.key === keyOf(o))!.below)} ×
-                      </button>
-                    ) : asking?.key === keyOf(o) ? (
-                      <span className="ask">
-                        Tell me at $
-                        <input type="number" step="0.01" min="0.01" inputMode="decimal" autoFocus aria-label={`Alert price for ${o.name} in dollars an hour`} value={asking.value} onChange={(e) => setAsking({ key: keyOf(o), value: e.target.value })} onKeyDown={(e) => e.key === "Enter" && setAlert(o, asking.value)} />
-                        <button className="cmp" onClick={() => setAlert(o, asking.value)}>
-                          Set
-                        </button>
-                      </span>
-                    ) : (
-                      <button className="cmp" onClick={() => setAsking({ key: keyOf(o), value: (Math.max(0.01, Math.floor(o.usdPerHour * 90) / 100)).toFixed(2) })}>
-                        Alert me
-                      </button>
-                    )}
-                    {o.starts && o.starts.ok + o.starts.failed >= 3 && (
-                      <span className="trend" title="From real rentals on Velvet over the last 30 days">
-                        Started {o.starts.ok} of {o.starts.ok + o.starts.failed} times{o.starts.seconds ? `, ready in about ${took(o.starts.seconds)}` : ""}
-                      </span>
-                    )}
                     {(o.history?.length ?? 0) >= 24 && o.usdPerHour <= Math.min(...o.history!) && Math.max(...o.history!) - Math.min(...o.history!) >= 0.005 && <i className="fit low">Lowest this week</i>}
-                    <Trend prices={o.history ?? []} />
                   </div>
                 </div>
                 <em>{o.available} free</em>
@@ -559,7 +528,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   useEffect(() => {
     fetch("/api/capacity").then((r) => r.json()).then((d) => setBusyNow(!!d.busy)).catch(() => {});
   }, []);
-  const [idle, setIdle] = useState<number | null>(30);
+  const [idle, setIdle] = useState<number | null>(null);
   const [hf, setHf] = useState(init?.hf ?? "");
   const [mode, setMode] = useState<ModelMode>("chat");
   const [fit, setFit] = useState<{ plan?: ModelPlan; error?: string; checking?: boolean }>({});

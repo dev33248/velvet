@@ -2,13 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUP_ETA, SETUPS, type SetupId } from "@/lib/catalog";
-import { Orders } from "./Orders";
-import { Allowances } from "./Allowances";
-import { EarlyAccess } from "./EarlyAccess";
 import { PayModal } from "./PayModal";
 import { short, useAccount, useModal, type GpuReading, type Machine } from "./Wallet";
 
-const TOPUPS = [1, 5, 10, 25, 50];
+export const TOPUPS = [1, 5, 10, 25, 50];
 const setupName = (m: Machine) => (m.hfModel ? `${m.hfModel.repo.split("/")[1].replace(/-GGUF$/i, "")}${m.hfModel.mode === "api" ? " as an API" : ""}` : (SETUPS[m.setup as SetupId]?.name ?? m.setup));
 const title = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
 
@@ -471,7 +468,8 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
 }
 
 // The page where a customer's balance and rentals live.
-export function Machines() {
+export function Machines({ view = "machines" }: { view?: "machines" | "spending" }) {
+  const mine = view === "machines";
   const { address, connect, error, ready, acct, note, setNote, busy, setBusy, load, signIn } = useAccount();
   const [topup, setTopup] = useState<number | null>(null);
   useModal(() => setTopup(null), topup !== null);
@@ -585,8 +583,8 @@ export function Machines() {
     <section className="market">
       <div className="head">
         <div>
-          <h2>My machines</h2>
-          <p>Everything you're renting, what it has cost so far, and your credit.</p>
+          <h2>{mine ? "My machines" : "Spending"}</h2>
+          <p>{mine ? "Everything you're renting right now, with its link and a live meter." : "What you've spent on Velvet, and every rental you've finished."}</p>
         </div>
         {acct && (
           <div className="credit">
@@ -599,7 +597,7 @@ export function Machines() {
 
       {note && <p className="err">{note}</p>}
 
-      {low && (
+      {mine && low && (
         <div className="lowbar" role="alert">
           <div>
             <b>About {span(left)} of credit left.</b>
@@ -637,9 +635,9 @@ export function Machines() {
         </div>
       )}
 
-      {acct && machines.length === 0 && (
+      {acct && (mine ? live.length === 0 : machines.length === 0) && (
         <div className="empty">
-          <h3>No machines yet</h3>
+          <h3>{mine ? "Nothing running" : "No rentals yet"}</h3>
           <p>When you rent a GPU it shows up here with its link, a live meter, and a button to stop it.</p>
           <a className="pill" href="/market">
             Browse GPUs
@@ -647,7 +645,7 @@ export function Machines() {
         </div>
       )}
 
-      {live.length > 0 && (
+      {mine && live.length > 0 && (
         <div className="mcards">
           {live.map((m) =>
             m.status === "running" ? (
@@ -659,7 +657,7 @@ export function Machines() {
         </div>
       )}
 
-      {running.length > 0 && canNotify !== "no" && (
+      {mine && running.length > 0 && canNotify !== "no" && (
         <p className="quiet notifyline">
           {canNotify === "on" ? (
             "We'll send a notification when your credit runs low, as long as this tab is open."
@@ -674,7 +672,7 @@ export function Machines() {
         </p>
       )}
 
-      {acct && machines.length > 0 && live.length === 0 && (
+      {false && (
         <div className="empty slim">
           <p>Nothing is running right now.</p>
           <a className="pill" href="/market">
@@ -683,15 +681,8 @@ export function Machines() {
         </div>
       )}
 
-      {acct && <Orders />}
-
-      {acct && <Allowances />}
-
-      {acct && <EarlyAccess />}
-
-      {spent.total > 0 && (
+      {!mine && spent.total > 0 && (
         <>
-          <h3 className="sub" id="spending">Spending</h3>
           <ul className="board small">
             <li>
               <span>All time</span>
@@ -719,9 +710,9 @@ export function Machines() {
         </>
       )}
 
-      {past.length > 0 && (
+      {!mine && past.length > 0 && (
         <>
-          <h3 className="sub">Earlier</h3>
+          <h3 className="sub">Every rental</h3>
           <ul className="past">
             {past.map((m) => {
               const secs = m.startedAt && m.stoppedAt ? (new Date(m.stoppedAt).getTime() - new Date(m.startedAt).getTime()) / 1000 : 0;

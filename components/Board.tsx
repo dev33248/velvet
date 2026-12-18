@@ -86,8 +86,6 @@ export function StatusBoard() {
         ["GPU market", s.market.ok, s.market.ok ? `${s.market.cards} kinds of card on offer, ${n(s.market.free)} free` : "No cards can be read from the market"],
         ["Accounts and credit", s.database, s.database ? "Balances and machines are readable" : "The database can't be reached"],
         ["Per-second billing", s.billing.ok, `Last billing run ${ago(s.billing.lastRun)}`],
-        // With only a handful of rentals the share that started says little, so it is shown without a verdict.
-        ["Machine starts, last 30 days", total < 10 ? null : s.starts.ok / total >= 0.5, total ? `${s.starts.ok} of ${total} started. A start that fails costs nothing.` : "No rentals in the last 30 days"],
       ]
     : [];
   return (
