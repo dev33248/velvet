@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
+import { usePings } from "./Pings";
+import { Quick } from "./Quick";
 import { useAccount, useModal, WalletButton, type Machine } from "./Wallet";
 
 // Small line icons for the side panel.
@@ -18,6 +20,8 @@ const ICONS: Record<string, React.ReactNode> = {
   docs: (<><path d="M6 4h9l4 4v12H6z" /><path d="M14 4v5h5M9 13h7M9 17h5" /></>),
   status: <path d="M3 12h4l2-6 4 12 2-6h6" />,
   vvet: (<><circle cx="12" cy="12" r="8" /><path d="M9 9l3 6 3-6" /></>),
+  search: (<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
+  bell: (<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
 };
 function Icon({ name }: { name: string }) {
   return (
@@ -42,6 +46,8 @@ const MORE: [string, string, string][] = [
   ["/vvet", "$VVET", "vvet"],
 ];
 
+const PAGES: [string, string][] = [...MAIN, ...MORE].map(([h, l]) => [h, l] as [string, string]).concat([["/", "Home"], ["/changelog", "Changelog"], ["/access", "Early access"]]);
+
 const span = (s: number) => (s >= 5400 ? `${Math.round(s / 3600)} hours` : s >= 90 ? `${Math.round(s / 60)} minutes` : "under a minute");
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
 const hms = (s: number) => `${pad(s / 3600)}:${pad((s % 3600) / 60)}:${pad(s % 60)}`;
@@ -58,6 +64,16 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const [amount, setAmount] = useState(5);
   const [paying, setPaying] = useState(false);
   useModal(() => setTopup(false), topup);
+  const pings = usePings(acct);
+  const [note, setNote] = useState("");
+  const [mac, setMac] = useState(false);
+  useEffect(() => {
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
+    const n = (e: Event) => (setNote((e as CustomEvent).detail), setTimeout(() => setNote(""), 6000));
+    window.addEventListener("velvet:note", n);
+    return () => window.removeEventListener("velvet:note", n);
+  }, []);
+  const quick = () => window.dispatchEvent(new Event("velvet:quick"));
 
   // Opening any page also nudges the billing sweep, as the old menu did.
   useEffect(() => {
@@ -98,11 +114,24 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           <i />
           Velvet
         </a>
+        <button className="dash-find" onClick={quick}>
+          <Icon name="search" />
+          Quick jump
+          <kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
+        </button>
         <nav>
           {MAIN.map(link)}
           <hr />
           {MORE.map(link)}
         </nav>
+        {pings.supported && (
+          <button className="dash-bell" aria-pressed={pings.on} onClick={() => void pings.toggle()}>
+            <Icon name="bell" />
+            {pings.on ? "Alerts on" : "Alerts off"}
+            <i />
+          </button>
+        )}
+        {note && <p className="dash-note">{note}</p>}
         <div className="dash-credit">
           {acct ? (
             <>
@@ -131,7 +160,17 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           <i />
           Velvet
         </a>
-        <WalletButton />
+        <span className="dash-top-do">
+          <button aria-label="Quick jump" onClick={quick}>
+            <Icon name="search" />
+          </button>
+          {pings.supported && (
+            <button aria-label={pings.on ? "Turn alerts off" : "Turn alerts on"} aria-pressed={pings.on} onClick={() => void pings.toggle()}>
+              <Icon name="bell" />
+            </button>
+          )}
+          <WalletButton />
+        </span>
       </header>
 
       <div className="dash-main">
@@ -224,6 +263,8 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           )}
         </div>
       )}
+
+      <Quick acct={acct} pages={PAGES} alerts={pings.on} onTopup={() => setTopup(true)} onAlerts={() => void pings.toggle()} />
 
       <nav className="dash-bar" aria-label="Main">
         {[MAIN[0], MAIN[1], MAIN[3], MAIN[4]].map(([href, label, icon]) => (
