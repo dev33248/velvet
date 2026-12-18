@@ -297,7 +297,7 @@ export function YieldCalc() {
             +
           </button>
         </span>{" "}
-        a year, and the interest runs {/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"} <b className="tok">{card.name}</b> for
+        {`a year, and the interest runs ${/^[AEFHILMNORSX]/.test(card.name) ? "an" : "a"}`} <b className="tok">{card.name}</b> for
       </p>
       <div className="yc2-big">
         <b>{Math.round(shownHours).toLocaleString("en-US")}</b>
@@ -397,7 +397,7 @@ export function ScreenStrip() {
       </div>
       <div>
         <span>
-          On {an} {gpu.name}, that's
+          {`On ${an} ${gpu.name}, that's`}
         </span>
         <b className="c">${((secs * gpu.usdPerHour) / 3600).toFixed(4)}</b>
       </div>

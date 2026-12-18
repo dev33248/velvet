@@ -30,7 +30,7 @@ export function usePings(acct: Account | null) {
     if (p !== "granted") return void alertText("Notifications are blocked for this site. Allow them in your browser's site settings, then try again.");
     localStorage.setItem(KEY, "1");
     setOn(true);
-    say("Alerts are on", "We'll ping you when a machine is ready or about to stop.");
+    void say("Alerts are on", "We'll ping you when a machine is ready or about to stop.");
   };
 
   useEffect(() => {
@@ -44,12 +44,12 @@ export function usePings(acct: Account | null) {
       for (const m of acct.machines) {
         const a = was.get(m.id), b = now.get(m.id)!;
         if (!a) continue;
-        if (a.status !== "running" && b.status === "running") say(`${m.gpu} is ready`, m.hfModel ? "The machine is up. The model is still downloading." : "Open it from My machines.", "/machines");
-        else if (a.status === "running" && b.status !== "running") say(`${m.gpu} stopped`, m.note || "Billing has stopped. Unused credit stays in your account.", "/machines");
-        if (a.ready === false && b.ready === true) say("Your model is loaded", `${m.gpu} can answer now.`, m.url ?? "/machines");
-        if (a.capLeft != null && b.capLeft != null && a.capLeft >= 300 && b.capLeft < 300) say(`${m.gpu} stops in 5 minutes`, "It's about to reach the limit you set. Add time from My machines.", "/machines");
+        if (a.status !== "running" && b.status === "running") void say(`${m.gpu} is ready`, m.hfModel ? "The machine is up. The model is still downloading." : "Open it from My machines.", "/machines");
+        else if (a.status === "running" && b.status !== "running") void say(`${m.gpu} stopped`, m.note || "Billing has stopped. Unused credit stays in your account.", "/machines");
+        if (a.ready === false && b.ready === true) void say("Your model is loaded", `${m.gpu} can answer now.`, m.url ?? "/machines");
+        if (a.capLeft != null && b.capLeft != null && a.capLeft >= 300 && b.capLeft < 300) void say(`${m.gpu} stops in 5 minutes`, "It's about to reach the limit you set. Add time from My machines.", "/machines");
       }
-      if (lowBefore.current === false && low) say("About 10 minutes of credit left", "Add credit to keep your machine running.", "/machines");
+      if (lowBefore.current === false && low) void say("About 10 minutes of credit left", "Add credit to keep your machine running.", "/machines");
     }
     before.current = now;
     lowBefore.current = low;
@@ -60,14 +60,24 @@ export function usePings(acct: Account | null) {
     const n = acct?.machines.filter((m) => m.status === "running").length ?? 0;
     const base = document.title.replace(/^\(\d+ running\) /, "");
     document.title = n ? `(${n} running) ${base}` : base;
+    // An installed app wears the count on its icon.
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (acct) (n ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => null);
   }, [acct]);
 
   return { on, toggle, supported };
 }
 
-function say(title: string, body: string, href?: string) {
+// Sent through the service worker when there is one: that is the only way a phone
+// browser will show it, and it still shows while the tab is in the background.
+async function say(title: string, body: string, href?: string) {
+  const opts = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: title, data: { href: href ?? "/machines" } };
   try {
-    const n = new Notification(title, { body, icon: "/apple-icon.png", tag: title });
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    if (reg?.active) return void (await reg.showNotification(title, opts));
+  } catch {}
+  try {
+    const n = new Notification(title, opts);
     n.onclick = () => (window.focus(), href && (href.startsWith("/") ? (window.location.href = href) : window.open(href, "_blank", "noopener")), n.close());
   } catch {}
 }

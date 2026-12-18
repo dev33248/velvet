@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
+import { InstallHelp, useAppInstall } from "./AppInstall";
 import { usePings } from "./Pings";
 import { Quick } from "./Quick";
 import { useAccount, useModal, WalletButton, type Machine } from "./Wallet";
@@ -22,6 +23,7 @@ const ICONS: Record<string, React.ReactNode> = {
   status: <path d="M3 12h4l2-6 4 12 2-6h6" />,
   vvet: (<><circle cx="12" cy="12" r="8" /><path d="M9 9l3 6 3-6" /></>),
   search: (<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
+  app: (<><rect x="6" y="3" width="12" height="18" rx="2.5" /><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5" /></>),
   bell: (<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
 };
 function Icon({ name }: { name: string }) {
@@ -66,6 +68,7 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const [paying, setPaying] = useState(false);
   useModal(() => setTopup(false), topup);
   const pings = usePings(acct);
+  const app = useAppInstall();
   const [note, setNote] = useState("");
   const [mac, setMac] = useState(false);
   useEffect(() => {
@@ -125,6 +128,12 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           <hr />
           {MORE.map(link)}
         </nav>
+        {app.can && (
+          <button className="dash-bell dash-app" onClick={() => void app.install()}>
+            <Icon name="app" />
+            Install the app
+          </button>
+        )}
         {pings.supported && (
           <button className="dash-bell" aria-pressed={pings.on} onClick={() => void pings.toggle()}>
             <Icon name="bell" />
@@ -162,6 +171,11 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           Velvet
         </a>
         <span className="dash-top-do">
+          {app.can && (
+            <button aria-label="Install the app" onClick={() => void app.install()}>
+              <Icon name="app" />
+            </button>
+          )}
           <button aria-label="Quick jump" onClick={quick}>
             <Icon name="search" />
           </button>
@@ -265,6 +279,7 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
         </div>
       )}
 
+      {app.help && <InstallHelp ios={app.ios} onClose={app.closeHelp} />}
       <Quick acct={acct} pages={PAGES} alerts={pings.on} onTopup={() => setTopup(true)} onAlerts={() => void pings.toggle()} />
 
       <nav className="dash-bar" aria-label="Main">

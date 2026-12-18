@@ -11,11 +11,12 @@ export const metadata: Metadata = {
   title: "Velvet",
   description,
   applicationName: "Velvet",
+  appleWebApp: { capable: true, title: "Velvet", statusBarStyle: "black-translucent" },
   openGraph: { title: "Velvet", description, url: "/", siteName: "Velvet", type: "website" },
   twitter: { card: "summary_large_image", title: "Velvet", description },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#030306" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#030306", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

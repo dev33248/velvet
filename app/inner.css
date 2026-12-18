@@ -748,3 +748,41 @@ html { background: #060608; }
 .earn-lock { display: grid; justify-items: center; gap: 12px; }
 .earn-lock input { width: min(320px, 100%); border: 1.5px solid var(--rule); border-radius: 999px; background: none; color: var(--paper); font: 500 16px var(--sans); padding: 12px 20px; text-align: center; outline: none; }
 .earn-lock input:focus { border-color: var(--paper); }
+
+/* ---- the installed app ---- */
+.dash-app + .dash-bell { margin-top: 0; }
+.install-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; }
+@media (max-width: 720px) { .dash-bar { bottom: calc(10px + env(safe-area-inset-bottom)); } .dash-top { padding-top: env(safe-area-inset-top); } }
+@media (display-mode: standalone) { .dash-app { display: none; } }
+
+/* ---- spending insights ---- */
+.ins { --bar: #12a8b8; display: grid; gap: 14px; margin-top: 14px; }
+.ins-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.ins-tiles li, .ins-card { border: 1px solid var(--rule); border-radius: 22px; background: var(--raised); }
+.ins-tiles li { padding: 16px 20px; display: grid; gap: 4px; }
+.ins-tiles span { font-size: 13.5px; font-weight: 600; color: var(--mute); }
+.ins-tiles b { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ins-card { padding: 20px 22px 18px; }
+.ap .ins-card h3 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
+.ins-plot { display: grid; grid-template-columns: auto 1fr; gap: 10px; height: 220px; padding-bottom: 22px; }
+.ins-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; text-align: right; transform: translateY(-7px); height: calc(100% + 14px); }
+.ins-cols { position: relative; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--rule); background: linear-gradient(var(--rule), var(--rule)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) 0 50% / 100% 1px no-repeat; }
+.ins-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
+.ins-col i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--bar); transition: filter 0.12s; }
+.ins-col:hover i, .ins-col:focus-visible i { filter: brightness(1.35); }
+.ins-col:focus-visible { box-shadow: 0 0 0 2px var(--paper); border-radius: 4px; }
+.ins-col em { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 5; display: none; white-space: nowrap; padding: 8px 12px; border-radius: 10px; background: #f4f4f6; color: #3c3c46; font-style: normal; font-size: 12.5px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.ins-col.late em { left: auto; right: 0; transform: none; }
+.ins-col em b { display: block; font-size: 15px; color: #06060a; }
+.ins-col:hover em, .ins-col:focus-visible em { display: block; }
+.ins-col small { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--mute); }
+.ins-col:last-child small { left: auto; right: 0; transform: none; }
+.ins-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ins-rows li { display: grid; grid-template-columns: 150px 1fr 74px 64px; align-items: center; gap: 12px; font-size: 14.5px; }
+.ins-rows span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-rows div { height: 14px; }
+.ins-rows i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--bar); }
+.ins-rows b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ins-rows small { text-align: right; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
+@media (max-width: 980px) { .ins-tiles { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { .ins-rows li { grid-template-columns: 96px 1fr 64px; } .ins-rows small { display: none; } .ins-plot { height: 180px; } .ins-col small { font-size: 11px; } }

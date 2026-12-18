@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SETUP_ETA, SETUPS, type SetupId } from "@/lib/catalog";
 import { PayModal } from "./PayModal";
+import { Insights } from "./Insights";
 import { short, useAccount, useModal, type GpuReading, type Machine } from "./Wallet";
 
 export const TOPUPS = [1, 5, 10, 25, 50];
@@ -702,6 +703,7 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
               <em>{spent.top ? `$${spent.top[1].toFixed(2)} spent on it` : ""}</em>
             </li>
           </ul>
+          <Insights rentals={machines} now={now} />
           <p className="quiet" style={{ marginTop: 12 }}>
             <button className="link" onClick={() => saveCsv(machines)}>
               Download every rental as a spreadsheet file
