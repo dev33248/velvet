@@ -14,7 +14,8 @@
     "akash:smoke": "tsx scripts/akash-smoke.ts",
     "akash:launch": "tsx scripts/akash-launch.ts",
     "akash:bids": "tsx scripts/akash-bids.ts",
-    "deploy:pay": "tsx scripts/deploy-pay.ts"
+    "deploy:pay": "tsx scripts/deploy-pay.ts",
+    "deploy:earn": "tsx scripts/deploy-earn.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

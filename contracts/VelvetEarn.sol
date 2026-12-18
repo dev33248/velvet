@@ -16,7 +16,6 @@ interface IVault {
     function convertToAssets(uint256 shares) external view returns (uint256 assets);
     function convertToShares(uint256 assets) external view returns (uint256 shares);
     function previewWithdraw(uint256 assets) external view returns (uint256 shares);
-    function maxRedeem(address owner) external view returns (uint256 shares);
 }
 
 /// @title VelvetEarn
@@ -196,12 +195,13 @@ contract VelvetEarn {
         return v > d ? v - d : 0;
     }
 
-    /// How much of a position the vault could pay out this moment.
+    /// How much of a position the vault can surely pay out this moment: the USDG sitting
+    /// in the vault unlent. The vault may be able to free more than this when asked.
+    /// (Morpho's V2 vaults answer 0 to the standard "max" questions, so this asks the token.)
     function withdrawableNow(uint256 tier, address user) external view returns (uint256) {
-        Tier storage t = _tier(tier);
-        uint256 s = positions[tier][user].shares;
-        uint256 m = t.vault.maxRedeem(address(this));
-        return t.vault.convertToAssets(s < m ? s : m);
+        uint256 v = valueOf(tier, user);
+        uint256 idle = usdg.balanceOf(address(_tier(tier).vault));
+        return v < idle ? v : idle;
     }
 
     // ---------- inside ----------

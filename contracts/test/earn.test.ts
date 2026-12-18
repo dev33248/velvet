@@ -9,7 +9,7 @@ import { parseUnits, type Abi } from "viem";
 
 const solc = createRequire(import.meta.url)("solc");
 const R = new URL("../", import.meta.url).pathname;
-const out = JSON.parse(solc.compile(JSON.stringify({ language: "Solidity", sources: { "VelvetEarn.sol": { content: readFileSync(R + "VelvetEarn.sol", "utf8") }, "Mocks.sol": { content: readFileSync(R + "test/Mocks.sol", "utf8") } }, settings: { optimizer: { enabled: true, runs: 200 }, outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } } })));
+const out = JSON.parse(solc.compile(JSON.stringify({ language: "Solidity", sources: { "VelvetEarn.sol": { content: readFileSync(R + "VelvetEarn.sol", "utf8") }, "Mocks.sol": { content: readFileSync(R + "test/Mocks.sol", "utf8") } }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "paris", outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } } } })));
 const bad = (out.errors ?? []).filter((e: any) => e.severity === "error");
 if (bad.length) throw new Error(bad.map((e: any) => e.formattedMessage).join("\n"));
 const art = (f: string, n: string) => ({ abi: out.contracts[f][n].abi as Abi, bytecode: ("0x" + out.contracts[f][n].evm.bytecode.object) as `0x${string}` });

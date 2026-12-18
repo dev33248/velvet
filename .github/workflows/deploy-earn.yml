@@ -1,0 +1,31 @@
+name: Deploy VelvetEarn
+# Deploys the vEarn deposit contract to Robinhood Chain and adds its tiers.
+# Start it by hand from the Actions tab. Needs the DEPLOYER_PRIVATE_KEY secret,
+# with a little ETH in that wallet. Run it with dry set to 1 first.
+on:
+  workflow_dispatch:
+    inputs:
+      caps:
+        description: first cap per tier in whole dollars, Steady then Stocks
+        default: "500,100"
+      dry:
+        description: 1 to estimate only, without sending anything
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy:earn
+        env:
+          DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+          CAPS: ${{ inputs.caps }}
+          DRY: ${{ inputs.dry }}
