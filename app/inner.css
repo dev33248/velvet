@@ -594,3 +594,26 @@ html { background: #060608; }
   .ap.dash .rows:not(.skel) { grid-template-columns: 1fr; }
   .ap.dk .rows li .tvset { display: block; }
 }
+
+/* The three choosers above the GPUs, tucked into one row of buttons that open small panels */
+.ap .tucks { position: relative; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.ap .tuck > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 999px; border: 1px solid var(--rule); background: var(--raised); font-size: 15px; font-weight: 500; white-space: nowrap; transition: border-color 0.15s, background 0.15s; }
+.ap .tuck > summary::-webkit-details-marker { display: none; }
+.ap .tuck > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: 0.7; transition: transform 0.15s; }
+.ap .tuck > summary:hover { border-color: rgba(255, 255, 255, 0.4); }
+.ap .tuck[open] > summary { border-color: #fff; background: var(--lift); }
+.ap .tuck[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.ap .tuck.set > summary { background: #fff; color: #0b0b10; border-color: #fff; font-weight: 600; }
+.ap .tuck-pop { position: absolute; left: 0; right: 0; top: calc(100% + 10px); z-index: 25; margin: 0; padding: 18px 18px 20px; border-radius: 20px; background: #101016; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 40px 90px -30px #000; animation: lp-in 0.18s ease-out both; }
+.ap .tuck-pop.jobs > div { margin: 0; }
+.ap .tuck-pop .modelnote { margin-top: 12px; }
+@media (max-width: 640px) { .ap .tucks { gap: 8px; } .ap .tuck > summary { padding: 11px 15px; font-size: 14px; } .ap .tuck-pop.jobs > div { flex-wrap: wrap; overflow: visible; } }
+
+/* The rent window on a laptop: wide, in two columns, so nothing needs scrolling */
+@media (min-width: 901px) {
+  .veil .box.modal.order { width: min(100%, 1040px); max-height: 94vh; }
+  .veil .order .body { columns: 2; column-gap: 40px; column-rule: 1px solid var(--rule); }
+  .veil .order .body > * { break-inside: avoid; }
+  .veil .order .body > h4 { break-after: avoid; }
+  .veil .order .body > .rate-line { column-span: all; }
+}

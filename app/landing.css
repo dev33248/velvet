@@ -661,3 +661,35 @@
 .lp-screen-in { align-content: end; padding-bottom: 6cqw; }
 .lp-screen-in p { margin: 34px 0 34px; }
 @media (max-width: 900px) { .lp.dk .lp-screen h1 { font-size: clamp(46px, 12.5cqw, 100px); } .lp-screen-in { padding-bottom: 46px; } }
+
+/* Ordinary reading text on the home page, a size up on laptops and desktops */
+@media (min-width: 901px) {
+  .lp.dk:not(.ap) .lp-top nav { font-size: 23px; gap: 38px; }
+  .lp.dk:not(.ap) .lp-top .wallet { font-size: 22px; padding: 13px 26px; }
+  .lp.dk:not(.ap) .lp-top { padding: 15px 16px 15px 28px; gap: 40px; }
+  .lp.dk:not(.ap) .lp-brand::before { width: 58px; height: 44px; border-radius: 12px; }
+  .lp.dk:not(.ap) .lp-screen-in p { font-size: clamp(26px, 1.9cqw, 40px); }
+  .lp.dk:not(.ap) .lp-screen .lp-btn { font-size: 28px; padding: 26px 50px; }
+  .lp.dk:not(.ap) .lp-strip span { font-size: clamp(22px, 1.5cqw, 32px); }
+  .lp.dk:not(.ap) .lp-head p, .lp.dk:not(.ap) .lp-lede { font-size: 28px; }
+  .lp.dk:not(.ap) .lp-how p { font-size: 27px; }
+  .lp.dk:not(.ap) .lp-how h3 { font-size: 40px; }
+  .lp.dk:not(.ap) .lp-sets a > span { font-size: 25px; }
+  .lp.dk:not(.ap) .lp-sets b { font-size: 34px; }
+  .lp.dk:not(.ap) .set-scr small { font-size: 23px; }
+  .lp.dk:not(.ap) .lp-flow p { font-size: 26px; }
+  .lp.dk:not(.ap) .lp-flow h3 { font-size: 36px; }
+  .lp.dk:not(.ap) .yc2-days, .lp.dk:not(.ap) .yc-fine { font-size: 25px; }
+  .lp.dk:not(.ap) .yc2-picks button { font-size: 25px; padding: 16px 28px; }
+  .lp.dk:not(.ap) .yc-flow span { font-size: 22px; }
+  .lp.dk:not(.ap) .yc-flow b { font-size: 36px; }
+  .lp.dk:not(.ap) .lp-notify h3 { font-size: 30px; }
+  .lp.dk:not(.ap) .lp-notify .notify input, .lp.dk:not(.ap) .lp-notify .notify button { font-size: 24px; padding: 20px 28px; }
+  .lp.dk:not(.ap) .lp-faq summary { font-size: 30px; }
+  .lp.dk:not(.ap) .lp-faq details p { font-size: 25px; }
+  .lp.dk:not(.ap) .lp-close p { font-size: 27px; }
+  .lp.dk:not(.ap) .lp-close .lp-btn, .lp.dk:not(.ap) .lp-band .lp-btn { font-size: 26px; padding: 22px 42px; }
+  .lp.dk:not(.ap) .lp-foot { font-size: 22px; }
+  .lp.dk:not(.ap) .lp-foot-token { font-size: 20px; }
+  .lp.dk:not(.ap) .lp-foot-token code { font-size: 19px; }
+}

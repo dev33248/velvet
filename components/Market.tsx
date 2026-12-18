@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { goodFor, ORDER_SETUPS, SETUP_ETA, SETUPS, type SetupId } from "@/lib/catalog";
 import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
@@ -215,6 +215,17 @@ export function Market() {
   const sized = !!(task && amount);
   const fastest = sized && shown.length > 1 ? shown.reduce((a, b) => (b.est!.seconds < a.est!.seconds ? b : a)).o : null;
 
+  // The three choosers above the GPUs open as small panels. Picking something, or clicking away, closes them.
+  const tucks = useRef<HTMLDivElement>(null);
+  const shut = () => tucks.current?.querySelectorAll("details[open]").forEach((d) => ((d as HTMLDetailsElement).open = false));
+  useEffect(() => {
+    const away = (e: Event) => {
+      if (tucks.current && e.target instanceof Node && !tucks.current.contains(e.target)) shut();
+    };
+    document.addEventListener("click", away);
+    return () => document.removeEventListener("click", away);
+  }, []);
+
   return (
     <>
       <section className="market">
@@ -246,9 +257,11 @@ export function Market() {
           </div>
         )}
 
-        <div className="jobs models">
-          <span>Run a model in one tap</span>
-          <div>
+        <div className="tucks" ref={tucks}>
+        <details className="tuck" {...{ name: "tuck" }}>
+          <summary>Run a model in one tap</summary>
+          <div className="tuck-pop jobs models">
+          <div onClick={shut}>
             {FEATURED.map((f) => (
               <button key={f.repo} title={f.blurb} onClick={() => openModel(f.repo, f.minGb)}>
                 {f.name}
@@ -258,20 +271,24 @@ export function Market() {
             <button onClick={() => openModel("", 24)}>Paste any Hugging Face model</button>
           </div>
           <p className="modelnote">Works with any public model on Hugging Face, including the 5,000+ abliterated ones. Abliterated models are in early access.</p>
-        </div>
+          </div>
+        </details>
 
-        <div className="jobs">
-          <span>What are you running?</span>
-          <div>
+        <details className={`tuck${job ? " set" : ""}`} {...{ name: "tuck" }}>
+          <summary>{JOBS.find((j) => j.id === job)?.label ?? "What are you running?"}</summary>
+          <div className="tuck-pop jobs">
+          <div onClick={shut}>
             {JOBS.map((j) => (
               <button key={j.id} aria-pressed={job === j.id} onClick={() => setJob(job === j.id ? "" : j.id)}>
                 {j.label}
               </button>
             ))}
           </div>
-        </div>
-        <div className="jobs sizeup">
-          <span>How big is the job?</span>
+          </div>
+        </details>
+        <details className={`tuck${task ? " set" : ""}`} {...{ name: "tuck" }}>
+          <summary>{task ? `${task.label}${amount ? `, ${amount.toLocaleString("en-US")}` : ""}` : "How big is the job?"}</summary>
+          <div className="tuck-pop jobs sizeup">
           <div>
             {TASKS.map((t) => (
               <button
@@ -308,6 +325,8 @@ export function Market() {
             </div>
           )}
           {sized && <p className="quiet estnote">Rough estimates from public speed tests. Your model and settings will move them.</p>}
+          </div>
+        </details>
         </div>
         {hits.map((h) => (
           <p key={h} className="hitline" role="status">
