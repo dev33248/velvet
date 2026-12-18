@@ -704,3 +704,43 @@ html { background: #060608; }
 .quick-keys { margin: 0; padding: 10px 22px 12px; border-top: 1px solid var(--rule); font-size: 12.5px; color: #6f6f7b; }
 .quick-keys kbd { font: 600 11.5px var(--sans); color: var(--mute); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 5px; margin-right: 3px; }
 @media (max-width: 720px) { .veil.quick { padding-top: 8vh; } .quick-keys { display: none; } }
+
+/* ---- vEarn ---- */
+.ap .earn-note { margin: 0 0 18px; padding: 14px 18px; border: 1px solid rgba(242, 242, 58, 0.4); border-radius: 14px; background: rgba(242, 242, 58, 0.06); font-size: 15px; line-height: 1.5; color: #d9d9e2; max-width: none; }
+.ap .earn-note b { color: #f2f23a; }
+.earn-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.earn-sum > div { border: 1px solid var(--rule); border-radius: 18px; background: var(--raised); padding: 16px 20px; display: grid; gap: 4px; }
+.earn-sum span { font-size: 13.5px; color: var(--mute); }
+.earn-sum b { font-size: 34px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.ap .up { color: #2ee02e; }
+.earn-tiers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.earn-tier { position: relative; overflow: hidden; border: 1px solid var(--rule); border-radius: 22px; background: var(--raised); padding: 26px 24px 22px; display: flex; flex-direction: column; gap: 14px; }
+.earn-tier::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }
+.earn-tier header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ap .earn-tier h3 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+.earn-rate { text-align: right; display: grid; }
+.earn-rate b { font-size: 46px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+.earn-rate span { font-size: 12.5px; color: var(--mute); margin-top: 4px; }
+.ap .earn-tier p { margin: 0; font-size: 15px; line-height: 1.5; color: #c9c9d4; max-width: none; }
+.earn-tier dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.earn-tier dl > div { background: var(--lift); border-radius: 12px; padding: 10px 12px; display: grid; gap: 3px; }
+.earn-tier dt { font-size: 12px; color: var(--mute); }
+.earn-tier dd { margin: 0; font-size: 15.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap .earn-tier .earn-risk { font-size: 13.5px; color: var(--mute); }
+.earn-mine { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; font-size: 14.5px; }
+.earn-do { display: flex; gap: 8px; margin-top: auto; }
+.earn-do .pill { flex: 1; text-align: center; padding: 13px 18px; font-size: 15px; }
+.earn-do .pill:disabled { opacity: 0.5; cursor: default; }
+.earn-tier small { font-size: 12.5px; color: var(--mute); }
+.ap .earn-fine { margin: 18px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--mute); max-width: none; }
+.veil .earn-move { width: min(460px, calc(100vw - 24px)); }
+.earn-amount { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--rule); border-radius: 14px; padding: 4px 6px 4px 16px; }
+.earn-amount:focus-within { border-color: var(--paper); }
+.earn-amount span { font-size: 26px; color: var(--mute); }
+.earn-amount input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--paper); font: 500 30px var(--sans); padding: 8px 0; }
+.earn-amount button { border: 1px solid var(--rule); border-radius: 10px; background: none; color: var(--paper); font: 600 12.5px var(--sans); padding: 8px 10px; white-space: nowrap; }
+.veil .earn-move p { font-size: 14px; line-height: 1.5; margin: 12px 0 0; }
+.earn-agree { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 13.5px; line-height: 1.45; color: var(--mute); }
+.earn-agree input { margin-top: 3px; accent-color: #f2f23a; }
+@media (max-width: 980px) { .earn-tiers { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .earn-tier dl { grid-template-columns: 1fr; } .earn-rate b { font-size: 38px; } }

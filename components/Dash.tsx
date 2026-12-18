@@ -16,6 +16,7 @@ const ICONS: Record<string, React.ReactNode> = {
   pocket: (<><path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" /></>),
   spending: <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />,
   vram: (<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>),
+  earn: (<><path d="M4 18l5-6 4 3 7-9" /><path d="M15 6h5v5" /></>),
   agents: <path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12" />,
   docs: (<><path d="M6 4h9l4 4v12H6z" /><path d="M14 4v5h5M9 13h7M9 17h5" /></>),
   status: <path d="M3 12h4l2-6 4 12 2-6h6" />,
@@ -37,6 +38,7 @@ const MAIN: [string, string, string][] = [
   ["/orders", "Orders", "orders"],
   ["/pocket", "Pocket", "pocket"],
   ["/spending", "Spending", "spending"],
+  ["/earn", "vEarn", "earn"],
   ["/vram", "vRAM", "vram"],
 ];
 const MORE: [string, string, string][] = [
