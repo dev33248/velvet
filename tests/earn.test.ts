@@ -17,3 +17,22 @@ test("monthly earnings and tier setup", () => {
   assert.deepEqual(EARN_TIERS.map((t) => t.id), [0, 1]);
   assert.ok(EARN_TIERS.every((t) => /^0x[0-9a-fA-F]{40}$/.test(t.vault) && t.risk.length > 40));
 });
+
+test("the vEarn lock stays shut without the right password", async () => {
+  process.env.SESSION_SECRET = "test-secret";
+  delete process.env.EARN_PASSWORD;
+  const g = await import("../lib/earnGate");
+  assert.equal(g.rightPassword(""), false, "no password set means nobody gets in");
+  assert.equal(g.earnUnlocked(""), false);
+  assert.equal(g.earnUnlocked(g.earnTicket()), false);
+  process.env.EARN_PASSWORD = "open sesame";
+  assert.equal(g.rightPassword("open sesame"), true);
+  assert.equal(g.rightPassword("open sesam"), false);
+  assert.equal(g.rightPassword(""), false);
+  assert.equal(g.earnUnlocked(g.earnTicket()), true);
+  assert.equal(g.earnUnlocked("x".repeat(64)), false);
+  assert.equal(g.earnUnlocked(undefined), false);
+  const before = g.earnTicket();
+  process.env.EARN_PASSWORD = "changed";
+  assert.equal(g.earnUnlocked(before), false, "changing the password locks everyone out again");
+});

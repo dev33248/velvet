@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { EARN_COOKIE, earnUnlocked } from "@/lib/earnGate";
 import { createPublicClient, http } from "viem";
 import { EARN_ADDRESS, EARN_TIERS, earnAbi, earnOpen, vaultAbi, yearlyRate } from "@/lib/earn";
 
@@ -12,6 +14,7 @@ let kept: { at: number; body: unknown } | null = null;
 // Live vEarn numbers, read from the chain: each tier's rate over the last seven days,
 // how much is in its vault, and how much of that is sitting unlent.
 export async function GET() {
+  if (!earnUnlocked(cookies().get(EARN_COOKIE)?.value)) return NextResponse.json({ error: "Locked." }, { status: 401 });
   if (kept && Date.now() - kept.at < 5 * 60_000) return NextResponse.json(kept.body);
   const rpc = process.env.NEXT_PUBLIC_RPC_URL, usdg = process.env.NEXT_PUBLIC_USDG_ADDRESS as `0x${string}` | undefined;
   if (!rpc) return NextResponse.json({ open: false, tiers: EARN_TIERS.map((t) => ({ id: t.id, ratePct: null, vaultUsd: null, idleUsd: null, capUsd: null, inUsd: null })) });

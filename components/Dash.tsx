@@ -38,7 +38,6 @@ const MAIN: [string, string, string][] = [
   ["/orders", "Orders", "orders"],
   ["/pocket", "Pocket", "pocket"],
   ["/spending", "Spending", "spending"],
-  ["/earn", "vEarn", "earn"],
   ["/vram", "vRAM", "vram"],
 ];
 const MORE: [string, string, string][] = [

@@ -744,3 +744,7 @@ html { background: #060608; }
 .earn-agree input { margin-top: 3px; accent-color: #f2f23a; }
 @media (max-width: 980px) { .earn-tiers { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .earn-tier dl { grid-template-columns: 1fr; } .earn-rate b { font-size: 38px; } }
+
+.earn-lock { display: grid; justify-items: center; gap: 12px; }
+.earn-lock input { width: min(320px, 100%); border: 1.5px solid var(--rule); border-radius: 999px; background: none; color: var(--paper); font: 500 16px var(--sans); padding: 12px 20px; text-align: center; outline: none; }
+.earn-lock input:focus { border-color: var(--paper); }
