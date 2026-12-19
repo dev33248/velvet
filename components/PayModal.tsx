@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { usdg, velvetPay, type Topup } from "@/lib/velvetPay";
 import { eth as chosenWallet, useModal } from "./Wallet";
-import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, parseUnits, toHex } from "viem";
+import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, isAddress, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
 import { isStock, MIN_STOCK_USD, STOCK_RATE, stockAbi, STOCKS, tokensFor, type Stock } from "@/lib/stocks";
 
@@ -21,9 +23,10 @@ const erc20 = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
 ] as const;
-const velvetPay = [
-  { type: "function", name: "pay", stateMutability: "nonpayable", inputs: [{ name: "orderId", type: "bytes32" }, { name: "amount", type: "uint256" }], outputs: [] },
-] as const;
+const SpiceCheckout = dynamic(() => import("./SpiceCheckout"), {
+  ssr: false,
+  loading: () => <p role="status">Loading Spice Flow…</p>,
+});
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
 
@@ -58,6 +61,10 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
     };
   }, [stock]);
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
+  const flowBusy = useCallback((busy: boolean) => setStep(current => current === "done" ? current : busy ? "working" : "idle"), []);
+  const [flow, setFlow] = useState<Topup | null>(null);
+  const canRoute = ready && env.chainId === usdg.chainId && env.usdg?.toLowerCase() === usdg.address &&
+    env.pay && isAddress(env.pay) && payer && isAddress(payer) && totalUsd > 0;
   useModal(() => step !== "working" && onClose());
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -156,8 +163,26 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
     setStep("done");
   }
 
+  if (flow) return (
+    <div className="veil pay-sheet" role="dialog" aria-modal="true" aria-label="Add credit" onClick={e => e.target === e.currentTarget && step !== "working" && onClose()}>
+      <div className="box modal spice">
+        <div className="box-head"><h2>Add credit</h2><span>Spice Flow</span></div>
+        <div className="body">
+          <SpiceCheckout order={flow} signedIn={payer} onBusy={flowBusy}
+            onPaid={balance => {
+              setNote(`$${flow.dollars} payment verified. Your credit is $${balance.toFixed(2)}.`);
+              setStep("done");
+              setFlow(null);
+              onPaid?.();
+            }} />
+          <button className="ghost" disabled={step === "working"} onClick={() => setFlow(null)}>Back to payment methods</button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="veil" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
+    <div className="veil pay-sheet" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
       <div className="box modal">
         <div className="box-head">
           <h2>Add credit</h2>
@@ -213,6 +238,14 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
             <button className="btn" disabled={!canPay || step === "working"} onClick={pay}>
               {step === "working" ? "Check your wallet" : `Pay with ${method}`}
             </button>
+          )}
+          {canRoute && step !== "done" && (
+            <button className="btn alt spice-entry" aria-label="Pay from another chain" disabled={step === "working"} onClick={() => {
+              setMethod("USDG");
+              setNote("");
+              setError("");
+              setFlow({ payer, pay: env.pay!, dollars: totalUsd.toFixed(2) });
+            }}>Pay from another chain</button>
           )}
           <button className="ghost" disabled={step === "working"} onClick={onClose}>
             {step === "done" ? "Close" : "Not now"}
