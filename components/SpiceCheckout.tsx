@@ -172,7 +172,7 @@ function Payment({ order, onBusy, onPaid, addToken }: Props & { addToken: (chain
     onSuccess: creditReceipt,
   });
   const { assets, fees, quote, status } = flow;
-  const { preview, sourceSpendCap, externalGasReserve, source: feeSource } = fees;
+  const { preview, sourceSpendCap, externalGasReserve } = fees;
   const busy = status.isExecuting || status.finalizing || checking;
   useEffect(() => {
     onBusy(busy);
@@ -244,6 +244,8 @@ function Payment({ order, onBusy, onPaid, addToken }: Props & { addToken: (chain
   const direct = flow.flags.directExecutionFeeNote;
   const ready = fees.ready && preview && sourceSpendCap !== undefined && sourceSpendCap > 0n && !quoteError;
   const gasSource = externalGasReserve?.fundingSource;
+  // The SDK includes source gas in the destination-denominated preview.
+  // Only the separately itemized wallet reserve needs to come out here.
   return <>
     <div className="spice-amount">Review funding</div>
     <dl className="spice-review">
@@ -251,7 +253,7 @@ function Payment({ order, onBusy, onPaid, addToken }: Props & { addToken: (chain
       <dt>Maximum spend</dt><dd>{ready ? units(sourceSpendCap, source) : "…"}</dd>
       <dt>Velvet credit</dt><dd>{dollars} USDG<small>Robinhood Chain · {short(payer)}</small></dd>
       {ready && !direct && <>
-        <dt>Network fees included</dt><dd>{feeSource && feeSource.gasFee > 0n && <>{units(feeSource.gasFee, feeSource)} + </>}{units(preview.gasFee + (preview.bridgeFee ?? 0n) - (externalGasReserve?.feeAmount ?? 0n), preview)}</dd>
+        <dt>Network fees included</dt><dd>{units(preview.gasFee + (preview.bridgeFee ?? 0n) - (externalGasReserve?.feeAmount ?? 0n), preview)}</dd>
         <dt>Spicenet fee included</dt><dd>{units(preview.spicenetFee, preview)}</dd>
         {externalGasReserve && externalGasReserve.nativeAmount > 0n && <>
           <dt>Gas for your wallet</dt><dd>{formatUnits(externalGasReserve.nativeAmount, 18)} ETH
