@@ -8,7 +8,7 @@ type Offer = { model: string; name: string; memoryGb: number; available: number;
 
 // Quick jump: press Ctrl+K (or ⌘K, or /) anywhere in the app, type a few letters, press Enter.
 // It reaches every page, every GPU on the market at today's price, and whatever you have running.
-export function Quick({ acct, pages, alerts, onTopup, onAlerts }: { acct: Account | null; pages: [string, string][]; alerts: boolean; onTopup: () => void; onAlerts: () => void }) {
+export function Quick({ acct, pages, alerts, onTopup, onAlerts, telegram }: { acct: Account | null; pages: [string, string][]; alerts: boolean; onTopup: () => void; onAlerts: () => void; telegram?: { linked: boolean; toggle: () => void } | null }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
@@ -48,11 +48,15 @@ export function Quick({ acct, pages, alerts, onTopup, onAlerts }: { acct: Accoun
     }
     for (const o of [...(offers ?? [])].sort((a, b) => a.usdPerHour - b.usdPerHour))
       out.push({ group: "Rent", label: `Rent ${o.name}`, hint: `$${o.usdPerHour.toFixed(2)} an hour, ${o.memoryGb} GB, ${o.available} free`, href: `/market?gpu=${encodeURIComponent(o.model)}&gb=${o.memoryGb}`, words: `gpu rent ${o.model} ${o.memoryGb}gb` });
+    // The last rental that can be started again in one tap.
+    const last = acct?.machines.find((x) => x.status !== "running" && x.status !== "starting" && x.again && x.spentUsd > 0);
+    if (last) out.push({ group: "Do", label: `Rent ${last.gpu} again`, hint: "same setup, today's price", href: `/machines?again=${last.id}`, words: "again repeat last rent same" });
     if (acct) out.push({ group: "Do", label: "Add credit", hint: `you have $${acct.balanceUsd.toFixed(2)}`, run: onTopup, words: "top up pay usdg money balance" });
+    if (telegram) out.push({ group: "Do", label: telegram.linked ? "Disconnect Telegram" : "Connect Telegram", hint: "alerts in Telegram, even with Velvet closed", run: telegram.toggle, words: "telegram tg bot alerts notify phone" });
     out.push({ group: "Do", label: alerts ? "Turn alerts off" : "Turn alerts on", hint: "a ping when a machine is ready or about to stop", run: onAlerts, words: "notify notification ping alerts" });
     for (const [href, label] of pages) out.push({ group: "Go to", label, href, words: href });
     return out;
-  }, [acct, offers, alerts, pages]);
+  }, [acct, offers, alerts, pages, telegram?.linked, !!telegram]);
 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = items.filter((i) => words.every((w) => `${i.label} ${i.hint ?? ""} ${i.words ?? ""} ${i.group}`.toLowerCase().includes(w)));

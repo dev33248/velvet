@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { caller, keyView, usage } from "@/lib/allowances";
 import { countryName } from "@/lib/places";
 import { markup } from "@/lib/prices";
+import { HOLDER_MIN, HOLDER_OFF, holderRate, vvetBalance } from "@/lib/holder";
 import { SAVE_FOLDER, savesReady } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { settle } from "@/lib/launch";
@@ -23,11 +24,14 @@ export async function GET(req: Request) {
     // machine that hit its limit or ran out of credit is already stopped.
     await settle(sql, await runningFor(sql, wallet));
     const a = await account(sql, wallet, key?.id);
+    const vvet = await vvetBalance(wallet);
     const burn = a.machines.filter((m) => m.status === "running").reduce((n, m) => n + Number(m.rate_micro_per_hour), 0);
     return NextResponse.json({
       wallet,
       ...(key ? { key: keyView(key, await usage(sql, key)) } : {}),
       canSave: savesReady(),
+      // The $VVET holder price: whether this wallet gets it right now, and what it takes.
+      holder: { tokens: vvet, min: HOLDER_MIN, off: HOLDER_OFF, on: vvet != null && vvet >= HOLDER_MIN },
       balanceUsd: toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
       creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
@@ -45,7 +49,12 @@ export async function GET(req: Request) {
         url: m.url,
         access: m.status === "running" ? m.access : null,
         note: m.note,
-        shareLink: m.status === "running" && m.share_code ? `https://www.velvet.computer/go/${m.share_code}` : null,
+        shareLink: m.status === "running" && m.share_code && (!m.share_until || new Date(m.share_until).getTime() > Date.now()) ? `https://www.velvet.computer/go/${m.share_code}` : null,
+        shareUntil: m.status === "running" && m.share_code && m.share_until && new Date(m.share_until).getTime() > Date.now() ? new Date(m.share_until).toISOString() : null,
+        shareAccess: !!m.share_access,
+        holder: !!m.holder,
+        // The order it was started with, so the page can offer it again in one tap.
+        again: m.order_spec ? { capUsd: m.order_spec.capUsd ?? null, capMinutes: m.order_spec.capMinutes ?? null, idleMinutes: m.order_spec.idleMinutes ?? null, region: m.order_spec.region ?? null, hf: m.order_spec.hf ?? null, mode: m.order_spec.mode ?? null } : null,
         capLabel: m.cap_label ?? null,
         capAt: m.status === "running" ? (capAt(m)?.toISOString() ?? null) : null,
         spentUsd: toUsd(m.spent_micro),
@@ -54,7 +63,7 @@ export async function GET(req: Request) {
         stage: m.status === "starting" ? (m.stage === "leased" ? "loading" : "ordered") : null,
         orderedAt: m.status === "starting" && m.ordered_at ? new Date(Number(m.ordered_at)).toISOString() : null,
         // When providers only offer above the listed price: what the customer would pay to take the cheapest offer.
-        askUsdPerHour: m.status === "starting" && m.stage !== "leased" && m.cheapest_usd != null && m.cap_usd != null && m.cheapest_usd > m.cap_usd ? Math.ceil(m.cheapest_usd * markup() * 100) / 100 : null,
+        askUsdPerHour: m.status === "starting" && m.stage !== "leased" && m.cheapest_usd != null && m.cap_usd != null && m.cheapest_usd > m.cap_usd ? (m.holder ? holderRate(Math.ceil(m.cheapest_usd * markup() * 100) / 100) : Math.ceil(m.cheapest_usd * markup() * 100) / 100) : null,
         byAgent: !!m.allowance_id,
         idleMinutes: m.idle_minutes ?? null,
         // How long the GPU has sat idle so far, in seconds, when idle stop is on.

@@ -39,6 +39,8 @@ const CAPS: { id: string; label: string; minutes?: number; usd?: number }[] = [
   { id: "d5", label: "$5 spent", usd: 5 },
 ];
 const money = (n: number) => `$${n.toFixed(2)}`;
+// A holder price can land between cents, so it shows a third decimal when it does.
+const fine = (n: number) => (Math.abs(n * 100 - Math.round(n * 100)) > 1e-6 ? `$${n.toFixed(3)}` : money(n));
 const keyOf = (o: { model: string; memoryGb: number }) => `${o.model}-${o.memoryGb}`;
 
 // A setup someone saved to start again later. Kept in this browser.
@@ -613,7 +615,12 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     }
     setPlacing(false);
   }
-  const perHour = Math.round(offer.usdPerHour * count * 100) / 100;
+  // $VVET holders pay 20% less. The server reads the balance again when the machine starts.
+  const hold = !!a.acct?.holder?.on;
+  const off = a.acct?.holder?.off ?? 0.2;
+  const listHour = Math.round(offer.usdPerHour * count * 100) / 100;
+  const holderHour = Math.round(offer.usdPerHour * count * (1 - off) * 10000) / 10000;
+  const perHour = hold ? holderHour : listHour;
   const hours = budget / perHour;
   const empty = budget <= 0;
 
@@ -639,13 +646,21 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
         </div>
         <div className="body">
           <div className="rate-line">
-            <b>{money(perHour)}</b>
+            <b>{fine(perHour)}</b>
             <span>
+              {hold && <s className="was">{money(listHour)}</s>}
               an hour, billed by the second
               <br />
               {offer.memoryGb * count} GB of GPU memory
             </span>
           </div>
+          {hold ? (
+            <p className="holdline on">{`Holder price. You hold at least ${(a.acct!.holder!.min / 1e6).toLocaleString("en-US")} million $VVET, so you pay ${Math.round(off * 100)}% less.`}</p>
+          ) : a.acct?.holder ? (
+            <p className="holdline">
+              {`Wallets holding ${(a.acct.holder.min / 1e6).toLocaleString("en-US")} million $VVET pay ${fine(holderHour)} an hour.`} <a href="/vvet">About $VVET</a>
+            </p>
+          ) : null}
 
           <h4>What should be on it?</h4>
           <div className="opts">

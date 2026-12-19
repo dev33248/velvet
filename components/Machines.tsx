@@ -142,7 +142,17 @@ const againLink = (m: Machine) =>
 function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: number; left: number; busy: boolean; onStop: () => void; canSave?: boolean }) {
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(m.shareLink ?? "");
+  const [shareUntil, setShareUntil] = useState<string | null>(m.shareUntil ?? null);
   const [sharing, setSharing] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareFor, setShareFor] = useState<number | null>(60);
+  const [shareKey, setShareKey] = useState(!!m.shareAccess);
+  // A desktop or an API machine needs its password or key to get in, so the owner can choose to pass it on.
+  const needsKey = m.setup === "desktop" || m.hfModel?.mode === "api";
+  useEffect(() => {
+    setShared(m.shareLink ?? "");
+    setShareUntil(m.shareUntil ?? null);
+  }, [m.shareLink, m.shareUntil]);
   const [limiting, setLimiting] = useState("");
   const [idling, setIdling] = useState("");
   const [folder, setFolder] = useState(m.saveFolder ?? "/root");
@@ -213,16 +223,29 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
   async function share() {
     setSharing("Making a link.");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ share: m.id }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ share: m.id, minutes: shareFor, withAccess: needsKey && shareKey }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.link) {
         setShared(d.link);
+        setShareUntil(d.until ?? null);
+        setShareOpen(false);
         await navigator.clipboard.writeText(d.link).catch(() => {});
         setSharing("Link copied.");
+        window.dispatchEvent(new Event("velvet:refresh"));
       } else setSharing(d.error ?? "The link couldn't be made. Try again.");
     } catch {
       setSharing("We couldn't reach the server. Try again.");
     }
+  }
+  async function unshare() {
+    setSharing("Stopping the link.");
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ unshare: m.id }) }).catch(() => null);
+    if (r?.ok) {
+      setShared("");
+      setShareUntil(null);
+      setSharing("The link no longer works.");
+      window.dispatchEvent(new Event("velvet:refresh"));
+    } else setSharing("That didn't work. Try again.");
   }
   const ran = m.startedAt ? (now - new Date(m.startedAt).getTime()) / 1000 : 0;
   const spent = Math.max(m.spentUsd, (ran * m.usdPerHour) / 3600);
@@ -345,12 +368,33 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
             {copied ? "Copied" : ssh ? "Copy command" : "Copy link"}
           </button>
           {!ssh && (
-            <button className="pill ghost" onClick={share}>
-              Share link
+            <button className="pill ghost" aria-expanded={shareOpen} onClick={() => setShareOpen((x) => !x)}>
+              {shared ? "Sharing" : "Share"}
             </button>
           )}
           <button className="stop" disabled={busy} onClick={onStop}>
             Stop
+          </button>
+        </div>
+      )}
+      {shareOpen && (
+        <div className="sharebox">
+          <p>Give someone a link to this machine. They don't need a wallet, and you can end it any time. You pay for the time as usual.</p>
+          <div className="seg" role="group" aria-label="How long the link works">
+            {([[60, "1 hour"], [1440, "1 day"], [null, "Until it stops"]] as const).map(([v, label]) => (
+              <button key={label} aria-pressed={shareFor === v} onClick={() => setShareFor(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {needsKey && (
+            <label className="check">
+              <input type="checkbox" checked={shareKey} onChange={(e) => setShareKey(e.target.checked)} />
+              {m.setup === "desktop" ? "Show them the password" : "Show them the API key"}
+            </label>
+          )}
+          <button className="pill" disabled={sharing === "Making a link."} onClick={share}>
+            {shared ? "Update the link" : "Make the link"}
           </button>
         </div>
       )}
@@ -374,7 +418,21 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
           <li>
             {shared ? (
               <>
-                Share link: <b>{shared.replace("https://", "")}</b>. Anyone with it lands on this machine, and it stops working when the machine stops.{sharing === "Link copied." ? " Copied." : ""}
+                {"Share link:"} <b>{shared.replace("https://", "")}</b>{" "}
+                {shareUntil ? (
+                  <>
+                    {"It works until"} <b>{new Date(shareUntil).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</b>.
+                  </>
+                ) : (
+                  "It works until the machine stops."
+                )}
+                {sharing === "Link copied." ? " Copied." : ""}{" "}
+                <button className="link" onClick={() => navigator.clipboard.writeText(shared).then(() => setSharing("Link copied."))}>
+                  Copy
+                </button>{" "}
+                <button className="link" onClick={unshare}>
+                  Stop sharing
+                </button>
               </>
             ) : (
               sharing
@@ -469,6 +527,63 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
 }
 
 // The page where a customer's balance and rentals live.
+// The last order, ready to start again at today's price.
+type Offer = { model: string; memoryGb: number; usdPerHour: number; available: number };
+function limitText(a: NonNullable<Machine["again"]>) {
+  if (a.capMinutes) return `stops after ${a.capMinutes >= 120 ? `${Math.round(a.capMinutes / 6) / 10} hours` : `${a.capMinutes} minutes`}`;
+  if (a.capUsd) return `stops at $${a.capUsd.toFixed(2)} spent`;
+  return "no limit";
+}
+function Again({ m, holder, onStarted }: { m: Machine; holder: boolean; onStarted: () => void }) {
+  const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [state, setState] = useState("");
+  useEffect(() => {
+    fetch("/api/prices").then((r) => r.json()).then((d) => setOffers(d.offers ?? [])).catch(() => setOffers([]));
+  }, []);
+  useEffect(() => setState(""), [m.id]);
+  const sizes = (offers ?? []).filter((o) => o.model === m.model).sort((a, b) => a.usdPerHour - b.usdPerHour);
+  const offer = sizes.length > 1 ? sizes.find((o) => o.memoryGb === m.memoryGb) : sizes[0];
+  const list = offer ? offer.usdPerHour * m.count : null;
+  const price = list == null ? null : holder ? Math.round(list * 0.8 * 10000) / 10000 : Math.round(list * 100) / 100;
+  const out = offers && (!offer || offer.available < m.count);
+  const a = m.again!;
+  const what = a.hf ? a.hf.split("/").pop() : setupName(m);
+  async function go() {
+    setState("Starting.");
+    try {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ again: m.id }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setState("");
+        onStarted();
+      } else setState(d.error ?? "It didn't start. Try again.");
+    } catch {
+      setState("We couldn't reach the server. Try again.");
+    }
+  }
+  return (
+    <div className="again" id="again">
+      <div>
+        <h3>{`Rent ${title(m)} again`}</h3>
+        <span>
+          {`${what}, ${limitText(a)}${a.idleMinutes ? `, stops when idle for ${a.idleMinutes} minutes` : ""}.`}{" "}
+          {out ? "None free right now." : price != null ? `${(price * 100) % 1 ? `$${price.toFixed(3)}` : `$${price.toFixed(2)}`} an hour now${holder ? ", with the holder price" : ""}.` : ""}
+        </span>
+        {state && state !== "Starting." && <i className="err">{state}</i>}
+      </div>
+      {out ? (
+        <a className="pill ghost" href={againLink(m)}>
+          Pick another GPU
+        </a>
+      ) : (
+        <button className="pill" disabled={!offers || state === "Starting."} onClick={go}>
+          {state === "Starting." ? "Starting" : "Rent again"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Machines({ view = "machines" }: { view?: "machines" | "spending" }) {
   const mine = view === "machines";
   const { address, connect, error, ready, acct, note, setNote, busy, setBusy, load, signIn } = useAccount();
@@ -480,6 +595,13 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
   const machines = acct?.machines ?? [];
   const live = machines.filter((m) => m.status === "running" || m.status === "starting");
   const past = machines.filter((m) => m.status !== "running" && m.status !== "starting");
+  // The rental offered again: one picked from the list or from quick jump, else the latest one that can be repeated.
+  const [againId, setAgainId] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("again");
+    if (q) setAgainId(q);
+  }, []);
+  const againM = past.find((m) => m.id === againId && m.again) ?? past.find((m) => m.again && m.spentUsd > 0) ?? null;
   // A machine card asks for fresh numbers after it changes something.
   useEffect(() => {
     const again = () => void load();
@@ -636,7 +758,11 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
         </div>
       )}
 
-      {acct && (mine ? live.length === 0 : machines.length === 0) && (
+      {mine && acct && againM && (
+        <Again m={againM} holder={!!acct.holder?.on} onStarted={() => (setAgainId(null), load())} />
+      )}
+
+      {acct && (mine ? live.length === 0 && !againM : machines.length === 0) && (
         <div className="empty">
           <h3>{mine ? "Nothing running" : "No rentals yet"}</h3>
           <p>When you rent a GPU it shows up here with its link, a live meter, and a button to stop it.</p>
@@ -735,11 +861,15 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
                         Saved files
                       </a>
                     ))}
-                    {m.model && (
-                      <a className="link" href={againLink(m)}>
+                    {m.again && mine ? (
+                      <button className="link" onClick={() => (setAgainId(m.id), document.getElementById("again")?.scrollIntoView({ behavior: "smooth", block: "center" }))}>
+                        Rent again
+                      </button>
+                    ) : m.model ? (
+                      <a className="link" href={m.again ? `/machines?again=${m.id}` : againLink(m)}>
                         Rent again
                       </a>
-                    )}
+                    ) : null}
                     {charged && (
                       <>
                         <button className="link" onClick={() => shareCard(m, secs)}>

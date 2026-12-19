@@ -113,6 +113,18 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS warm (provider text NOT NULL, setup text NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (provider, setup))`,
   // Providers that can't run models on the GPU, so model orders skip them.
   `CREATE TABLE IF NOT EXISTS avoid (provider text PRIMARY KEY, reason text NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
+  // The order a machine was started with, so it can be rented again in one tap.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS order_spec jsonb`,
+  // Started at the $VVET holder price.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS holder boolean NOT NULL DEFAULT false`,
+  // When a share link stops working. Null means when the machine stops.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS share_until timestamptz`,
+  // Whether the share page also shows the machine's sign-in line.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS share_access boolean NOT NULL DEFAULT false`,
+  // Telegram alerts: which chat each wallet connected, one-time link codes, and alerts already sent.
+  `CREATE TABLE IF NOT EXISTS tg_chats (wallet text PRIMARY KEY, chat_id bigint NOT NULL, name text, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS tg_codes (code text PRIMARY KEY, wallet text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS tg_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS notify (contact text PRIMARY KEY, kind text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -153,13 +165,15 @@ export interface NewMachine {
   capLabel?: string | null;
   allowanceId?: string | null;
   idleMinutes?: number | null;
+  orderSpec?: Record<string, unknown> | null;
+  holder?: boolean;
 }
 
 export async function createMachine(sql: Sql, m: NewMachine): Promise<Row> {
   const r = await sql(
-    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status, cap_seconds, cap_label, allowance_id, idle_minutes)
-     VALUES ($1, $2, $3, $4, $5, $6, 'starting', $7, $8, $9, $10) RETURNING *`,
-    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour, m.capSeconds ?? null, m.capLabel ?? null, m.allowanceId ?? null, m.idleMinutes ?? null],
+    `INSERT INTO machines (wallet, gpu_model, gpu_name, gpu_count, setup, rate_micro_per_hour, status, cap_seconds, cap_label, allowance_id, idle_minutes, order_spec, holder)
+     VALUES ($1, $2, $3, $4, $5, $6, 'starting', $7, $8, $9, $10, $11::jsonb, $12) RETURNING *`,
+    [w(m.wallet), m.gpuModel, m.gpuName, m.count, m.setup, m.rateMicroPerHour, m.capSeconds ?? null, m.capLabel ?? null, m.allowanceId ?? null, m.idleMinutes ?? null, m.orderSpec ? JSON.stringify(m.orderSpec) : null, !!m.holder],
   );
   return r[0];
 }
@@ -308,7 +322,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.share_until, m.share_access, m.holder, m.order_spec, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
             coalesce((SELECT json_agg(json_build_object('url', s.url, 'folder', s.folder, 'at', s.created_at) ORDER BY s.created_at DESC) FROM saves s WHERE s.machine_id = m.id AND s.created_at > now() - interval '7 days'), '[]') AS saves,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,
@@ -348,17 +362,31 @@ export async function startRecord(sql: Sql): Promise<Record<string, { ok: number
   return out;
 }
 
-// Gives a running machine a share code, once, and returns it.
-export async function shareMachine(sql: Sql, id: string, wallet: string, code: string): Promise<string | null> {
+// Gives a running machine a share link that works for `seconds`, or until it
+// stops when seconds is null. Sharing again keeps the link and resets the time.
+export async function shareMachine(sql: Sql, id: string, wallet: string, code: string, seconds: number | null = null, withAccess = false): Promise<{ code: string; until: string | null } | null> {
   const r = await sql(
-    `UPDATE machines SET share_code = coalesce(share_code, $3) WHERE id = $1 AND wallet = $2 AND status = 'running' AND url LIKE 'http%' RETURNING share_code`,
-    [id, w(wallet), code],
+    `UPDATE machines SET share_code = coalesce(share_code, $3), share_until = CASE WHEN $4::int IS NULL THEN NULL ELSE now() + make_interval(secs => $4::int) END, share_access = $5
+     WHERE id = $1 AND wallet = $2 AND status = 'running' AND url LIKE 'http%' RETURNING share_code, share_until`,
+    [id, w(wallet), code, seconds, withAccess],
   );
-  return r[0]?.share_code ?? null;
+  return r[0] ? { code: r[0].share_code, until: r[0].share_until ? new Date(r[0].share_until).toISOString() : null } : null;
 }
-export async function sharedUrl(sql: Sql, code: string): Promise<string | null> {
-  const r = await sql(`SELECT url FROM machines WHERE share_code = $1 AND status = 'running'`, [code]);
-  return r[0]?.url ?? null;
+// Ends a share link at once. The next share makes a new one.
+export async function unshareMachine(sql: Sql, id: string, wallet: string): Promise<boolean> {
+  const r = await sql(`UPDATE machines SET share_code = NULL, share_until = NULL, share_access = false WHERE id = $1 AND wallet = $2 RETURNING id`, [id, w(wallet)]);
+  return r.length > 0;
+}
+export async function sharedMachine(sql: Sql, code: string): Promise<{ url: string; gpu: string; count: number; setup: string; until: string | null; capAt: string | null; access: string | null } | null> {
+  const r = await sql(
+    `SELECT url, gpu_name, gpu_count, setup, share_until, started_at, cap_seconds, share_access, access FROM machines
+     WHERE share_code = $1 AND status = 'running' AND (share_until IS NULL OR share_until > now())`,
+    [code],
+  );
+  const m = r[0];
+  if (!m?.url) return null;
+  const cap = m.cap_seconds != null && m.started_at ? new Date(new Date(m.started_at).getTime() + Number(m.cap_seconds) * 1000).toISOString() : null;
+  return { url: m.url, gpu: m.gpu_name, count: m.gpu_count, setup: m.setup, until: m.share_until ? new Date(m.share_until).toISOString() : null, capAt: cap, access: m.share_access ? (m.access ?? null) : null };
 }
 
 export async function alertsFor(sql: Sql, wallet: string): Promise<Row[]> {

@@ -6,6 +6,7 @@ import { canLaunch } from "./akash";
 import { GPU_NAMES, ORDER_SETUPS, type SetupId } from "./catalog";
 import { begin, MAX_LIVE, MAX_STARTS_PER_HOUR } from "./launch";
 import { fetchOffers, type GpuOffer } from "./prices";
+import { holderRate, isHolder } from "./holder";
 import { balance, createMachine, expireOrders, limits, markRunning, noteOrder, openOrders, settleOrder, takeOrder, toMicro, toUsd, type Row, type Sql } from "./store";
 
 const MAX_TRIES = 3; // failed starts before an order gives up
@@ -59,25 +60,28 @@ export async function runOrders(sql: Sql, until: number): Promise<{ filled: numb
     }
     if (!(await takeOrder(sql, o.id))) continue;
     const sized = offers.filter((x) => x.model === offer.model).length > 1;
+    const holder = await isHolder(o.wallet);
+    const paid = holder ? holderRate(offer.usdPerHour) : offer.usdPerHour;
     const m = await createMachine(sql, {
       wallet: o.wallet,
       gpuModel: offer.model,
       gpuName: sized ? `${offer.name} ${offer.memoryGb} GB` : offer.name,
       count: 1,
       setup: o.setup,
-      rateMicroPerHour: toMicro(offer.usdPerHour),
+      rateMicroPerHour: toMicro(paid),
+      holder,
       capSeconds: o.minutes * 60,
       capLabel: `after ${o.minutes >= 120 ? `${Math.round(o.minutes / 6) / 10} hours` : `${o.minutes} minute${o.minutes === 1 ? "" : "s"}`}`,
     });
-    const done = { machineId: m.id as string, filledMicro: toMicro(offer.usdPerHour) };
+    const done = { machineId: m.id as string, filledMicro: toMicro(paid) };
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
-      await settleOrder(sql, o.id, "filled", { ...done, note: `Rented at $${offer.usdPerHour.toFixed(2)} an hour.` });
+      await settleOrder(sql, o.id, "filled", { ...done, note: `Rented at $${paid.toFixed(2)} an hour${holder ? ", with the $VVET holder price" : ""}.` });
       return { filled: 1, expired };
     }
     try {
       await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sized ? offer.memoryGb : undefined);
-      await settleOrder(sql, o.id, "filled", { ...done, note: `Rented at $${offer.usdPerHour.toFixed(2)} an hour.` });
+      await settleOrder(sql, o.id, "filled", { ...done, note: `Rented at $${paid.toFixed(2)} an hour${holder ? ", with the $VVET holder price" : ""}.` });
       return { filled: 1, expired };
     } catch {
       // The machine is already marked failed and nothing was charged.

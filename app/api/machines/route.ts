@@ -10,7 +10,9 @@ import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/
 import { accessStatus, isAbliterated, isAdmin } from "@/lib/access";
 import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
-import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd } from "@/lib/store";
+import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd, unshareMachine } from "@/lib/store";
+import { holderRate, isHolder } from "@/lib/holder";
+import { tgModel } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,6 +26,8 @@ export const maxDuration = 60;
 // allowance, on machines it started. Every machine it starts gets a stop time.
 // POST { advance: id } moves a starting machine forward and reports on it.
 // POST { stop: id } stops one.
+// POST { again: id } starts the same order as an earlier machine, at today's price.
+// POST { share: id, minutes? } makes a share link; POST { unshare: id } ends it.
 const DIAG =
   'env | grep -iE "nvidia|cuda|ollama|LD_LIB"; echo ---; nvidia-smi -L; echo ---; ls /usr/lib/ollama /usr/local/lib/ollama 2>&1 | head -40; echo ---; ls /usr/lib/x86_64-linux-gnu | grep -iE "nvidia|cuda" | head -20; echo ---; ollama --version; ollama ps; echo ---; OLLAMA_HOST=127.0.0.1:11999 OLLAMA_DEBUG=1 timeout 12 ollama serve 2>&1 | grep -iE "gpu|cuda|compute|nvidia|error|library" | cut -c1-400 | head -40';
 
@@ -32,7 +36,7 @@ export async function POST(req: Request) {
     const who = await caller(req, db);
     if (!who) return no(401, "Sign in with your wallet first, or send a live agent key.");
     const { wallet, key } = who;
-    const body = await req.json().catch(() => ({}));
+    let body = await req.json().catch(() => ({}));
     const sql = await db();
     // A key only reaches the machines it started.
     const mine = async (id: unknown) => {
@@ -84,7 +88,8 @@ export async function POST(req: Request) {
       const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'starting'`, [body.acceptPrice, wallet]);
       const st = m?.akash as AkashState | undefined;
       if (!m || !st || st.stage !== "deployed" || st.cheapestUsd == null || st.cheapestUsd <= st.spec.maxUsdPerHour) return no(409, "That offer has gone. It may start at the listed price, or try again.");
-      const newRate = Math.ceil(st.cheapestUsd * markup() * 100) / 100;
+      const listed = Math.ceil(st.cheapestUsd * markup() * 100) / 100;
+      const newRate = m.holder ? holderRate(listed) : listed;
       if (key?.max_rate_micro != null && toMicro(newRate) > Number(key.max_rate_micro)) return no(402, "That price is over this key's top rate.");
       const next = { ...st, spec: { ...st.spec, maxUsdPerHour: st.cheapestUsd * 1.001 } };
       await sql(`UPDATE machines SET rate_micro_per_hour = $2, akash = $3::jsonb WHERE id = $1 AND status = 'starting'`, [m.id, toMicro(newRate), JSON.stringify(next)]);
@@ -121,6 +126,7 @@ export async function POST(req: Request) {
           ready = p.ready;
           bytes = p.bytes;
           await sql(`UPDATE machines SET model_checked_at = now(), model_ready = $2, model_bytes = $3 WHERE id = $1`, [m.id, ready, bytes]);
+          if (ready && !m.model_ready) await tgModel(sql, m);
         } else await sql(`UPDATE machines SET model_checked_at = now() WHERE id = $1`, [m.id]);
       }
       return NextResponse.json({ ok: true, ready, gotGb: bytes != null ? bytes / 1e9 : null, sizeGb: hf.sizeGb ?? null });
@@ -163,11 +169,28 @@ export async function POST(req: Request) {
       }
     }
 
-    // POST { share: id } gives a running machine a link that works until it stops.
+    // POST { share: id, minutes? } gives a running machine a link for that many
+    // minutes (5 to 10080), or until it stops when minutes is left out.
     if (typeof body.share === "string") {
+      if (key) return no(403, "An agent key can't share machines.");
+      const mins = body.minutes == null ? null : Number(body.minutes);
+      if (mins !== null && !(Number.isInteger(mins) && mins >= 5 && mins <= 10080)) return no(400, "minutes must be a whole number from 5 to 10080, or left out for until it stops.");
       if (!(await mine(body.share))) return no(404, "That machine isn't running, or isn't yours.");
-      const code = await shareMachine(sql, body.share, wallet, randomBytes(8).toString("hex").replace(/[^a-z0-9]/g, "").slice(0, 10).padEnd(10, "0"));
-      return code ? NextResponse.json({ link: `https://www.velvet.computer/go/${code}` }) : no(404, "Only a running machine with a web address can be shared.");
+      const s = await shareMachine(sql, body.share, wallet, randomBytes(8).toString("hex").slice(0, 10), mins === null ? null : mins * 60, body.withAccess === true);
+      return s ? NextResponse.json({ link: `https://www.velvet.computer/go/${s.code}`, until: s.until }) : no(404, "Only a running machine with a web address can be shared.");
+    }
+    if (typeof body.unshare === "string") {
+      if (key) return no(403, "An agent key can't share machines.");
+      return (await unshareMachine(sql, body.unshare, wallet)) ? NextResponse.json({ ok: true }) : no(404, "That machine isn't yours.");
+    }
+
+    // POST { again: id } loads the order an earlier machine was started with and
+    // starts it again below, checked exactly like a new order.
+    if (typeof body.again === "string") {
+      if (!(await mine(body.again))) return no(404, "That machine isn't yours.");
+      const [old] = await sql(`SELECT order_spec FROM machines WHERE id = $1 AND wallet = $2`, [body.again, wallet.toLowerCase()]);
+      if (!old?.order_spec) return no(404, "That rental is from before Velvet kept orders. Rent it from the marketplace instead.");
+      body = { ...(old.order_spec as Record<string, unknown>) };
     }
 
     if (typeof body.advance === "string") {
@@ -235,8 +258,11 @@ export async function POST(req: Request) {
     if (l.live >= MAX_LIVE) return no(429, `You can run ${MAX_LIVE} machines at a time. Stop one first.`);
     if (l.recent >= MAX_STARTS_PER_HOUR) return no(429, "That's a lot of starts in one hour. Try again a little later.");
 
+    // $VVET holders pay less. The balance is read now and the price holds for the whole rental.
+    const holder = await isHolder(wallet);
+    const listRate = offer.usdPerHour * count;
+    const rate = holder ? holderRate(listRate) : listRate;
     // An optional limit, in dollars or minutes. Whichever comes first wins.
-    const rate = offer.usdPerHour * count;
     const capUsd = body.capUsd == null ? null : Number(body.capUsd);
     const capMinutes = body.capMinutes == null ? null : Number(body.capMinutes);
     if (capUsd !== null && !(capUsd >= 0.01 && capUsd <= 5000)) return no(400, "A spending limit must be between $0.01 and $5,000.");
@@ -260,16 +286,21 @@ export async function POST(req: Request) {
     if (capSeconds !== Infinity && capSeconds < 30) return no(400, "That limit is under 30 seconds on this GPU. Set it a little higher.");
     const capLabel = keyWhy || (capSeconds === Infinity ? null : byUsd <= byTime ? `at $${capUsd!.toFixed(2)} spent` : `after ${capMinutes! >= 120 ? `${Math.round(capMinutes! / 6) / 10} hours` : `${capMinutes} minute${capMinutes === 1 ? "" : "s"}`}`);
 
-    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel, allowanceId: key?.id ?? null, idleMinutes });
+    const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel, allowanceId: key?.id ?? null, idleMinutes, holder, orderSpec: {
+      model: offer.model, memoryGb: offer.memoryGb, count, setup, capUsd, capMinutes, idleMinutes, region,
+      ...(extra.custom ? { image: extra.custom.image, port: extra.custom.port } : {}),
+      ...(extra.sshKey ? { sshKey: extra.sshKey } : {}),
+      ...(extra.hf ? { hf: extra.hf.repo, mode: extra.hf.mode } : {}),
+    } });
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
-      return NextResponse.json({ id: m.id, status: "running", dryRun: true });
+      return NextResponse.json({ id: m.id, status: "running", dryRun: true, usdPerHour: toUsd(toMicro(rate)), holder });
     }
     try {
       await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, { ...extra, region: region ?? undefined });
     } catch (e) {
       return no(503, e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged. Try again.");
     }
-    return NextResponse.json({ id: m.id, status: "starting" });
+    return NextResponse.json({ id: m.id, status: "starting", usdPerHour: toUsd(toMicro(rate)), holder });
   });
 }

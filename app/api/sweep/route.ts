@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runAlerts } from "@/lib/alerts";
+import { runTelegram } from "@/lib/telegram";
 import { runOrders } from "@/lib/orders";
 import { runIdle } from "@/lib/idle";
 import { topUpAct, walletState } from "@/lib/akash";
@@ -56,7 +57,8 @@ export async function GET() {
       }
     }
     const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
+    const telegram = Date.now() < until ? await runTelegram(sql).catch((e) => (console.error("telegram failed", e), 0)) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
-    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, orders, idle: idle.checked });
+    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, telegram, orders, idle: idle.checked });
   });
 }

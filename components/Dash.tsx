@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
 import { InstallHelp, useAppInstall } from "./AppInstall";
+import { useTelegram } from "./Telegram";
 import { usePings } from "./Pings";
 import { Quick } from "./Quick";
 import { useAccount, useModal, WalletButton, type Machine } from "./Wallet";
@@ -24,6 +25,7 @@ const ICONS: Record<string, React.ReactNode> = {
   vvet: (<><circle cx="12" cy="12" r="8" /><path d="M9 9l3 6 3-6" /></>),
   search: (<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>),
   app: (<><rect x="6" y="3" width="12" height="18" rx="2.5" /><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5" /></>),
+  tg: (<><path d="M21 4 3 11l6 2 2 6 3-4 5 4z" /><path d="m9 13 8-6" /></>),
   bell: (<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
 };
 function Icon({ name }: { name: string }) {
@@ -68,6 +70,7 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const [paying, setPaying] = useState(false);
   useModal(() => setTopup(false), topup);
   const pings = usePings(acct);
+  const tg = useTelegram(acct);
   const app = useAppInstall();
   const [note, setNote] = useState("");
   const [mac, setMac] = useState(false);
@@ -138,6 +141,13 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
           <button className="dash-bell" aria-pressed={pings.on} onClick={() => void pings.toggle()}>
             <Icon name="bell" />
             {pings.on ? "Alerts on" : "Alerts off"}
+            <i />
+          </button>
+        )}
+        {tg.on && (
+          <button className="dash-bell dash-tg" aria-pressed={tg.linked} title={tg.linked && tg.name ? `Connected to ${tg.name}` : undefined} onClick={() => void tg.toggle()}>
+            <Icon name="tg" />
+            {tg.linked ? "Telegram on" : tg.waiting ? "Opening Telegram" : "Telegram off"}
             <i />
           </button>
         )}
@@ -280,7 +290,7 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
       )}
 
       {app.help && <InstallHelp ios={app.ios} onClose={app.closeHelp} />}
-      <Quick acct={acct} pages={PAGES} alerts={pings.on} onTopup={() => setTopup(true)} onAlerts={() => void pings.toggle()} />
+      <Quick acct={acct} pages={PAGES} alerts={pings.on} onTopup={() => setTopup(true)} onAlerts={() => void pings.toggle()} telegram={tg.on ? { linked: tg.linked, toggle: () => void tg.toggle() } : null} />
 
       <nav className="dash-bar" aria-label="Main">
         {[MAIN[0], MAIN[1], MAIN[3], MAIN[4]].map(([href, label, icon]) => (

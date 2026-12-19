@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { actBalanceUsd, advance, close, deploy, driverVersion, isOpen, MIN_DRIVER, type AkashState, type LaunchSpec } from "./akash";
 import type { SetupId } from "./catalog";
+import { tgFailed, tgReady, tgStopped } from "./telegram";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql, bill, capAt } from "./store";
 
 export const MAX_LIVE = 3; // machines one wallet can run at once
@@ -86,6 +87,7 @@ export async function step(sql: Sql, id: string): Promise<void> {
     const fail = async (note: string) => {
       await markFailed(sql, id, new Date(), note);
       await shut(sql, m);
+      await tgFailed(sql, m, note);
     };
     if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
     if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) {
@@ -128,8 +130,11 @@ export async function step(sql: Sql, id: string): Promise<void> {
       await setAkash(sql, id, r.state);
       // If the customer stopped it while it was loading, don't leave it rented.
       if (!(await markRunning(sql, id, new Date(), r.url, state.dseq, r.access))) await shut(sql, m);
-      else if (r.state.provider && state.spec.setup !== "custom" && state.spec.setup !== "model")
-        await sql(`INSERT INTO warm (provider, setup) VALUES ($1, $2) ON CONFLICT (provider, setup) DO UPDATE SET at = now()`, [r.state.provider, state.spec.setup]).catch(() => {});
+      else {
+        if (r.state.provider && state.spec.setup !== "custom" && state.spec.setup !== "model")
+          await sql(`INSERT INTO warm (provider, setup) VALUES ($1, $2) ON CONFLICT (provider, setup) DO UPDATE SET at = now()`, [r.state.provider, state.spec.setup]).catch(() => {});
+        await tgReady(sql, m);
+      }
     } catch (e) {
       console.error("advance failed", id, e);
       // A provider that accepted the order and then refused the setup won't recover.
@@ -146,6 +151,8 @@ export async function halt(sql: Sql, id: string, wallet?: string, note?: string)
   if (!m) return null;
   if (note) await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
   await shut(sql, m);
+  // The owner pressing Stop needs no message. Anything else stopping it does.
+  if (!wallet) await tgStopped(sql, m, note ?? "");
   return m;
 }
 
