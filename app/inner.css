@@ -809,3 +809,28 @@ html { background: #060608; }
 .veil .holdline a { color: inherit; }
 .dash-bell + .dash-tg { margin-top: 0; }
 .ap .sharebox .seg { display: inline-flex; }
+
+/* Cross-chain credit stays in the payment sheet. */
+.veil.pay-sheet { z-index: 50; }
+.veil .box.spice { max-height: 92dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.spice .box-head span, .spice small { display: block; font-size: 13px; font-weight: 400; color: var(--mute); }
+.spice .box-head span::before, .spice-entry::before { content: "✦"; color: var(--go); margin-right: 7px; }
+.spice-amount { font-size: 23px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 12px; }
+.spice-networks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 16px; }
+.spice-networks > * { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 10px 2px; text-align: center; font-size: 12px; background: var(--lift); border: 1px solid transparent; border-radius: 12px; }
+.spice-networks img { border-radius: 50%; }
+.spice-networks button:hover, .spice-list button:hover { border-color: var(--edge); }
+.spice-networks button[aria-pressed="true"] { border-color: var(--go); }
+.spice-token, .spice-list button { width: 100%; padding: 12px; background: none; border: 1px solid var(--rule); border-radius: 12px; font-size: 14px; color: inherit; }
+.spice-token { margin-bottom: 10px; }
+.spice-list { display: grid; gap: 6px; max-height: 32dvh; overflow-y: auto; }
+.spice-list button { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: 6px; }
+.spice-review { display: grid; grid-template-columns: 40% 1fr; align-items: baseline; gap: 12px; margin: 16px 0; font-size: 14px; }
+.spice-review dt { color: var(--mute); }
+.spice-review dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spice .spice-hash { font-size: 12px; }
+.veil .spice [role="alert"] { color: #ff8a8a; }
+.spice-receipt { margin: 14px 0 6px; font-size: 14px; }
+.spice-receipt summary { color: var(--mute); cursor: pointer; margin-bottom: 8px; }
+.spice-receipt summary:hover { color: var(--paper); }
+.spice-review small { overflow-wrap: normal; }

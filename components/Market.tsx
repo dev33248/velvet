@@ -520,7 +520,6 @@ function span(hours: number): string {
 }
 
 function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => void; init?: { setup?: SetupId; count?: number; capId?: string; hf?: string }; onSave?: (s: Saved) => void }) {
-  useModal(onClose);
   const [setup, setSetup] = useState<SetupId>(init?.setup ?? "jupyter");
   const [count, setCount] = useState(Math.min(init?.count ?? 1, Math.min(offer.available, 8)));
   const [budget, setBudget] = useState(5);
@@ -580,6 +579,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [placed, setPlaced] = useState("");
   const method: PayMethod = "USDG";
   const [paying, setPaying] = useState(false);
+  useModal(onClose, !paying);
   const [starting, setStarting] = useState(false);
   const [msg, setMsg] = useState("");
   const a = useAccount();
