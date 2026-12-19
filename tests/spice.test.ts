@@ -41,6 +41,7 @@ test("credit needs a matching payment and retries only its receipt after a lost 
     requests.push(JSON.parse(String(init.body)));
     if (requests.length === 1) throw new Error("Lost response");
     if (requests.length === 2) return Response.json({ held: true }, { status: 202 });
+    if (requests.length === 3) return Response.json({ addedUsd: 10.01, balanceUsd: 11.01 });
     return Response.json({ addedUsd: 0, balanceUsd: 11.01 });
   });
   await assert.rejects(claimCredit(order, { ...receipt, status: "reverted" }));
@@ -51,6 +52,7 @@ test("credit needs a matching payment and retries only its receipt after a lost 
   assert.equal(requests.length, 0);
   await assert.rejects(claimCredit(order, receipt), /Lost response/);
   await assert.rejects(claimCredit(order, receipt), /confirmed/);
-  assert.equal(await claimCredit(order, receipt), 11.01);
-  assert.deepEqual(requests, Array(3).fill({ txHash: transactionHash }));
+  assert.deepEqual(await claimCredit(order, receipt), { addedUsd: 10.01, balanceUsd: 11.01 });
+  assert.deepEqual(await claimCredit(order, receipt), { addedUsd: 0, balanceUsd: 11.01 });
+  assert.deepEqual(requests, Array(4).fill({ txHash: transactionHash }));
 });

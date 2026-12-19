@@ -8,6 +8,7 @@ export const velvetPay = parseAbi([
 export const usdg = { address: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", chainId: 4663, decimals: 6, symbol: "USDG" } as const;
 
 export type Topup = { payer: Address; pay: Address; dollars: string };
+export type CreditReceipt = { addedUsd: number; balanceUsd: number };
 
 export function paymentCalls({ payer, pay, dollars }: Topup, orderId: Hex, amount: bigint, ctx: BuildActionCallsContext) {
   if (ctx.chainId !== usdg.chainId || !isAddressEqual(ctx.destinationToken, usdg.address) ||
@@ -22,7 +23,7 @@ export function paymentCalls({ payer, pay, dollars }: Topup, orderId: Hex, amoun
 
 // A delivery or approval hash is never a credit. After an interruption the SDK
 // can finish the original order, so verify the confirmed event for this payer.
-export async function claimCredit({ pay, payer, dollars }: Topup, receipt: { transactionHash: Hex; status: string; logs: Log[] }) {
+export async function claimCredit({ pay, payer, dollars }: Topup, receipt: { transactionHash: Hex; status: string; logs: Log[] }): Promise<CreditReceipt> {
   const paid = parseEventLogs({ abi: velvetPay, eventName: "Paid", logs: receipt.logs }).filter(l => isAddressEqual(l.address, pay));
   if (receipt.status !== "success" || paid.length !== 1 || !isAddressEqual(paid[0].args.payer, payer) ||
       paid[0].args.amount !== parseUnits(dollars, usdg.decimals))
@@ -35,5 +36,5 @@ export async function claimCredit({ pay, payer, dollars }: Topup, receipt: { tra
   // Replaying this receipt after a lost response adds zero and returns the current balance.
   if (r.status !== 200 || d.held || (d.addedUsd !== Number(dollars) && d.addedUsd !== 0) || !Number.isFinite(d.balanceUsd))
     throw new Error("Velvet hasn't confirmed your credit yet.");
-  return d.balanceUsd as number;
+  return { addedUsd: d.addedUsd, balanceUsd: d.balanceUsd };
 }

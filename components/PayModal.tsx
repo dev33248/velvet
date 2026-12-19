@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { usdg, velvetPay, type Topup } from "@/lib/velvetPay";
-import { eth as chosenWallet, useModal } from "./Wallet";
+import { usdg, velvetPay, type CreditReceipt, type Topup } from "@/lib/velvetPay";
+import { eth as chosenWallet, short, useModal } from "./Wallet";
+import { SpicePanel } from "./SpicePanel";
 import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, isAddress, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
 import { isStock, MIN_STOCK_USD, STOCK_RATE, stockAbi, STOCKS, tokensFor, type Stock } from "@/lib/stocks";
@@ -25,7 +26,7 @@ const erc20 = [
 ] as const;
 const SpiceCheckout = dynamic(() => import("./SpiceCheckout"), {
   ssr: false,
-  loading: () => <p role="status">Loading Spice Flow…</p>,
+  loading: () => <SpicePanel><p role="status">Loading Spice Flow…</p></SpicePanel>,
 });
 
 export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
@@ -62,7 +63,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
   }, [stock]);
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const flowBusy = useCallback((busy: boolean) => setStep(current => current === "done" ? current : busy ? "working" : "idle"), []);
-  const [flow, setFlow] = useState<Topup | null>(null);
+  const [flow, setFlow] = useState<(Topup & { receipt?: CreditReceipt }) | null>(null);
   const canRoute = ready && env.chainId === usdg.chainId && env.usdg?.toLowerCase() === usdg.address &&
     env.pay && isAddress(env.pay) && payer && isAddress(payer) && totalUsd > 0;
   useModal(() => step !== "working" && onClose());
@@ -166,26 +167,39 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
   if (flow) return (
     <div className="veil pay-sheet" role="dialog" aria-modal="true" aria-label="Add credit" onClick={e => e.target === e.currentTarget && step !== "working" && onClose()}>
       <div className="box modal spice">
-        <div className="box-head"><h2>Add credit</h2><span>Spice Flow</span></div>
-        <div className="body">
+        {flow.receipt ? (
+          <SpicePanel robinhood>
+            <div className="spice-success" role="status">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <circle cx="32" cy="32" r="31" fill="#153323" stroke="#246a40" />
+                <path d="M18 32l10 10 18-20" stroke="#73e99e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <h3>{flow.receipt.addedUsd ? "Credit added" : "Payment already credited"}</h3>
+              <strong>${(flow.receipt.addedUsd || flow.receipt.balanceUsd).toFixed(2)}</strong>
+              <p>Available credit for {short(flow.payer)}
+                {flow.receipt.addedUsd > 0 && flow.receipt.balanceUsd !== flow.receipt.addedUsd && ` · $${flow.receipt.balanceUsd.toFixed(2)}`}</p>
+            </div>
+            <button className="btn" onClick={onClose}>Close</button>
+          </SpicePanel>
+        ) : <>
           <SpiceCheckout order={flow} signedIn={payer} onBusy={flowBusy}
-            onPaid={balance => {
-              setNote(`$${flow.dollars} payment verified. Your credit is $${balance.toFixed(2)}.`);
+            onPaid={receipt => {
               setStep("done");
-              setFlow(null);
+              setFlow({ ...flow, receipt });
               onPaid?.();
             }} />
           <button className="ghost" disabled={step === "working"} onClick={() => setFlow(null)}>Back to payment methods</button>
-        </div>
+        </>}
       </div>
     </div>
   );
 
   return (
     <div className="veil pay-sheet" role="dialog" aria-modal="true" aria-label="Add credit" onClick={(e) => e.target === e.currentTarget && step !== "working" && onClose()}>
-      <div className="box modal">
+      <div className={canRoute ? "box modal spice-methods" : "box modal"}>
         <div className="box-head">
           <h2>Add credit</h2>
+          {canRoute && <span className="spice-brand"><img src="/spice/robinhood.png" alt="" width="22" height="22" />Robinhood Chain</span>}
         </div>
         <div className="body">
           <div className="card" style={{ width: "100%", marginBottom: 14 }}>
@@ -245,7 +259,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
               setNote("");
               setError("");
               setFlow({ payer, pay: env.pay!, dollars: totalUsd.toFixed(2) });
-            }}>Pay from another chain</button>
+            }}><img src="/spice/spicenet.svg" alt="" width="25" height="25" />Pay from another chain</button>
           )}
           <button className="ghost" disabled={step === "working"} onClick={onClose}>
             {step === "done" ? "Close" : "Not now"}
