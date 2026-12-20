@@ -39,6 +39,13 @@ export const BURNS: Burn[] = [
     tokens: 3296275.84,
     tx: "https://robinhoodchain.blockscout.com/tx/0xca21d87688faf651850563b174eb37c58705853e19d2325013d1d2dbbfc486d8",
   },
+  {
+    n: 4,
+    date: "18 Dec 2026",
+    amount: "1,187,821.57 $VVET",
+    tokens: 1187821.57,
+    tx: "https://robinhoodchain.blockscout.com/tx/0xe8d40a752eb72639173e9dac79884b13c744b2c6e7b2a1900004f80889b81d0d",
+  },
 ];
 
 // Supply. Every token exists from launch; nothing is locked or vesting.
