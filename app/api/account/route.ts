@@ -4,6 +4,7 @@ import { countryName } from "@/lib/places";
 import { markup } from "@/lib/prices";
 import { myWaits } from "@/lib/waitlist";
 import { listSecrets } from "@/lib/secrets";
+import { myWorkspaces } from "@/lib/workspaces";
 import { HOLDER_MIN, HOLDER_OFF, holderRate, vvetBalance } from "@/lib/holder";
 import { SAVE_FOLDER, savesReady } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
     await settle(sql, await runningFor(sql, wallet));
     const a = await account(sql, wallet, key?.id);
     const vvet = await vvetBalance(wallet);
+    const spaces = await myWorkspaces(sql, wallet).catch(() => []);
     const burn = a.machines.filter((m) => m.status === "running").reduce((n, m) => n + Number(m.rate_micro_per_hour), 0);
     return NextResponse.json({
       wallet,
@@ -37,6 +39,7 @@ export async function GET(req: Request) {
       // GPUs this wallet asked to hear about when they come back.
       waits: await myWaits(sql, wallet).catch(() => []),
       // Secret names only, for the rent window's picker.
+      workspaces: spaces.map((x) => ({ name: x.name, saved: !!x.url })),
       secretNames: await listSecrets(sql, wallet).then((l) => l.map((x) => x.name)).catch(() => []),
       balanceUsd: toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
@@ -59,6 +62,7 @@ export async function GET(req: Request) {
         shareUntil: m.status === "running" && m.share_code && m.share_until && new Date(m.share_until).getTime() > Date.now() ? new Date(m.share_until).toISOString() : null,
         shareAccess: !!m.share_access,
         holder: !!m.holder,
+        workspace: m.workspace_id ? { name: spaces.find((x) => x.id === m.workspace_id)?.name ?? "workspace", state: m.workspace_state ?? null } : null,
         // The order it was started with, so the page can offer it again in one tap.
         again: m.order_spec ? { capUsd: m.order_spec.capUsd ?? null, capMinutes: m.order_spec.capMinutes ?? null, idleMinutes: m.order_spec.idleMinutes ?? null, region: m.order_spec.region ?? null, hf: m.order_spec.hf ?? null, mode: m.order_spec.mode ?? null } : null,
         capLabel: m.cap_label ?? null,

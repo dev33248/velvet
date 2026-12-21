@@ -49,6 +49,7 @@ export async function POST(req: Request) {
       const names = [...new Set(b.secrets as unknown[])].filter((n): n is string => typeof n === "string" && /^[A-Z_][A-Z0-9_]{0,63}$/.test(n)).slice(0, 20);
       if (names.length) spec.secrets = names;
     }
+    const ws = str(b.workspace, 40); if (ws) spec.workspace = ws;
     const sql = await db();
     if ((await mySchedules(sql, wallet)).length >= MAX_SCHEDULES) return no(400, `You can have up to ${MAX_SCHEDULES} schedules.`);
     const gpu = (str(b.gpu, 60) ?? model) + (count > 1 ? ` x${count}` : "");

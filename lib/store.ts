@@ -128,6 +128,12 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS schedules (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, gpu_name text NOT NULL, spec jsonb NOT NULL, days int[] NOT NULL, start_minute int NOT NULL, tz text NOT NULL, run_minutes int NOT NULL, paused boolean NOT NULL DEFAULT false, last_run_at timestamptz, last_note text, created_at timestamptz NOT NULL DEFAULT now())`,
   // Private secrets, sealed with a server-held key. length is kept only to show a hint.
   `CREATE TABLE IF NOT EXISTS secrets (wallet text NOT NULL, name text NOT NULL, value_sealed text NOT NULL, length int NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (wallet, name))`,
+  // Workspaces: a wallet's packed folder kept between machines. url is the latest copy.
+  `CREATE TABLE IF NOT EXISTS workspaces (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, name text NOT NULL, folder text NOT NULL, url text, saved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS workspaces_name ON workspaces (wallet, lower(name))`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS workspace_id uuid`,
+  // copying, done or failed: whether the workspace has been copied into the machine.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS workspace_state text`,
   `CREATE TABLE IF NOT EXISTS tg_chats (wallet text PRIMARY KEY, chat_id bigint NOT NULL, name text, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_codes (code text PRIMARY KEY, wallet text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`,

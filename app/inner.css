@@ -829,3 +829,5 @@ html { background: #060608; }
 .ap .secret-add input:first-child { font-family: "JetBrains Mono", ui-monospace, monospace; letter-spacing: .02em; }
 .ap .secrets .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .ap .secrets .fine.ok { color: inherit; }
+.ap .wsrow span { flex: 1 1 auto; }
+.veil .opts input[aria-label="New workspace name"] { background: transparent; border: 1px dashed var(--rule); border-radius: 999px; padding: 7px 14px; color: inherit; font: inherit; font-size: 14px; width: 150px; }

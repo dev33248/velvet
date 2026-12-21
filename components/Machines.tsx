@@ -398,6 +398,7 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
           </button>
         </div>
       )}
+      {canSave && <WorkspaceRow m={m} />}
       {canSave && (
         <div className="saverow">
           <span>Save a folder before it stops</span>
@@ -527,6 +528,43 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
 }
 
 // The page where a customer's balance and rentals live.
+// The machine's workspace: copied in at start, saved again when it stops.
+// A machine without one can be kept as a new workspace.
+function WorkspaceRow({ m }: { m: Machine }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState("");
+  const ws = m.workspace;
+  async function save() {
+    setBusy("Packing the folder. Big workspaces take a minute.");
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ saveWorkspace: m.id, ...(ws ? {} : { name: name.trim() }) }) }).catch(() => null);
+    const d = await r?.json().catch(() => ({}));
+    setBusy(r?.ok ? `Saved to ${d.workspace?.name}.` : d?.error ?? "That didn't save. Try again.");
+    if (r?.ok) window.dispatchEvent(new Event("velvet:refresh"));
+  }
+  const state = !ws ? "" : ws.state === "copying" || ws.state === "pending" ? "is being copied in" : ws.state === "failed" ? "couldn't be copied in, so it won't be saved over" : "is on this machine";
+  return (
+    <div className="saverow wsrow">
+      {ws ? (
+        <>
+          <span>{`Workspace ${ws.name} ${state}. It's saved again when the machine stops.`}</span>
+          <button className="pill ghost" disabled={busy.startsWith("Packing") || ws.state !== "done"} onClick={save}>
+            Save now
+          </button>
+        </>
+      ) : (
+        <>
+          <span>Keep this machine's files as a workspace</span>
+          <input type="text" maxLength={40} placeholder="Workspace name" aria-label="Workspace name" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="pill ghost" disabled={busy.startsWith("Packing") || !name.trim()} onClick={save}>
+            Keep
+          </button>
+        </>
+      )}
+      {busy && <i>{busy}</i>}
+    </div>
+  );
+}
+
 // The last order, ready to start again at today's price.
 type Offer = { model: string; memoryGb: number; usdPerHour: number; available: number };
 function limitText(a: NonNullable<Machine["again"]>) {

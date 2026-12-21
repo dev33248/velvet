@@ -614,7 +614,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}) }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -623,6 +623,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(false);
   }
   const [useSecrets, setUseSecrets] = useState<string[]>([]);
+  const [wsPick, setWsPick] = useState("");
   // A schedule: the same order, started on set days at a set time.
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [at, setAt] = useState("02:00");
@@ -636,7 +637,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setMsg("");
     const [hh, mm] = at.split(":").map(Number);
     try {
-      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
+      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok) setSaved(`Saved. ${d.schedule?.nextRunAt ? `The first run is ${new Date(d.schedule.nextRunAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""}`);
       else setMsg(d.error ?? "The schedule couldn't be saved. Try again.");
@@ -822,6 +823,24 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               </div>
               <p className="fine" style={{ margin: "10px 0 0" }}>
                 {region === "any" ? `Anywhere starts fastest. ${placesLine(offer.countries)}` : `We only take an offer from a provider in ${REGIONS[region]}. If none offers in a few minutes, it's cancelled and you aren't charged.`}
+              </p>
+            </>
+          )}
+
+          {a.acct && (
+            <>
+              <h4>Workspace</h4>
+              <div className="opts" role="group" aria-label="Workspace">
+                <button aria-pressed={!wsPick} onClick={() => setWsPick("")}>None</button>
+                {(a.acct.workspaces ?? []).map((w) => (
+                  <button key={w.name} aria-pressed={wsPick === w.name} onClick={() => setWsPick(w.name)}>
+                    {w.name}
+                  </button>
+                ))}
+                <input type="text" maxLength={40} placeholder="New workspace" aria-label="New workspace name" value={(a.acct.workspaces ?? []).some((w) => w.name === wsPick) ? "" : wsPick} onChange={(e) => setWsPick(e.target.value)} />
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                {wsPick ? `${(a.acct.workspaces ?? []).find((w) => w.name === wsPick)?.saved ? `${wsPick} is copied in once the machine is up and saved again when it stops` : `${wsPick} starts empty and is saved when the machine stops`}, so you can pick up on any GPU next time.` : "Your files, models and settings, carried from one machine to the next."} <a href="/workspaces">Workspaces</a>
               </p>
             </>
           )}

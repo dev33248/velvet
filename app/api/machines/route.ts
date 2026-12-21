@@ -13,6 +13,8 @@ import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd, unshareMachine } from "@/lib/store";
 import { holderRate, isHolder } from "@/lib/holder";
 import { loadSecrets, MAX_SECRETS, NAME_RE, seal } from "@/lib/secrets";
+import { defaultFolder, makeWorkspace, MAX_WORKSPACES, myWorkspaces, restoreDone, saveWorkspace, workspaceByName, WS_NAME_RE } from "@/lib/workspaces";
+import { SaveError as WsError } from "@/lib/saves";
 import { tgModel } from "@/lib/telegram";
 
 export const runtime = "nodejs";
@@ -139,6 +141,11 @@ export async function POST(req: Request) {
       if (!(await mine(body.stats))) return no(404, "That machine isn't running, or isn't yours.");
       const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.stats, wallet]);
       if (!m) return no(404, "That machine isn't running.");
+      // A workspace still being copied in: check whether it has finished.
+      if (m.workspace_state === "copying" && m.akash && process.env.LAUNCH_MODE === "live") {
+        const st = await restoreDone(m.akash as AkashState).catch(() => null);
+        if (st === "done" || st === "failed") await sql(`UPDATE machines SET workspace_state = $2 WHERE id = $1`, [m.id, st]);
+      }
       const fresh = m.gpu_checked_at && Date.now() - new Date(m.gpu_checked_at).getTime() < 20_000;
       if (!fresh && m.akash && process.env.LAUNCH_MODE === "live") {
         const g = await gpuStats(m.akash as AkashState).catch(() => null);
@@ -166,6 +173,32 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, ...r, keepDays: KEEP_DAYS });
       } catch (e) {
         if (e instanceof SaveError) return no(400, e.message);
+        throw e;
+      }
+    }
+
+    // POST { saveWorkspace: id, name? } packs the machine's workspace folder now.
+    // A machine with no workspace yet gets one called `name`.
+    if (typeof body.saveWorkspace === "string") {
+      if (key) return no(403, "An agent key can't save workspaces.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.saveWorkspace, wallet]);
+      if (!m) return no(404, "That machine isn't running, or isn't yours.");
+      if (!m.akash || process.env.LAUNCH_MODE !== "live") return no(400, "Only a real running machine can save a workspace.");
+      let ws = m.workspace_id ? (await myWorkspaces(sql, wallet)).find((x) => x.id === m.workspace_id) ?? null : null;
+      if (!ws) {
+        const name = String(body.name ?? "").trim();
+        if (!WS_NAME_RE.test(name)) return no(400, "Give the workspace a short name.");
+        const have = await myWorkspaces(sql, wallet);
+        if (have.length >= MAX_WORKSPACES && !have.some((x) => x.name.toLowerCase() === name.toLowerCase())) return no(400, `You can keep up to ${MAX_WORKSPACES} workspaces.`);
+        const folder = typeof body.folder === "string" && body.folder.trim() ? body.folder.trim() : defaultFolder(m.setup);
+        ws = await makeWorkspace(sql, wallet, name, folder);
+        await sql(`UPDATE machines SET workspace_id = $2, workspace_state = 'done' WHERE id = $1`, [m.id, ws.id]);
+      }
+      try {
+        const saved = await saveWorkspace(sql, { id: m.id, akash: m.akash as AkashState }, ws);
+        return NextResponse.json({ ok: true, workspace: { name: saved.name, folder: saved.folder, savedAt: saved.savedAt } });
+      } catch (e) {
+        if (e instanceof WsError) return no(400, e.message);
         throw e;
       }
     }
@@ -230,6 +263,20 @@ export async function POST(req: Request) {
       const key = String(body.sshKey ?? "").trim();
       if (!SSH_KEY_RE.test(key)) return no(400, "Paste your public SSH key. It starts with ssh-ed25519 or ssh-rsa.");
       extra.sshKey = key;
+    }
+    // A workspace to copy in once the machine is up, and to save again when it stops.
+    // A name that doesn't exist yet starts a new, empty workspace.
+    const wsName = typeof body.workspace === "string" ? body.workspace.trim() : "";
+    let wsId: string | null = null, wsHasCopy = false;
+    if (wsName) {
+      if (!WS_NAME_RE.test(wsName)) return no(400, "That workspace name doesn't look right.");
+      let ws = await workspaceByName(sql, wallet, wsName);
+      if (!ws) {
+        if ((await myWorkspaces(sql, wallet)).length >= MAX_WORKSPACES) return no(400, `You can keep up to ${MAX_WORKSPACES} workspaces.`);
+        ws = await makeWorkspace(sql, wallet, wsName, defaultFolder(setup));
+      }
+      wsId = ws.id;
+      wsHasCopy = !!ws.url;
     }
     // The wallet's own secrets, by name, loaded into the machine as environment variables.
     const secretNames = Array.isArray(body.secrets) ? [...new Set(body.secrets as unknown[])].filter((n): n is string => typeof n === "string") : [];
@@ -300,7 +347,9 @@ export async function POST(req: Request) {
       ...(extra.sshKey ? { sshKey: extra.sshKey } : {}),
       ...(extra.hf ? { hf: extra.hf.repo, mode: extra.hf.mode } : {}),
       ...(secretNames.length ? { secrets: secretNames } : {}),
+      ...(wsName ? { workspace: wsName } : {}),
     } });
+    if (wsId) await sql(`UPDATE machines SET workspace_id = $2, workspace_state = $3 WHERE id = $1`, [m.id, wsId, wsHasCopy ? "pending" : "done"]);
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
       return NextResponse.json({ id: m.id, status: "running", dryRun: true, usdPerHour: toUsd(toMicro(rate)), holder });

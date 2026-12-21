@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { actBalanceUsd, advance, close, deploy, driverVersion, isOpen, MIN_DRIVER, type AkashState, type LaunchSpec } from "./akash";
 import type { SetupId } from "./catalog";
 import { tgFailed, tgReady, tgStopped } from "./telegram";
+import { saveWorkspace, startRestore, type Workspace } from "./workspaces";
 import { claim, lock, markClosed, markFailed, markRunning, release, setAkash, stop, unlock, type Row, type Sql, bill, capAt } from "./store";
 
 export const MAX_LIVE = 3; // machines one wallet can run at once
@@ -134,6 +135,12 @@ export async function step(sql: Sql, id: string): Promise<void> {
         if (r.state.provider && state.spec.setup !== "custom" && state.spec.setup !== "model")
           await sql(`INSERT INTO warm (provider, setup) VALUES ($1, $2) ON CONFLICT (provider, setup) DO UPDATE SET at = now()`, [r.state.provider, state.spec.setup]).catch(() => {});
         await tgReady(sql, m);
+        // Copy the workspace in, in the background on the machine.
+        if (m.workspace_id && m.workspace_state === "pending") {
+          const [ws] = await sql(`SELECT url, folder FROM workspaces WHERE id = $1`, [m.workspace_id]);
+          const ok = ws?.url ? await startRestore({ ...state, ...r.state } as AkashState, ws.url, ws.folder).catch(() => false) : false;
+          await sql(`UPDATE machines SET workspace_state = $2 WHERE id = $1`, [id, ok ? "copying" : "failed"]);
+        }
       }
     } catch (e) {
       console.error("advance failed", id, e);
@@ -150,6 +157,16 @@ export async function halt(sql: Sql, id: string, wallet?: string, note?: string)
   const m = await stop(sql, id, new Date(), wallet);
   if (!m) return null;
   if (note) await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
+  // Billing has stopped. Pack the workspace before the machine goes, unless its
+  // copy never finished coming in, so a half-empty folder can't replace a good copy.
+  if (m.workspace_id && m.workspace_state === "done" && m.akash && process.env.LAUNCH_MODE === "live") {
+    const [ws] = await sql(`SELECT * FROM workspaces WHERE id = $1`, [m.workspace_id]);
+    if (ws) {
+      const w: Workspace = { id: ws.id, name: ws.name, folder: ws.folder, url: ws.url ?? null, savedAt: null, createdAt: "" };
+      const saved = await saveWorkspace(sql, { id: m.id, akash: m.akash as AkashState }, w).then(() => true).catch((e) => (console.error("workspace save on stop failed", m.id, e), false));
+      await sql(`UPDATE machines SET note = coalesce(note || ' ', '') || $2 WHERE id = $1`, [id, saved ? `Workspace ${ws.name} saved.` : `Workspace ${ws.name} couldn't be saved; the last copy is kept.`]);
+    }
+  }
   await shut(sql, m);
   // The owner pressing Stop needs no message. Anything else stopping it does.
   if (!wallet) await tgStopped(sql, m, note ?? "");
