@@ -16,6 +16,7 @@ const ICONS: Record<string, React.ReactNode> = {
   machines: (<><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></>),
   orders: (<><path d="M5 6h14M5 12h14M5 18h9" /><path d="M17 16l2 2 3-4" /></>),
   schedules: (<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M12 13v3l2 1" /></>),
+  secrets: (<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>),
   pocket: (<><path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" /></>),
   spending: <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />,
   vram: (<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>),
@@ -48,6 +49,7 @@ const MAIN: [string, string, string][] = [
 ];
 const MORE: [string, string, string][] = [
   ["/agents", "Agents", "agents"],
+  ["/secrets", "Secrets", "secrets"],
   ["/docs", "Docs", "docs"],
   ["/status", "Status", "status"],
   ["/vvet", "$VVET", "vvet"],

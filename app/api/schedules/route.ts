@@ -45,6 +45,10 @@ export async function POST(req: Request) {
     if (setup === "model") { const hf = str(b.hf, 300); if (!hf) return no(400, "Paste the Hugging Face model to run."); spec.hf = hf; spec.mode = b.mode === "api" ? "api" : "chat"; }
     if (setup === "custom") { const image = str(b.image, 300), port = int(b.port, 1, 65535); if (!image || !port) return no(400, "A custom image needs an image name and a port."); spec.image = image; spec.port = port; }
     if (setup === "ubuntu-ssh") { const key = str(b.sshKey, 1400); if (!key) return no(400, "Add your public SSH key."); spec.sshKey = key; }
+    if (Array.isArray(b.secrets) && b.secrets.length) {
+      const names = [...new Set(b.secrets as unknown[])].filter((n): n is string => typeof n === "string" && /^[A-Z_][A-Z0-9_]{0,63}$/.test(n)).slice(0, 20);
+      if (names.length) spec.secrets = names;
+    }
     const sql = await db();
     if ((await mySchedules(sql, wallet)).length >= MAX_SCHEDULES) return no(400, `You can have up to ${MAX_SCHEDULES} schedules.`);
     const gpu = (str(b.gpu, 60) ?? model) + (count > 1 ? ` x${count}` : "");

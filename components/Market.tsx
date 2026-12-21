@@ -614,7 +614,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}) }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -622,6 +622,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     }
     setStarting(false);
   }
+  const [useSecrets, setUseSecrets] = useState<string[]>([]);
   // A schedule: the same order, started on set days at a set time.
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [at, setAt] = useState("02:00");
@@ -635,7 +636,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setMsg("");
     const [hh, mm] = at.split(":").map(Number);
     try {
-      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
+      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok) setSaved(`Saved. ${d.schedule?.nextRunAt ? `The first run is ${new Date(d.schedule.nextRunAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""}`);
       else setMsg(d.error ?? "The schedule couldn't be saved. Try again.");
@@ -821,6 +822,22 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               </div>
               <p className="fine" style={{ margin: "10px 0 0" }}>
                 {region === "any" ? `Anywhere starts fastest. ${placesLine(offer.countries)}` : `We only take an offer from a provider in ${REGIONS[region]}. If none offers in a few minutes, it's cancelled and you aren't charged.`}
+              </p>
+            </>
+          )}
+
+          {(a.acct?.secretNames?.length ?? 0) > 0 && (
+            <>
+              <h4>Load your secrets</h4>
+              <div className="opts" role="group" aria-label="Secrets to load">
+                {a.acct!.secretNames!.map((n) => (
+                  <button key={n} className="mono" aria-pressed={useSecrets.includes(n)} onClick={() => setUseSecrets((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]))}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="fine" style={{ margin: "10px 0 0" }}>
+                {useSecrets.length ? `${useSecrets.join(", ")} will be set on the machine.` : "Tap any to set it as an environment variable on the machine."} <a href="/secrets">Manage secrets</a>
               </p>
             </>
           )}

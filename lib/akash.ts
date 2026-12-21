@@ -4,6 +4,7 @@
 // the whole thing: deploy() places the order, advance() takes the best offer
 // and hands the provider the setup, then keeps checking until the machine
 // answers. close() ends the rental and returns the unused deposit.
+import { unseal } from "./secrets";
 import https from "node:https";
 import net from "node:net";
 import {
@@ -92,6 +93,7 @@ export interface LaunchSpec {
   sshKey?: string; // the customer's public key, for the SSH setup
   region?: RegionId; // only take an offer from a provider in this region
   hf?: { repo: string; tag: string | null; mode: "chat" | "api"; sizeGb?: number }; // for the Hugging Face setup
+  envSealed?: string; // the customer's secrets, still encrypted; opened only when the manifest is built
 }
 export interface AkashState {
   spec: LaunchSpec;
@@ -123,6 +125,12 @@ export function buildSdl(spec: LaunchSpec): SDLInput {
     service = { image: API_IMAGE, args: ["--model", spec.hf.repo, "--served-model-name", spec.hf.repo, "--api-key", spec.secret, "--max-model-len", "8192", "--gpu-memory-utilization", "0.9"], expose: [{ port: 8000, as: 80, to: [{ global: true }] }] };
   else if (img) service = { image: img.image, ...(img.env ? { env: img.env(spec.secret) } : {}), expose: [{ port: img.port, as: 80, to: [{ global: true }] }] };
   else throw new Error(`The ${spec.setup} setup can't be launched yet.`);
+  // The customer's own secrets, added after the setup's variables so they can't replace them.
+  if (spec.envSealed) {
+    const own = unseal<Record<string, string>>(spec.envSealed);
+    const set = new Set(((service.env as string[] | undefined) ?? []).map((e) => e.split("=")[0]));
+    service.env = [...((service.env as string[] | undefined) ?? []), ...Object.entries(own).filter(([k]) => !set.has(k)).map(([k, v]) => `${k}=${v}`)];
+  }
   const perBlock = Math.max(1, Math.floor((spec.maxUsdPerHour * BID_ROOM * 1_000_000) / BLOCKS_PER_HOUR));
   const gpu = spec.model ? { gpu: { units: spec.count, attributes: { vendor: { nvidia: [{ model: spec.model, ...(spec.ramGi ? { ram: `${spec.ramGi}Gi` } : {}) }] } } } } : {};
   return {

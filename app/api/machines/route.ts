@@ -12,6 +12,7 @@ import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
 import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd, unshareMachine } from "@/lib/store";
 import { holderRate, isHolder } from "@/lib/holder";
+import { loadSecrets, MAX_SECRETS, NAME_RE, seal } from "@/lib/secrets";
 import { tgModel } from "@/lib/telegram";
 
 export const runtime = "nodejs";
@@ -217,7 +218,7 @@ export async function POST(req: Request) {
     if (!SETUPS[setup] || !Number.isInteger(count) || count < 1 || count > 8) return no(400, "That order doesn't look right.");
     if (mode === "live" && !canLaunch(setup)) return no(400, `${SETUPS[setup].name} opens soon. Pick another setup for now.`);
     // Two setups need something from the customer: an image and port, or a public key.
-    const extra: { custom?: { image: string; port: number }; sshKey?: string; hf?: { repo: string; tag: string | null; mode: ModelMode; sizeGb: number } } = {};
+    const extra: { custom?: { image: string; port: number }; sshKey?: string; hf?: { repo: string; tag: string | null; mode: ModelMode; sizeGb: number }; envSealed?: string } = {};
     if (setup === "custom") {
       const image = String(body.image ?? "").trim();
       const port = Number(body.port);
@@ -229,6 +230,14 @@ export async function POST(req: Request) {
       const key = String(body.sshKey ?? "").trim();
       if (!SSH_KEY_RE.test(key)) return no(400, "Paste your public SSH key. It starts with ssh-ed25519 or ssh-rsa.");
       extra.sshKey = key;
+    }
+    // The wallet's own secrets, by name, loaded into the machine as environment variables.
+    const secretNames = Array.isArray(body.secrets) ? [...new Set(body.secrets as unknown[])].filter((n): n is string => typeof n === "string") : [];
+    if (secretNames.length > MAX_SECRETS || secretNames.some((n) => !NAME_RE.test(n))) return no(400, "secrets must be a list of your secret names.");
+    if (secretNames.length) {
+      const got = await loadSecrets(sql, wallet, secretNames);
+      if ("missing" in got) return no(400, `You don't have a secret called ${got.missing}. Add it on the Secrets page.`);
+      extra.envSealed = seal(got.env);
     }
 
     // The price always comes from the live market, never from the browser.
@@ -290,6 +299,7 @@ export async function POST(req: Request) {
       ...(extra.custom ? { image: extra.custom.image, port: extra.custom.port } : {}),
       ...(extra.sshKey ? { sshKey: extra.sshKey } : {}),
       ...(extra.hf ? { hf: extra.hf.repo, mode: extra.hf.mode } : {}),
+      ...(secretNames.length ? { secrets: secretNames } : {}),
     } });
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
