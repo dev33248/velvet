@@ -5,10 +5,9 @@ import { goodFor, ORDER_SETUPS, SETUP_ETA, SETUPS, type SetupId } from "@/lib/ca
 import { cost, estimate, TASKS, took } from "@/lib/estimate";
 import type { Recommendation } from "@/lib/sizing";
 import { Chat } from "./Chat";
-import { useOffers, type Offer } from "./Live";
+import { useOffers, type Offer, type SoldOut } from "./Live";
 import { countryName, REGIONS, type RegionId } from "@/lib/places";
 import { FEATURED, repoOf, type ModelMode, type ModelPlan } from "@/lib/hf";
-import { isAbliterated } from "@/lib/access";
 
 // "In the US, Germany and 3 more countries." from two-letter codes.
 function placesLine(codes?: string[]): string {
@@ -98,6 +97,49 @@ function Trend({ prices }: { prices: number[] }) {
   );
 }
 
+
+// Cards with none free right now. A signed-in wallet can ask to be told the
+// moment one is, on Telegram if connected and on the site.
+function SoldOutList() {
+  const { soldOut } = useOffers();
+  const a = useAccount();
+  const [waits, setWaits] = useState<NonNullable<NonNullable<typeof a.acct>["waits"]>>([]);
+  const [msg, setMsg] = useState("");
+  useEffect(() => setWaits(a.acct?.waits ?? []), [a.acct?.waits]);
+  if (!soldOut.length) return null;
+  const waiting = (o: SoldOut) => waits.find((x) => x.model === o.model && x.memoryGb === o.memoryGb && !x.freeAt);
+  async function toggle(o: SoldOut) {
+    setMsg("");
+    const on = !!waiting(o);
+    const r = await fetch("/api/waitlist", { method: on ? "DELETE" : "POST", body: JSON.stringify({ model: o.model, memoryGb: o.memoryGb, gpu: o.name }) }).catch(() => null);
+    const d = await r?.json().catch(() => ({}));
+    if (r?.ok) setWaits(d.waits ?? []);
+    else setMsg(d?.error ?? "That didn't work. Try again.");
+  }
+  return (
+    <div className="soldout">
+      <h3>Sold out right now</h3>
+      <p>{a.acct ? "Tap one and we'll tell you the moment it's free, here and on Telegram if you've connected it." : "Sign in and we'll tell you the moment one of these is free."}</p>
+      <ul>
+        {soldOut.map((o) => {
+          const on = !!waiting(o);
+          return (
+            <li key={`${o.model}-${o.memoryGb}`}>
+              <b>{o.name}</b>
+              <span>{`${o.memoryGb} GB, last ${money(o.usdPerHour)} an hour`}</span>
+              {a.acct && (
+                <button className={on ? "pill" : "pill ghost"} aria-pressed={on} onClick={() => void toggle(o)}>
+                  {on ? "We'll tell you" : "Tell me when it's free"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {msg && <p className="err">{msg}</p>}
+    </div>
+  );
+}
 
 export function Market() {
   const { offers, failed } = useOffers();
@@ -267,12 +309,11 @@ export function Market() {
             {FEATURED.map((f) => (
               <button key={f.repo} title={f.blurb} onClick={() => openModel(f.repo, f.minGb)}>
                 {f.name}
-                {f.uncensored && <i className="early">Early access</i>}
               </button>
             ))}
             <button onClick={() => openModel("", 24)}>Paste any Hugging Face model</button>
           </div>
-          <p className="modelnote">Works with any public model on Hugging Face, including the 5,000+ abliterated ones. Abliterated models are in early access.</p>
+          <p className="modelnote">Works with any public model on Hugging Face, including the 5,000+ abliterated ones.</p>
           </div>
         </details>
 
@@ -407,6 +448,7 @@ export function Market() {
             ))}
           </ul>
         )}
+        <SoldOutList />
       </section>
 
       {picks.length > 0 && !table && !picked && (
@@ -534,26 +576,6 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   const [hf, setHf] = useState(init?.hf ?? "");
   const [mode, setMode] = useState<ModelMode>("chat");
   const [fit, setFit] = useState<{ plan?: ModelPlan; error?: string; checking?: boolean }>({});
-  // Abliterated models are early access: check this wallet's status.
-  const gated = setup === "model" && isAbliterated(hf);
-  const [access, setAccess] = useState<{ status: string; signedIn?: boolean }>({ status: "none" });
-  const [contact, setContact] = useState("");
-  const [reason, setReason] = useState("");
-  const [asking, setAsking] = useState("");
-  useEffect(() => {
-    if (!gated) return;
-    fetch("/api/access").then((r) => r.json()).then(setAccess).catch(() => {});
-  }, [gated]);
-  async function requestAccess() {
-    setAsking("Sending.");
-    const r = await fetch("/api/access", { method: "POST", body: JSON.stringify({ contact, reason }) }).catch(() => null);
-    const d = await r?.json().catch(() => ({}));
-    if (r?.ok) {
-      setAccess({ status: d.status, signedIn: true });
-      setAsking("");
-    } else setAsking(d?.error ?? "That didn't send. Try again.");
-  }
-  const locked = gated && access.status !== "approved";
   // Check the pasted model against this card as the customer types.
   useEffect(() => {
     if (setup !== "model") return;
@@ -599,6 +621,28 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
       setMsg("We couldn't reach the server. Check your connection and try again.");
     }
     setStarting(false);
+  }
+  // A schedule: the same order, started on set days at a set time.
+  const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [at, setAt] = useState("02:00");
+  const [runEvery, setRunEvery] = useState(180);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState("");
+  const tzName = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
+  async function schedule() {
+    setSaving(true);
+    setSaved("");
+    setMsg("");
+    const [hh, mm] = at.split(":").map(Number);
+    try {
+      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) setSaved(`Saved. ${d.schedule?.nextRunAt ? `The first run is ${new Date(d.schedule.nextRunAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""}`);
+      else setMsg(d.error ?? "The schedule couldn't be saved. Try again.");
+    } catch {
+      setMsg("We couldn't reach the server. Check your connection and try again.");
+    }
+    setSaving(false);
   }
   const bidUsd = Math.round((Number(bid) || 0) * 100) / 100;
   const canOrder = ORDER_SETUPS.includes(setup);
@@ -707,28 +751,6 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
                         : "Any public model with safetensors weights. You get an OpenAI-style address and a key."}
               </p>
             </>
-          )}
-          {locked && (
-            <div className="early-box">
-              <b>Abliterated models are in early access.</b>
-              {access.status === "requested" ? (
-                <span>You're on the list. We'll reach you on {contact || "the handle you gave"} when you're in.</span>
-              ) : access.status === "declined" ? (
-                <span>Your request wasn't approved this time. Reach us on Telegram if you think that's a mistake.</span>
-              ) : !a.acct ? (
-                <span>Sign in below, then request access. It takes a minute.</span>
-              ) : (
-                <>
-                  <span>Tell us who you are and what you'll use it for. We let people in by hand.</span>
-                  <input type="text" maxLength={80} placeholder="Your X or Telegram handle" aria-label="Your X or Telegram handle" value={contact} onChange={(e) => setContact(e.target.value)} />
-                  <input type="text" maxLength={500} placeholder="What you'll use it for" aria-label="What you'll use it for" value={reason} onChange={(e) => setReason(e.target.value)} />
-                  <button className="go" disabled={asking === "Sending."} onClick={requestAccess}>
-                    Request early access
-                  </button>
-                  {asking && asking !== "Sending." && <span className="err">{asking}</span>}
-                </>
-              )}
-            </div>
           )}
           {setup === "ubuntu-ssh" && (
             <div className="opts keep" style={{ marginTop: 10 }}>
@@ -848,6 +870,43 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </p>
           )}
 
+          <h4>Or run it on a schedule</h4>
+          <div className="opts days" role="group" aria-label="Days to run">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+              <button key={d} aria-pressed={days.includes(i)} onClick={() => { setDays((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i])); setSaved(""); }}>
+                {d}
+              </button>
+            ))}
+          </div>
+          <div className="opts keep bid" style={{ marginTop: 8 }}>
+            <label>
+              <span>At</span>
+              <input type="time" aria-label="Start time" value={at} onChange={(e) => { setAt(e.target.value); setSaved(""); }} />
+            </label>
+            <button className="go" disabled={saving || !a.acct || !days.length || !at || (setup === "model" && !fit.plan)} onClick={schedule}>
+              {saving ? "Saving" : "Save schedule"}
+            </button>
+          </div>
+          <div className="opts" style={{ marginTop: 8 }}>
+            {[[60, "Run 1 hour"], [180, "Run 3 hours"], [480, "Run 8 hours"]].map(([m, l]) => (
+              <button key={m} aria-pressed={runEvery === m} onClick={() => { setRunEvery(m as number); setSaved(""); }}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <p className="fine" style={{ margin: "10px 0 0" }}>
+            {saved ? (
+              <>
+                {saved} <a href="/schedules">See your schedules</a>
+              </>
+            ) : (
+              <>
+                {`Starts on the days you pick at ${at || "the time you pick"}, your time (${tzName}), and stops after ${runEvery / 60} hour${runEvery === 60 ? "" : "s"}. Each run costs about ${money((perHour * runEvery) / 60)} from your credit at that day's price. If you're short on credit or none are free, that run is skipped.`}
+                {!a.acct ? " Sign in below to save one." : ""}
+              </>
+            )}
+          </p>
+
           {onSave && (
             <>
               <h4>Use this setup again?</h4>
@@ -901,7 +960,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
             </button>
           ) : credit > 0 ? (
             <>
-              <button className="btn" disabled={starting || (setup === "model" && !fit.plan) || locked || busyNow} onClick={start}>
+              <button className="btn" disabled={starting || (setup === "model" && !fit.plan) || busyNow} onClick={start}>
                 {starting ? "Starting" : "Start machine"}
               </button>
               <button className="btn alt" disabled={empty} onClick={() => setPaying(true)}>

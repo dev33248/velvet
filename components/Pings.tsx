@@ -15,6 +15,7 @@ export function usePings(acct: Account | null) {
   const [supported, setSupported] = useState(false);
   const before = useRef<Map<string, { status: string; ready: boolean | null; capLeft: number | null }> | null>(null);
   const lowBefore = useRef<boolean | null>(null);
+  const freedBefore = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     setSupported(can());
@@ -50,7 +51,9 @@ export function usePings(acct: Account | null) {
         if (a.capLeft != null && b.capLeft != null && a.capLeft >= 300 && b.capLeft < 300) void say(`${m.gpu} stops in 5 minutes`, "It's about to reach the limit you set. Add time from My machines.", "/machines");
       }
       if (lowBefore.current === false && low) void say("About 10 minutes of credit left", "Add credit to keep your machine running.", "/machines");
+      for (const x of acct.waits ?? []) if (x.freeAt && !freedBefore.current.has(`${x.model}-${x.memoryGb}`)) void say(`${x.gpu} is free again`, "One you were waiting for. They go fast.", `/market?gpu=${x.model}&gb=${x.memoryGb}`);
     }
+    freedBefore.current = new Set((acct.waits ?? []).filter((x) => x.freeAt).map((x) => `${x.model}-${x.memoryGb}`));
     before.current = now;
     lowBefore.current = low;
   }, [acct, on]);

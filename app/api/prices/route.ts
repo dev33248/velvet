@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchOffers } from "@/lib/prices";
+import { fetchOffers, fetchSoldOut } from "@/lib/prices";
 import { countriesFor, regionOf } from "@/lib/places";
 import { db } from "@/lib/server";
 import { priceHistory, startRecord } from "@/lib/store";
@@ -14,7 +14,7 @@ let kept: { at: number; history: Record<string, number[]>; starts: Awaited<Retur
 // and how each price has moved over the last week.
 export async function GET() {
   try {
-    const offers = await fetchOffers();
+    const [offers, out] = await Promise.all([fetchOffers(), fetchSoldOut().catch(() => [])]);
     if (!kept || Date.now() - kept.at > 300_000) {
       try {
         const sql = await db();
@@ -27,7 +27,9 @@ export async function GET() {
     // The provider list is big, so a slow first load doesn't hold up the prices.
     const none = () => [] as string[];
     const where = await Promise.race([countriesFor().catch(() => none), new Promise<typeof none>((r) => setTimeout(() => r(none), 4000))]);
-    return NextResponse.json({ offers: offers.map(({ akashUsdPerHour: _cost, ...o }) => ({ ...o, countries: where(o.model, o.memoryGb), regions: [...new Set(where(o.model, o.memoryGb).map(regionOf).filter(Boolean))], history: kept?.history[`${o.model}-${o.memoryGb}`] ?? [], starts: kept?.starts[o.model] ?? null })) });
+    return NextResponse.json({ offers: offers.map(({ akashUsdPerHour: _cost, ...o }) => ({ ...o, countries: where(o.model, o.memoryGb), regions: [...new Set(where(o.model, o.memoryGb).map(regionOf).filter(Boolean))], history: kept?.history[`${o.model}-${o.memoryGb}`] ?? [], starts: kept?.starts[o.model] ?? null })),
+      // None free right now: shown so people can ask to be told when one is.
+      soldOut: out.map(({ model, name, memoryGb, usdPerHour }) => ({ model, name, memoryGb, usdPerHour })) });
   } catch {
     return NextResponse.json({ error: "The GPU market can't be reached right now." }, { status: 503 });
   }

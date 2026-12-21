@@ -122,6 +122,10 @@ export const SCHEMA = [
   // Whether the share page also shows the machine's sign-in line.
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS share_access boolean NOT NULL DEFAULT false`,
   // Telegram alerts: which chat each wallet connected, one-time link codes, and alerts already sent.
+  // Wallets waiting for a sold-out GPU to come back. free_at is when they were told.
+  `CREATE TABLE IF NOT EXISTS waitlist (wallet text NOT NULL, model text NOT NULL, memory_gb int NOT NULL, count int NOT NULL DEFAULT 1, gpu_name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), free_at timestamptz, PRIMARY KEY (wallet, model, memory_gb))`,
+  // Scheduled rentals: an order to start on set days at a set local time, for a set length.
+  `CREATE TABLE IF NOT EXISTS schedules (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), wallet text NOT NULL, gpu_name text NOT NULL, spec jsonb NOT NULL, days int[] NOT NULL, start_minute int NOT NULL, tz text NOT NULL, run_minutes int NOT NULL, paused boolean NOT NULL DEFAULT false, last_run_at timestamptz, last_note text, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_chats (wallet text PRIMARY KEY, chat_id bigint NOT NULL, name text, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_codes (code text PRIMARY KEY, wallet text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`,

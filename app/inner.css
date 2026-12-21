@@ -809,3 +809,18 @@ html { background: #060608; }
 .veil .holdline a { color: inherit; }
 .dash-bell + .dash-tg { margin-top: 0; }
 .ap .sharebox .seg { display: inline-flex; }
+
+/* Sold out right now, with a waitlist button on each card. */
+.ap .soldout { margin-top: 34px; border-top: 1px solid var(--rule); padding-top: 22px; }
+.ap .soldout h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+.ap .soldout > p { color: var(--mute); font-size: 14.5px; margin: 4px 0 14px; }
+.ap .soldout ul { list-style: none; display: grid; gap: 8px; padding: 0; margin: 0; }
+.ap .soldout li { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border: 1px solid var(--rule); border-radius: 18px; }
+.ap .soldout li b { font-weight: 600; min-width: 150px; }
+.ap .soldout li span { color: var(--mute); font-size: 14px; flex: 1; }
+.ap .soldout li .pill { flex: none; }
+@media (max-width: 640px) { .ap .soldout li { flex-wrap: wrap; } .ap .soldout li span { flex-basis: 100%; order: 3; } .ap .soldout li .pill { margin-left: auto; } }
+.ap .scheds li > div span { display: block; }
+.ap .scheds .pastact { display: flex; gap: 14px; }
+.veil .opts.days button { min-width: 0; padding-left: 12px; padding-right: 12px; }
+.veil .bid input[type="time"] { color-scheme: dark; }

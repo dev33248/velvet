@@ -28,7 +28,7 @@ interface AkashModel {
 const hidden = () => (process.env.HIDDEN_GPUS ?? "rtx4080,rtx4090").split(",").map((x) => x.trim()).filter(Boolean);
 
 // Turns Akash's price list into the offers Velvet can sell.
-export function toOffers(models: AkashModel[], mk = markup()): GpuOffer[] {
+export function toOffers(models: AkashModel[], mk = markup(), withEmpty = false): GpuOffer[] {
   const best = new Map<string, GpuOffer>();
   for (const m of models) {
     const name = GPU_NAMES[m.model];
@@ -36,7 +36,7 @@ export function toOffers(models: AkashModel[], mk = markup()): GpuOffer[] {
     const price = m.price?.weightedAverage ?? m.price?.avg ?? m.price?.med;
     const memoryGb = parseInt(m.ram, 10);
     const available = m.availability?.available ?? 0;
-    if (!name || !price || price <= 0 || !memoryGb || available <= 0) continue;
+    if (!name || !price || price <= 0 || !memoryGb || (available <= 0 && !withEmpty)) continue;
     const offer: GpuOffer = {
       model: m.model,
       name,
@@ -59,4 +59,12 @@ export async function fetchOffers(): Promise<GpuOffer[]> {
   if (!res.ok) throw new Error(`Akash price list returned ${res.status}`);
   const data = (await res.json()) as { models?: AkashModel[] };
   return toOffers(data.models ?? []);
+}
+
+// Cards Akash lists with a price but none free right now, so people can wait for one.
+export async function fetchSoldOut(): Promise<GpuOffer[]> {
+  const res = await fetch(AKASH_PRICES_URL, { next: { revalidate: 120 } });
+  if (!res.ok) throw new Error(`Akash price list returned ${res.status}`);
+  const data = (await res.json()) as { models?: AkashModel[] };
+  return toOffers(data.models ?? [], markup(), true).filter((o) => o.available <= 0);
 }

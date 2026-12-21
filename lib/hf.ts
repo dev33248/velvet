@@ -90,7 +90,7 @@ export interface Featured {
   name: string;
   blurb: string;
   minGb: number;
-  uncensored?: boolean; // abliterated: early access only
+  uncensored?: boolean; // abliterated: refusals removed
 }
 export const FEATURED: Featured[] = [
   { repo: "unsloth/Qwen3.8-27B-GGUF", name: "Qwen3.8 27B", blurb: "A strong all-round chat model.", minGb: 24 },

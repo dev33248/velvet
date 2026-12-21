@@ -70,6 +70,13 @@ export async function signIn(body: { address?: unknown; message?: unknown; proof
   return res;
 }
 
+// A short-lived session for one wallet, minted on the server only, so the sweep
+// can start a scheduled rental through the same route and checks a person uses.
+export function serverSession(wallet: string, seconds = 120): string {
+  const w = wallet.toLowerCase(), until = Math.floor(Date.now() / 1000) + seconds;
+  return `${w}.${until}.${mac(`${w}.${until}`)}`;
+}
+
 // The signed-in wallet for this request, or null.
 export function sessionWallet(req: Request): string | null {
   const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { caller, keyView, usage } from "@/lib/allowances";
 import { countryName } from "@/lib/places";
 import { markup } from "@/lib/prices";
+import { myWaits } from "@/lib/waitlist";
 import { HOLDER_MIN, HOLDER_OFF, holderRate, vvetBalance } from "@/lib/holder";
 import { SAVE_FOLDER, savesReady } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
@@ -32,6 +33,8 @@ export async function GET(req: Request) {
       canSave: savesReady(),
       // The $VVET holder price: whether this wallet gets it right now, and what it takes.
       holder: { tokens: vvet, min: HOLDER_MIN, off: HOLDER_OFF, on: vvet != null && vvet >= HOLDER_MIN },
+      // GPUs this wallet asked to hear about when they come back.
+      waits: await myWaits(sql, wallet).catch(() => []),
       balanceUsd: toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
       creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,

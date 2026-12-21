@@ -7,18 +7,19 @@ import { gpuHours, monthlyVram, monthlyYieldUsd, VRAM_BONUS } from "@/lib/vram";
 export type Offer = { model: string; name: string; memoryGb: number; available: number; usdPerHour: number; history?: number[]; countries?: string[]; regions?: string[]; starts?: { ok: number; failed: number; seconds: number | null } | null };
 
 // One shared fetch of the live price list for everything on the page.
-let cache: Promise<Offer[]> | null = null;
-export function useOffers(): { offers: Offer[] | null; failed: boolean } {
-  const [offers, setOffers] = useState<Offer[] | null>(null);
+export type SoldOut = { model: string; name: string; memoryGb: number; usdPerHour: number };
+let cache: Promise<{ offers: Offer[]; soldOut: SoldOut[] }> | null = null;
+export function useOffers(): { offers: Offer[] | null; soldOut: SoldOut[]; failed: boolean } {
+  const [d, setD] = useState<{ offers: Offer[]; soldOut: SoldOut[] } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    cache ??= fetch("/api/prices").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => (d.offers ?? []) as Offer[]);
-    cache.then(setOffers).catch(() => {
+    cache ??= fetch("/api/prices").then((r) => (r.ok ? r.json() : Promise.reject())).then((x) => ({ offers: (x.offers ?? []) as Offer[], soldOut: (x.soldOut ?? []) as SoldOut[] }));
+    cache.then(setD).catch(() => {
       cache = null;
       setFailed(true);
     });
   }, []);
-  return { offers, failed };
+  return { offers: d?.offers ?? null, soldOut: d?.soldOut ?? [], failed };
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;

@@ -15,6 +15,7 @@ const ICONS: Record<string, React.ReactNode> = {
   rent: (<><rect x="3" y="5" width="18" height="13" rx="3" /><path d="M8 21h8" /></>),
   machines: (<><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></>),
   orders: (<><path d="M5 6h14M5 12h14M5 18h9" /><path d="M17 16l2 2 3-4" /></>),
+  schedules: (<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M12 13v3l2 1" /></>),
   pocket: (<><path d="M4 8h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><path d="M8 8V6a4 4 0 0 1 8 0v2" /></>),
   spending: <path d="M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6" />,
   vram: (<><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>),
@@ -40,6 +41,7 @@ const MAIN: [string, string, string][] = [
   ["/market", "Rent a GPU", "rent"],
   ["/machines", "My machines", "machines"],
   ["/orders", "Orders", "orders"],
+  ["/schedules", "Schedules", "schedules"],
   ["/pocket", "Pocket", "pocket"],
   ["/spending", "Spending", "spending"],
   ["/vram", "vRAM", "vram"],
@@ -51,7 +53,7 @@ const MORE: [string, string, string][] = [
   ["/vvet", "$VVET", "vvet"],
 ];
 
-const PAGES: [string, string][] = [...MAIN, ...MORE].map(([h, l]) => [h, l] as [string, string]).concat([["/", "Home"], ["/changelog", "Changelog"], ["/access", "Early access"]]);
+const PAGES: [string, string][] = [...MAIN, ...MORE].map(([h, l]) => [h, l] as [string, string]).concat([["/", "Home"], ["/changelog", "Changelog"]]);
 
 const span = (s: number) => (s >= 5400 ? `${Math.round(s / 3600)} hours` : s >= 90 ? `${Math.round(s / 60)} minutes` : "under a minute");
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
