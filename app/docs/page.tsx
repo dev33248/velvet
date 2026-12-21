@@ -168,8 +168,22 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: "Your files",
     body: (
       <>
-        <p>Files on a machine are deleted when it stops, whether you stopped it or your credit ran out. Download your work or push it somewhere else first.</p>
+        <p>Files on a machine are deleted when it stops, whether you stopped it or your credit ran out. To keep them, use a workspace: name one under More options when you rent, or press Keep on a running machine. Its folder is saved when the machine stops and copied into the next machine you start with it, on any provider. Up to 5 workspaces of 2 GB each.</p>
+        <p>API keys and tokens go on the Secrets page. Pick them under More options and they're set as environment variables on the machine, without ever going in a link or a log.</p>
         <p>Machines run on hardware owned by independent providers on the Akash network. Treat one like any rented cloud machine, and don't leave keys or passwords on it that you couldn't afford to lose.</p>
+      </>
+    ),
+  },
+  {
+    id: "api",
+    title: "One API for your models",
+    body: (
+      <>
+        <p>Every Hugging Face model you start as an API is also reachable at one OpenAI-style address, so your code doesn't change when a machine does. Use any agent key from the <a href="/pocket">Pocket page</a> as the API key.</p>
+        <pre>{`base_url: https://www.velvet.computer/api/v1
+api_key:  vk_... (an agent key)
+model:    the Hugging Face name, like Qwen/Qwen3-8B, or "auto"`}</pre>
+        <p>Chat completions, completions and streaming work. GET /api/v1/models lists what's running. With two machines on the same model, requests are shared between them. The router is free; the machines are billed by the second as usual.</p>
       </>
     ),
   },

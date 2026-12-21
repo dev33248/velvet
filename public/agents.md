@@ -139,6 +139,22 @@ Set `setup` to `model` and add `hf` (a public Hugging Face link or `owner/name`)
 
 `GET /api/hf?model=owner/name&mode=chat&gb=24` checks the fit first and says what it downloads. With no `model` it lists the one-tap models. Gated and private models aren't supported yet. Abliterated models (refusals removed) are early access: the wallet must be approved first, or `rent_gpu` gets `403`. Request access on the marketplace.
 
+## One API for your models
+
+Every model you run as an API (`setup: "model"`, `mode: "api"`) is also reachable OpenAI-style at `https://www.velvet.computer/api/v1`, with your agent key as the API key. `model` is the Hugging Face name or `"auto"`. `POST /api/v1/chat/completions`, `POST /api/v1/completions` and `GET /api/v1/models`. Streaming works. Requests are shared across machines running the same model.
+
+## Secrets
+
+Add `secrets: ["HF_TOKEN", ...]` to a rental to set those secrets as environment variables on the machine. Secrets are created by the wallet's owner on velvet.computer/secrets; an agent can only use them by name.
+
+## Workspaces
+
+Add `workspace: "name"` to a rental. If the workspace exists, its folder is copied in once the machine is up; either way it is saved again when the machine stops. `POST /api/machines { saveWorkspace: id }` saves it now (signed-in wallet only).
+
+## Schedules and waitlist
+
+A signed-in wallet can schedule rentals (`/api/schedules`) and wait for sold-out cards (`/api/waitlist`). See velvet.computer/docs.
+
 ## Save files
 
 `POST /api/machines { "save": "<id>", "folder": "/home/jovyan/work" }` packs that folder into one .tar.gz, up to 500 MB, and returns `url`, a download link that lasts 7 days. Leave out `folder` for the setup's usual one. Do it before stopping: files on a stopped machine are deleted.

@@ -415,6 +415,11 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
         </div>
       )}
       <ul className="tips">
+        {m.hfModel?.mode === "api" && (
+          <li>
+            {"Also reachable at"} <b>velvet.computer/api/v1</b> {"with any agent key from"} <a href="/pocket">Pocket</a>{`, model ${m.hfModel.repo}.`}
+          </li>
+        )}
         {(shared || sharing) && (
           <li>
             {shared ? (
