@@ -441,6 +441,42 @@ export async function leaseExec(state: AkashState, argv: string[], timeoutMs = 1
 // One line per card: "87, 10240, 24576, 61".
 // The chat setup's model runner only uses a GPU whose NVIDIA driver is this
 // version or newer. On an older one it silently runs the model on the CPU.
+// The last `tail` lines the machine's app has printed, read from the provider's
+// log stream without following it. Each frame is JSON: { name, message }.
+export async function leaseLogs(state: AkashState, tail = 200, timeoutMs = 8000): Promise<string[] | null> {
+  if (state.stage !== "leased" || !state.host || state.gseq == null || state.oseq == null) return null;
+  const { wallet, owner } = await client();
+  const q = new URLSearchParams({ follow: "false", tail: String(Math.min(1000, Math.max(1, tail))), service: "app" });
+  const url = `${state.host.replace(/^https/, "wss")}/lease/${state.dseq}/${state.gseq}/${state.oseq}/logs?${q}`;
+  const jwt = await token(wallet, owner);
+  return new Promise((resolve) => {
+    const lines: string[] = [];
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        ws.terminate();
+      } catch {}
+      resolve(lines.slice(-tail));
+    };
+    const ws = new WebSocket(url, { rejectUnauthorized: false, headers: { Authorization: `Bearer ${jwt}` }, handshakeTimeout: 8000 });
+    const timer = setTimeout(end, timeoutMs);
+    ws.on("message", (data: Buffer) => {
+      const text = (Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer)).toString("utf8");
+      try {
+        const j = JSON.parse(text);
+        if (typeof j.message === "string") lines.push(j.message.replace(/\n$/, ""));
+      } catch {
+        if (text.trim()) lines.push(text.trim());
+      }
+    });
+    ws.on("close", end);
+    ws.on("error", end);
+  });
+}
+
 export const MIN_DRIVER = 550;
 export async function driverVersion(state: AkashState): Promise<number | null> {
   const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]);

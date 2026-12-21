@@ -831,3 +831,13 @@ html { background: #060608; }
 .ap .secrets .fine.ok { color: inherit; }
 .ap .wsrow span { flex: 1 1 auto; }
 .veil .opts input[aria-label="New workspace name"] { background: transparent; border: 1px dashed var(--rule); border-radius: 999px; padding: 7px 14px; color: inherit; font: inherit; font-size: 14px; width: 150px; }
+
+/* Console: a terminal and the app's logs on the machine card. */
+.ap .console { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; display: grid; gap: 10px; }
+.ap .console .seg { justify-self: start; }
+.ap .console .conscreen { margin: 0; height: 280px; overflow: auto; background: #05050a; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 14px 16px; font: 12.5px/1.55 "JetBrains Mono", ui-monospace, monospace; color: #d6d6e2; white-space: pre-wrap; word-break: break-word; }
+.ap .console .conscreen b { color: #8ff0a4; font-weight: 500; }
+.ap .console .conscreen i { color: #ff9b9b; font-style: normal; }
+.ap .console .prompt { display: flex; align-items: center; gap: 10px; }
+.ap .console .prompt span { font: 12.5px "JetBrains Mono", ui-monospace, monospace; color: #8ff0a4; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.ap .console .prompt input { flex: 1; min-width: 0; background: #05050a; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; padding: 9px 16px; color: #eee; font: 13px "JetBrains Mono", ui-monospace, monospace; }

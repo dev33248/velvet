@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canLaunch, driverVersion, gpuStats, leaseExec, MIN_DRIVER, modelProgress, type AkashState } from "@/lib/akash";
+import { canLaunch, driverVersion, gpuStats, leaseExec, leaseLogs, MIN_DRIVER, modelProgress, type AkashState } from "@/lib/akash";
 import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
@@ -33,6 +33,16 @@ export const maxDuration = 60;
 // POST { share: id, minutes? } makes a share link; POST { unshare: id } ends it.
 const DIAG =
   'env | grep -iE "nvidia|cuda|ollama|LD_LIB"; echo ---; nvidia-smi -L; echo ---; ls /usr/lib/ollama /usr/local/lib/ollama 2>&1 | head -40; echo ---; ls /usr/lib/x86_64-linux-gnu | grep -iE "nvidia|cuda" | head -20; echo ---; ollama --version; ollama ps; echo ---; OLLAMA_HOST=127.0.0.1:11999 OLLAMA_DEBUG=1 timeout 12 ollama serve 2>&1 | grep -iE "gpu|cuda|compute|nvidia|error|library" | cut -c1-400 | head -40';
+
+// A few commands a second per wallet is plenty for a person at a terminal.
+const execs = new Map<string, number[]>();
+function allowExec(wallet: string): boolean {
+  const now = Date.now(), list = (execs.get(wallet) ?? []).filter((t) => now - t < 60_000);
+  if (list.length >= 40) return false;
+  list.push(now);
+  execs.set(wallet, list);
+  return true;
+}
 
 export async function POST(req: Request) {
   return guard(async () => {
@@ -110,6 +120,35 @@ export async function POST(req: Request) {
       const provider = (m.akash as AkashState).provider;
       if (drv != null && drv < MIN_DRIVER && provider) await sql(`INSERT INTO avoid (provider, reason) VALUES ($1, $2) ON CONFLICT (provider) DO UPDATE SET at = now(), reason = $2`, [provider, `driver ${drv}`]);
       return NextResponse.json({ driver: drv, provider, code: r.code, out: r.out.slice(-6000), err: r.err.slice(-3000) });
+    }
+
+    // POST { exec: id, cmd } runs one command on the machine and returns its
+    // output, for the terminal on the machine card. 30 seconds at most.
+    if (typeof body.exec === "string") {
+      if (!(await mine(body.exec))) return no(404, "That machine isn't running, or isn't yours.");
+      const cmd = typeof body.cmd === "string" ? body.cmd : "";
+      if (!cmd.trim() || cmd.length > 4000) return no(400, "Type a command.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.exec, wallet]);
+      if (!m?.akash || process.env.LAUNCH_MODE !== "live") return no(400, "Only a real running machine has a terminal.");
+      if (!allowExec(wallet)) return no(429, "That's a lot of commands. Wait a moment.");
+      // The folder the last command ended in comes back as $1, so cd carries over.
+      const cwd = typeof body.cwd === "string" && /^\/[^\0\n]{0,300}$/.test(body.cwd) ? body.cwd : "";
+      const script = `cd "$1" 2>/dev/null || cd "\${HOME:-/}" 2>/dev/null\n${cmd}\n__c=$?; printf '\\n\\036VPWD%s' "$(pwd)"; exit $__c`;
+      const r = await leaseExec(m.akash as AkashState, ["sh", "-c", script, "sh", cwd], 30_000);
+      const mark = r.out.lastIndexOf("\u001eVPWD");
+      const where = mark >= 0 ? r.out.slice(mark + 5).trim() : null;
+      const out = mark >= 0 ? r.out.slice(0, mark).replace(/\n$/, "") : r.out;
+      const cut = (t: string) => (t.length > 60_000 ? `...\n${t.slice(-60_000)}` : t);
+      return NextResponse.json({ code: r.code, out: cut(out), err: cut(r.err), cwd: where, timedOut: r.code === null });
+    }
+
+    // POST { logs: id, tail? } returns the last lines the machine's app printed.
+    if (typeof body.logs === "string") {
+      if (!(await mine(body.logs))) return no(404, "That machine isn't running, or isn't yours.");
+      const [m] = await sql(`SELECT * FROM machines WHERE id = $1 AND wallet = $2 AND status = 'running'`, [body.logs, wallet]);
+      if (!m?.akash || process.env.LAUNCH_MODE !== "live") return no(400, "Only a real running machine has logs.");
+      const lines = await leaseLogs(m.akash as AkashState, Number(body.tail) || 200).catch(() => null);
+      return lines ? NextResponse.json({ lines }) : no(502, "The provider didn't send the logs. Try again.");
     }
 
     // POST { progress: id } reads how far a chat machine's model download has

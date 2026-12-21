@@ -145,6 +145,7 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
   const [shareUntil, setShareUntil] = useState<string | null>(m.shareUntil ?? null);
   const [sharing, setSharing] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(false);
   const [shareFor, setShareFor] = useState<number | null>(60);
   const [shareKey, setShareKey] = useState(!!m.shareAccess);
   // A desktop or an API machine needs its password or key to get in, so the owner can choose to pass it on.
@@ -368,6 +369,11 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
             {copied ? "Copied" : ssh ? "Copy command" : "Copy link"}
           </button>
           {!ssh && (
+            <button className="pill ghost" aria-expanded={consoleOpen} onClick={() => setConsoleOpen((x) => !x)}>
+              Console
+            </button>
+          )}
+          {!ssh && (
             <button className="pill ghost" aria-expanded={shareOpen} onClick={() => setShareOpen((x) => !x)}>
               {shared ? "Sharing" : "Share"}
             </button>
@@ -377,6 +383,7 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
           </button>
         </div>
       )}
+      {consoleOpen && <Console m={m} />}
       {shareOpen && (
         <div className="sharebox">
           <p>Give someone a link to this machine. They don't need a wallet, and you can end it any time. You pay for the time as usual.</p>
@@ -533,6 +540,86 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
 }
 
 // The page where a customer's balance and rentals live.
+// A terminal and the app's logs, right on the machine card. One command at a
+// time; the folder you cd into carries over to the next command.
+function Console({ m }: { m: Machine }) {
+  const [tab, setTab] = useState<"term" | "logs">("term");
+  const [cmd, setCmd] = useState("");
+  const [cwd, setCwd] = useState("");
+  const [lines, setLines] = useState<{ cmd: string; out: string; err?: string; code: number | null; cwd: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [logs, setLogs] = useState<string[] | null>(null);
+  const [logErr, setLogErr] = useState("");
+  const box = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, [lines, logs, tab]);
+  useEffect(() => {
+    if (tab !== "logs") return;
+    let on = true;
+    const read = async () => {
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ logs: m.id, tail: 300 }) }).catch(() => null);
+      const d = await r?.json().catch(() => ({}));
+      if (!on) return;
+      if (r?.ok) {
+        setLogs(d.lines ?? []);
+        setLogErr("");
+      } else setLogErr(d?.error ?? "The logs didn't load.");
+    };
+    void read();
+    const t = setInterval(read, 5000);
+    return () => {
+      on = false;
+      clearInterval(t);
+    };
+  }, [tab, m.id]);
+  async function run() {
+    const c = cmd.trim();
+    if (!c || busy) return;
+    if (c === "clear") return void (setLines([]), setCmd(""));
+    setBusy(true);
+    setCmd("");
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ exec: m.id, cmd: c, cwd }) }).catch(() => null);
+    const d = await r?.json().catch(() => ({}));
+    const at = cwd || "~";
+    if (r?.ok) {
+      setLines((x) => [...x.slice(-60), { cmd: c, out: d.out ?? "", err: d.err || (d.timedOut ? "It ran past 30 seconds and was cut off. Start long jobs with nohup ... &" : ""), code: d.code, cwd: at }]);
+      if (d.cwd) setCwd(d.cwd);
+    } else setLines((x) => [...x, { cmd: c, out: "", err: d?.error ?? "The command didn't run.", code: 1, cwd: at }]);
+    setBusy(false);
+  }
+  return (
+    <div className="console">
+      <div className="seg" role="tablist">
+        <button role="tab" aria-pressed={tab === "term"} onClick={() => setTab("term")}>Terminal</button>
+        <button role="tab" aria-pressed={tab === "logs"} onClick={() => setTab("logs")}>Logs</button>
+      </div>
+      {tab === "term" ? (
+        <>
+          <pre ref={box} className="conscreen">
+            {lines.length ? lines.map((l, i) => (
+              <span key={i}>
+                <b>{`${l.cwd} $ ${l.cmd}`}</b>
+                {"\n"}
+                {l.out}
+                {l.out && !l.out.endsWith("\n") ? "\n" : ""}
+                {l.err ? <i>{l.err.endsWith("\n") ? l.err : `${l.err}\n`}</i> : null}
+              </span>
+            )) : "Run a command on this machine, like nvidia-smi or ls. Each one can take up to 30 seconds."}
+          </pre>
+          <div className="prompt">
+            <span>{`${cwd || "~"} $`}</span>
+            <input type="text" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-label="Command" value={cmd} disabled={busy} onChange={(e) => setCmd(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void run()} />
+            <button className="pill ghost" disabled={busy || !cmd.trim()} onClick={() => void run()}>{busy ? "Running" : "Run"}</button>
+          </div>
+        </>
+      ) : (
+        <pre ref={box} className="conscreen">{logErr || (logs === null ? "Loading logs." : logs.length ? logs.join("\n") : "Nothing printed yet.")}</pre>
+      )}
+    </div>
+  );
+}
+
 // The machine's workspace: copied in at start, saved again when it stops.
 // A machine without one can be kept as a new workspace.
 function WorkspaceRow({ m }: { m: Machine }) {
