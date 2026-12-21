@@ -24,6 +24,7 @@ const erc20 = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
 ] as const;
+export const SPICE_OPENS = "2026-12-22T12:00:00Z";
 const SpiceCheckout = dynamic(() => import("./SpiceCheckout"), {
   ssr: false,
   loading: () => <SpicePanel><p role="status">Loading Spice Flow…</p></SpicePanel>,
@@ -64,7 +65,10 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
   const [step, setStep] = useState<"idle" | "working" | "done">("idle");
   const flowBusy = useCallback((busy: boolean) => setStep(current => current === "done" ? current : busy ? "working" : "idle"), []);
   const [flow, setFlow] = useState<(Topup & { receipt?: CreditReceipt }) | null>(null);
-  const canRoute = ready && env.chainId === usdg.chainId && env.usdg?.toLowerCase() === usdg.address &&
+  // Cross-chain top-ups open to everyone at 1pm Lagos time on 22 Dec 2026.
+  // Before then only a visit with ?spice=preview sees the button.
+  const spiceOpen = Date.now() >= Date.parse(SPICE_OPENS) || (typeof window !== "undefined" && /[?&]spice=preview\b/.test(window.location.search));
+  const canRoute = spiceOpen && ready && env.chainId === usdg.chainId && env.usdg?.toLowerCase() === usdg.address &&
     env.pay && isAddress(env.pay) && payer && isAddress(payer) && totalUsd > 0;
   useModal(() => step !== "working" && onClose());
   const [note, setNote] = useState("");
