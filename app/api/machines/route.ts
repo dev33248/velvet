@@ -387,8 +387,10 @@ export async function POST(req: Request) {
       ...(extra.hf ? { hf: extra.hf.repo, mode: extra.hf.mode } : {}),
       ...(secretNames.length ? { secrets: secretNames } : {}),
       ...(wsName ? { workspace: wsName } : {}),
+      ...(body.autoRecover === true ? { autoRecover: true } : {}),
     } });
     if (wsId) await sql(`UPDATE machines SET workspace_id = $2, workspace_state = $3 WHERE id = $1`, [m.id, wsId, wsHasCopy ? "pending" : "done"]);
+    if (body.autoRecover === true) await sql(`UPDATE machines SET auto_recover = true WHERE id = $1`, [m.id]);
     if (mode === "dry") {
       await markRunning(sql, m.id, new Date());
       return NextResponse.json({ id: m.id, status: "running", dryRun: true, usdPerHour: toUsd(toMicro(rate)), holder });

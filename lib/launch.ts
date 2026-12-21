@@ -153,13 +153,13 @@ export async function step(sql: Sql, id: string): Promise<void> {
 }
 
 // Stops billing and ends the rental.
-export async function halt(sql: Sql, id: string, wallet?: string, note?: string): Promise<Row | null> {
+export async function halt(sql: Sql, id: string, wallet?: string, note?: string, opts: { skipSave?: boolean } = {}): Promise<Row | null> {
   const m = await stop(sql, id, new Date(), wallet);
   if (!m) return null;
   if (note) await sql(`UPDATE machines SET note = $2 WHERE id = $1`, [id, note]);
   // Billing has stopped. Pack the workspace before the machine goes, unless its
   // copy never finished coming in, so a half-empty folder can't replace a good copy.
-  if (m.workspace_id && m.workspace_state === "done" && m.akash && process.env.LAUNCH_MODE === "live") {
+  if (!opts.skipSave && m.workspace_id && m.workspace_state === "done" && m.akash && process.env.LAUNCH_MODE === "live") {
     const [ws] = await sql(`SELECT * FROM workspaces WHERE id = $1`, [m.workspace_id]);
     if (ws) {
       const w: Workspace = { id: ws.id, name: ws.name, folder: ws.folder, url: ws.url ?? null, savedAt: null, createdAt: "" };

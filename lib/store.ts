@@ -134,6 +134,10 @@ export const SCHEMA = [
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS workspace_id uuid`,
   // copying, done or failed: whether the workspace has been copied into the machine.
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS workspace_state text`,
+  // Auto-recovery: start the same order elsewhere if the provider drops the machine.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS auto_recover boolean NOT NULL DEFAULT false`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS recover_count int NOT NULL DEFAULT 0`,
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS recovered_from uuid`,
   `CREATE TABLE IF NOT EXISTS tg_chats (wallet text PRIMARY KEY, chat_id bigint NOT NULL, name text, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_codes (code text PRIMARY KEY, wallet text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS tg_sent (key text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`,
@@ -334,7 +338,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.share_until, m.share_access, m.holder, m.order_spec, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
+    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.share_until, m.share_access, m.holder, m.order_spec, m.auto_recover, m.recovered_from, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
             coalesce((SELECT json_agg(json_build_object('url', s.url, 'folder', s.folder, 'at', s.created_at) ORDER BY s.created_at DESC) FROM saves s WHERE s.machine_id = m.id AND s.created_at > now() - interval '7 days'), '[]') AS saves,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,

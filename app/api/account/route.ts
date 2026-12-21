@@ -62,6 +62,8 @@ export async function GET(req: Request) {
         shareUntil: m.status === "running" && m.share_code && m.share_until && new Date(m.share_until).getTime() > Date.now() ? new Date(m.share_until).toISOString() : null,
         shareAccess: !!m.share_access,
         holder: !!m.holder,
+        autoRecover: !!m.auto_recover,
+        recovered: !!m.recovered_from,
         workspace: m.workspace_id ? { name: spaces.find((x) => x.id === m.workspace_id)?.name ?? "workspace", state: m.workspace_state ?? null } : null,
         // The order it was started with, so the page can offer it again in one tap.
         again: m.order_spec ? { capUsd: m.order_spec.capUsd ?? null, capMinutes: m.order_spec.capMinutes ?? null, idleMinutes: m.order_spec.idleMinutes ?? null, region: m.order_spec.region ?? null, hf: m.order_spec.hf ?? null, mode: m.order_spec.mode ?? null } : null,

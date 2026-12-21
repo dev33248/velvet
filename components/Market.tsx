@@ -614,7 +614,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setStarting(true);
     setMsg("");
     try {
-      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}) }) });
+      const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, capMinutes: cap.minutes, capUsd: cap.usd, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}), ...(recoverOn ? { autoRecover: true } : {}) }) });
       if (r.ok) return void (window.location.href = "/machines");
       setMsg((await r.json().catch(() => ({}))).error ?? "The machine couldn't be started. Try again.");
     } catch {
@@ -624,6 +624,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
   }
   const [useSecrets, setUseSecrets] = useState<string[]>([]);
   const [wsPick, setWsPick] = useState("");
+  const [recoverOn, setRecoverOn] = useState(false);
   // A schedule: the same order, started on set days at a set time.
   const [days, setDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [at, setAt] = useState("02:00");
@@ -637,7 +638,7 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
     setMsg("");
     const [hh, mm] = at.split(":").map(Number);
     try {
-      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
+      const r = await fetch("/api/schedules", { method: "POST", body: JSON.stringify({ model: offer.model, memoryGb: offer.memoryGb, count, setup, gpu: offer.name, idleMinutes: idle, region: region === "any" ? null : region, ...(setup === "model" ? { hf: hf.trim(), mode } : {}), ...(setup === "custom" ? { image: image.trim(), port: Number(port) } : {}), ...(setup === "ubuntu-ssh" ? { sshKey: sshKey.trim() } : {}), ...(useSecrets.length ? { secrets: useSecrets } : {}), ...(wsPick.trim() ? { workspace: wsPick.trim() } : {}), ...(recoverOn ? { autoRecover: true } : {}), days, startMinute: hh * 60 + mm, tz: tzName, runMinutes: runEvery }) });
       const d = await r.json().catch(() => ({}));
       if (r.ok) setSaved(`Saved. ${d.schedule?.nextRunAt ? `The first run is ${new Date(d.schedule.nextRunAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""}`);
       else setMsg(d.error ?? "The schedule couldn't be saved. Try again.");
@@ -826,6 +827,15 @@ function Order({ offer, onClose, init, onSave }: { offer: Offer; onClose: () => 
               </p>
             </>
           )}
+
+          <h4>If the provider goes down</h4>
+          <div className="opts">
+            <button aria-pressed={!recoverOn} onClick={() => setRecoverOn(false)}>Just stop</button>
+            <button aria-pressed={recoverOn} onClick={() => setRecoverOn(true)}>Restart it elsewhere</button>
+          </div>
+          <p className="fine" style={{ margin: "10px 0 0" }}>
+            {recoverOn ? "If the provider drops this machine, Velvet starts the same setup on another provider with whatever is left of your limit, up to twice. Pair it with a workspace and your files come back from the last save, made every 30 minutes and when it stops." : "Providers rarely drop a machine. If one does, billing stops and nothing else happens."}
+          </p>
 
           {a.acct && (
             <>

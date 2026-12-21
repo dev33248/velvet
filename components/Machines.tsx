@@ -422,6 +422,8 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
         </div>
       )}
       <ul className="tips">
+        {m.recovered && <li>This is a replacement. The provider of the machine before it went down.</li>}
+        {m.autoRecover && <li>If this provider goes down, Velvet starts a replacement on another one.</li>}
         {m.hfModel?.mode === "api" && (
           <li>
             {"Also reachable at"} <b>velvet.computer/api/v1</b> {"with any agent key from"} <a href="/pocket">Pocket</a>{`, model ${m.hfModel.repo}.`}

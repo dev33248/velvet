@@ -151,6 +151,10 @@ Add `secrets: ["HF_TOKEN", ...]` to a rental to set those secrets as environment
 
 Add `workspace: "name"` to a rental. If the workspace exists, its folder is copied in once the machine is up; either way it is saved again when the machine stops. `POST /api/machines { saveWorkspace: id }` saves it now (signed-in wallet only).
 
+## Auto-recovery
+
+Add `autoRecover: true` to a rental. If the provider ends it, Velvet starts the same order elsewhere with what's left of its limit, up to twice. Workspaces on running machines are saved every 30 minutes.
+
 ## Terminal and logs
 
 `POST /api/machines { exec: id, cmd, cwd? }` runs one command (30 s max) and returns `{ code, out, err, cwd }`. `POST /api/machines { logs: id, tail? }` returns the app's last lines.

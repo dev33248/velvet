@@ -4,6 +4,7 @@ import { runTelegram } from "@/lib/telegram";
 import { runOrders } from "@/lib/orders";
 import { runWaitlist } from "@/lib/waitlist";
 import { runSchedules } from "@/lib/scheduleRun";
+import { autosaveWorkspaces, recover } from "@/lib/recover";
 import { fetchOffers } from "@/lib/prices";
 import { runIdle } from "@/lib/idle";
 import { topUpAct, walletState } from "@/lib/akash";
@@ -36,7 +37,11 @@ export async function GET() {
     let stopped = done.stopped;
     for (const m of done.still) {
       if (live && Date.now() < until && (await gone(m))) {
-        if (await halt(sql, m.id, undefined, "The provider ended this rental, so we stopped charging.")) stopped++;
+        // The machine is gone, so there's nothing to save from it; recovery uses the last saved copy.
+        if (await halt(sql, m.id, undefined, "The provider ended this rental, so we stopped charging.", { skipSave: true })) {
+          stopped++;
+          if (Date.now() < until - 20_000) await recover(sql, m).catch((e) => console.error("recover failed", m.id, e));
+        }
       }
     }
     let closed = 0;
@@ -62,8 +67,9 @@ export async function GET() {
     const alerts = Date.now() < until ? await runAlerts(sql).catch(() => 0) : 0;
     const telegram = Date.now() < until ? await runTelegram(sql).catch((e) => (console.error("telegram failed", e), 0)) : 0;
     const scheduled = Date.now() < until - 20_000 ? await runSchedules(sql, until - 20_000).catch((e) => (console.error("schedules failed", e), { started: 0, failed: 0 })) : { started: 0, failed: 0 };
+    const autosaved = Date.now() < until - 55_000 ? await autosaveWorkspaces(sql, until).catch((e) => (console.error("autosave failed", e), 0)) : 0;
     const waits = Date.now() < until ? await fetchOffers().then((o) => runWaitlist(sql, o)).catch((e) => (console.error("waitlist failed", e), 0)) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
-    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, telegram, waits, scheduled, orders, idle: idle.checked });
+    return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, telegram, waits, scheduled, autosaved, orders, idle: idle.checked });
   });
 }

@@ -50,6 +50,7 @@ export async function POST(req: Request) {
       if (names.length) spec.secrets = names;
     }
     const ws = str(b.workspace, 40); if (ws) spec.workspace = ws;
+    if (b.autoRecover === true) spec.autoRecover = true;
     const sql = await db();
     if ((await mySchedules(sql, wallet)).length >= MAX_SCHEDULES) return no(400, `You can have up to ${MAX_SCHEDULES} schedules.`);
     const gpu = (str(b.gpu, 60) ?? model) + (count > 1 ? ` x${count}` : "");
