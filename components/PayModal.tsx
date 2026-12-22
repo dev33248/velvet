@@ -24,7 +24,7 @@ const erc20 = [
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
 ] as const;
-export const SPICE_OPENS = "2026-12-22T12:00:00Z";
+export const SPICE_OPENS = "2026-12-22T10:45:00Z";
 const SpiceCheckout = dynamic(() => import("./SpiceCheckout"), {
   ssr: false,
   loading: () => <SpicePanel><p role="status">Loading Spice Flow…</p></SpicePanel>,
