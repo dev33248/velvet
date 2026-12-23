@@ -7,7 +7,9 @@ import { eth as chosenWallet, short, useModal } from "./Wallet";
 import { SpicePanel } from "./SpicePanel";
 import { createPublicClient, createWalletClient, custom, defineChain, formatUnits, http, isAddress, parseUnits, toHex } from "viem";
 import type { Recommendation } from "@/lib/sizing";
-import { isStock, MIN_STOCK_USD, STOCK_RATE, stockAbi, STOCKS, tokensFor, type Stock } from "@/lib/stocks";
+import { isStock, MAIN_STOCKS, MIN_STOCK_USD, STOCK_RATE, stockAbi, STOCKS, tokensFor, type Stock } from "@/lib/stocks";
+
+const MORE_STOCKS = (Object.keys(STOCKS) as Stock[]).filter((k) => !(MAIN_STOCKS as readonly string[]).includes(k));
 
 const env = {
   live: process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "1",
@@ -30,7 +32,7 @@ const SpiceCheckout = dynamic(() => import("./SpiceCheckout"), {
   loading: () => <SpicePanel><p role="status">Loading Spice Flow…</p></SpicePanel>,
 });
 
-export type PayMethod = "USDG" | "NVDA" | "AMD" | "vRAM";
+export type PayMethod = "USDG" | Stock | "vRAM";
 
 interface Quote {
   treasury: `0x${string}`;
@@ -47,6 +49,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState("");
   const stock = isStock(method) ? method : null;
+  const more = !!stock && !(MAIN_STOCKS as readonly string[]).includes(stock);
   const q = stock && quote ? quote.stocks[stock] : null;
   const need = q && !q.problem ? tokensFor(totalUsd, BigInt(q.answer), q.decimals) : null;
   const canPay = ready && (method === "USDG" || (!!need && totalUsd >= MIN_STOCK_USD));
@@ -54,7 +57,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
     if (!stock || !ready) return;
     let off = false;
     setQuoteError("");
-    fetch("/api/stocks", { cache: "no-store" })
+    fetch(`/api/stocks?s=${stock}`, { cache: "no-store" })
       .then(async (r) => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({}))).error)))
       .then((d: Quote) => !off && setQuote(d))
       .catch((e) => !off && setQuoteError(typeof e === "string" ? e : "We couldn't get a stock price just now. Try again in a moment."));
@@ -143,7 +146,7 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
   // Stock tokens go straight to the treasury in one transfer. The server values
   // them at the Chainlink price in the block they land in.
   async function payStock(stock: Stock, account: `0x${string}`, wallet: ReturnType<typeof createWalletClient>, reader: ReturnType<typeof createPublicClient>) {
-    const fresh: Quote = await fetch("/api/stocks", { cache: "no-store" }).then((r) => r.json());
+    const fresh: Quote = await fetch(`/api/stocks?s=${stock}`, { cache: "no-store" }).then((r) => r.json());
     const sq = fresh.stocks[stock];
     if (sq.problem) throw new Error(`${sq.problem} Pay with USDG for now.`);
     const raw = tokensFor(totalUsd, BigInt(sq.answer), sq.decimals);
@@ -228,12 +231,24 @@ export function PayModal({ rec, amountUsd, onClose, onPaid, payer, method: initi
             </div>
           </div>
           <div className="opts pay-with" role="group" aria-label="Pay with">
-            {(["USDG", "NVDA", "AMD"] as PayMethod[]).map((m) => (
+            {(["USDG", ...MAIN_STOCKS] as PayMethod[]).map((m) => (
               <button key={m} aria-pressed={method === m} disabled={step === "working"} onClick={() => setMethod(m)}>
                 {m}
               </button>
             ))}
+            <button aria-pressed={more} disabled={step === "working"} onClick={() => setMethod(more ? "USDG" : MORE_STOCKS[0])}>
+              More stocks
+            </button>
           </div>
+          {more && (
+            <div className="opts pay-more" role="group" aria-label="More stocks">
+              {MORE_STOCKS.map((m) => (
+                <button key={m} aria-pressed={method === m} disabled={step === "working"} title={STOCKS[m].name} onClick={() => setMethod(m)}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
           {stock && (
             <p className="fine" style={{ margin: "0 0 12px" }}>
               {quoteError ? (

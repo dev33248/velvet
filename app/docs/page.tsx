@@ -87,7 +87,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     title: "Credit and billing",
     body: (
       <ul>
-        <li>Credit is prepaid in USDG, or in NVDA or AMD stock tokens. Any amount works in USDG, and stock payments start at $1.</li>
+        <li>Credit is prepaid in USDG, or in stock tokens from across the compute stack: NVDA, AMD, TSM, ASML, MU, INTC, SNDK, DELL, CRWV, NBIS, ORCL, MSFT, GOOGL, AMZN and META. Any amount works in USDG, and stock payments start at $1.</li>
         <li>You're billed by the second at the hourly price shown when you rented. A minute on an RTX 3090 costs about a third of a cent.</li>
         <li>Billing starts when the machine is running, not when you order it.</li>
         <li>If a machine fails to start, the order cancels and you aren't charged.</li>
@@ -230,25 +230,19 @@ model:    the Hugging Face name, like Qwen/Qwen3-8B, or "auto"`}</pre>
                 </a>
               </td>
             </tr>
-            <tr>
-              <th>NVDA stock token</th>
-              <td>
-                <a href={scan(STOCKS.NVDA.token)} target="_blank" rel="noreferrer">
-                  <code>{STOCKS.NVDA.token}</code>
-                </a>
-              </td>
-            </tr>
-            <tr>
-              <th>AMD stock token</th>
-              <td>
-                <a href={scan(STOCKS.AMD.token)} target="_blank" rel="noreferrer">
-                  <code>{STOCKS.AMD.token}</code>
-                </a>
-              </td>
-            </tr>
+            {(Object.keys(STOCKS) as (keyof typeof STOCKS)[]).map((k) => (
+              <tr key={k}>
+                <th>{k} stock token ({STOCKS[k].name})</th>
+                <td>
+                  <a href={scan(STOCKS[k].token)} target="_blank" rel="noreferrer">
+                    <code>{STOCKS[k].token}</code>
+                  </a>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        <p>Adding credit is two wallet steps. The first lets the payment contract take the amount, and the second makes the payment. Velvet reads the amount from the chain and credits the wallet that paid. Paying with NVDA or AMD is one step: the tokens go straight to Velvet's treasury, and Velvet values them at the Chainlink price in that block.</p>
+        <p>Adding credit is two wallet steps. The first lets the payment contract take the amount, and the second makes the payment. Velvet reads the amount from the chain and credits the wallet that paid. Paying with a stock token is one step: the tokens go straight to Velvet's treasury, and Velvet values them at the Chainlink price in that block.</p>
       </>
     ),
   },

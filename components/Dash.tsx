@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
+import { GiftModal } from "./Gift";
 import { InstallHelp, useAppInstall } from "./AppInstall";
 import { useTelegram } from "./Telegram";
 import { usePings } from "./Pings";
@@ -74,6 +75,7 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const [topup, setTopup] = useState(false);
   const [amount, setAmount] = useState(5);
   const [paying, setPaying] = useState(false);
+  const [gift, setGift] = useState(false);
   useModal(() => setTopup(false), topup);
   const pings = usePings(acct);
   const tg = useTelegram(acct);
@@ -164,9 +166,14 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
               <span>Credit</span>
               <b>${acct.balanceUsd.toFixed(2)}</b>
               <span>{acct.creditSecondsLeft != null && running.length ? `About ${span(acct.creditSecondsLeft)} left at this rate` : "Billed by the second, no minimum"}</span>
-              <button className="pill" onClick={() => setTopup(true)}>
-                Add credit
-              </button>
+              <div className="dash-credit-acts">
+                <button className="pill" onClick={() => setTopup(true)}>
+                  Add credit
+                </button>
+                <button className="pill ghost" disabled={acct.balanceUsd < 1} title={acct.balanceUsd < 1 ? "Gifts start at $1" : undefined} onClick={() => setGift(true)}>
+                  Send
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -292,6 +299,12 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {gift && acct && (
+        <div className="dash-modal">
+          <GiftModal balanceUsd={acct.balanceUsd} running={running.length} onClose={() => setGift(false)} onSent={() => void load()} />
         </div>
       )}
 

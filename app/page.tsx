@@ -18,7 +18,7 @@ const FAQ = [
   ["What happens to my files when I stop?", "They're deleted with the machine. Save or download your work before you stop, or before your credit runs out."],
   ["Which wallet and chain do I need?", "Any Ethereum wallet on Robinhood Chain, with USDG to pay and a little ETH for the network fee."],
   ["Can an AI agent rent a GPU?", "Yes. An agent with a wallet key can sign in, pay in USDG, rent and stop over plain web requests, with no account or API key. The steps are on the Agents page."],
-  ["What is vRAM, and is it live?", "vRAM is Velvet's compute credit, where the interest on a USDG deposit pays for GPU time. It isn't live yet. Renting with USDG and paying with NVDA and AMD stock tokens are live today. vRAM is next."],
+  ["What is vRAM, and is it live?", "vRAM is Velvet's compute credit, where the interest on a USDG deposit pays for GPU time. It isn't live yet. Renting with USDG and paying with compute stock tokens like NVDA, AMD, TSM and CRWV are live today. vRAM is next."],
 ];
 
 export default function Home() {
@@ -68,7 +68,7 @@ export default function Home() {
           <i className="lp-rule" data-rv />
           <div className="lp-head" data-rv>
             <h2>On the market now.</h2>
-            <p>Prices follow the market and update every couple of minutes. Pay in USDG, or with NVDA and AMD stock tokens.</p>
+            <p>Prices follow the market and update every couple of minutes. Pay in USDG, or with the stocks behind compute: NVDA, AMD, TSM, CRWV and 11 more.</p>
           </div>
           <div data-rv>
             <NowShowing />

@@ -948,3 +948,18 @@ html { background: #060608; }
   .spice-review { gap: 8px; font-size: 13px; grid-template-columns: 36% 1fr; }
   .spice small, .spice-brand, .spice-review small { font-size: 12px; }
 }
+.veil .opts.pay-more { margin: -4px 0 10px; flex-wrap: wrap; gap: 6px; }
+.veil .opts.pay-more button { font-size: 12.5px; padding: 6px 11px; }
+.dash-credit-acts { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dash-credit .dash-credit-acts button.pill.ghost { width: auto; padding-inline: 16px; background: transparent; border: 1px solid var(--rule); color: inherit; }
+.dash-credit .dash-credit-acts button.pill.ghost:disabled { opacity: .45; cursor: default; }
+.veil .gift .field { display: grid; gap: 6px; margin: 12px 0; }
+.veil .gift .field span { font-size: 13px; color: var(--mute); }
+.veil .gift .field input { width: 100%; font: inherit; font-size: 15px; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--rule); background: transparent; color: inherit; }
+.veil .gift .field input[aria-invalid="true"] { border-color: #e62222; }
+.veil .gift small { display: block; margin-top: 10px; color: var(--mute); }
+.gift-list { list-style: none; margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--rule); display: grid; gap: 8px; font-size: 13.5px; }
+.gift-list li { display: flex; justify-content: space-between; gap: 12px; color: var(--mute); }
+.gift-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-list b { font-weight: 600; color: inherit; }
+.gift-list b.in { color: #2ee02e; }
