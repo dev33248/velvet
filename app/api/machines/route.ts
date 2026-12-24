@@ -10,7 +10,7 @@ import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/
 import { isAdmin } from "@/lib/access";
 import { KEEP_DAYS, SAVE_FOLDER, SaveError, saveFolder } from "@/lib/saves";
 import { db, guard, no } from "@/lib/server";
-import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd, unshareMachine } from "@/lib/store";
+import { balance, capAt, createMachine, limits, machine, markRunning, moveCap, shareMachine, toMicro, toUsd, unshareMachine, renameMachine, cleanLabel } from "@/lib/store";
 import { holderRate, isHolder } from "@/lib/holder";
 import { loadSecrets, MAX_SECRETS, NAME_RE, seal } from "@/lib/secrets";
 import { defaultFolder, makeWorkspace, MAX_WORKSPACES, myWorkspaces, restoreDone, saveWorkspace, workspaceByName, WS_NAME_RE } from "@/lib/workspaces";
@@ -251,6 +251,10 @@ export async function POST(req: Request) {
       if (!(await mine(body.share))) return no(404, "That machine isn't running, or isn't yours.");
       const s = await shareMachine(sql, body.share, wallet, randomBytes(8).toString("hex").slice(0, 10), mins === null ? null : mins * 60, body.withAccess === true);
       return s ? NextResponse.json({ link: `https://www.velvet.computer/go/${s.code}`, until: s.until }) : no(404, "Only a running machine with a web address can be shared.");
+    }
+    // POST { rename: id, label }: names a machine. An empty label clears it.
+    if (typeof body.rename === "string") {
+      return (await renameMachine(sql, body.rename, wallet, cleanLabel(body.label))) ? NextResponse.json({ ok: true, label: cleanLabel(body.label) || null }) : no(404, "That machine isn't yours.");
     }
     if (typeof body.unshare === "string") {
       if (key) return no(403, "An agent key can't share machines.");

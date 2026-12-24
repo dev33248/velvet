@@ -8,7 +8,34 @@ import { short, useAccount, useModal, type GpuReading, type Machine } from "./Wa
 
 export const TOPUPS = [1, 5, 10, 25, 50];
 const setupName = (m: Machine) => (m.hfModel ? `${m.hfModel.repo.split("/")[1].replace(/-GGUF$/i, "")}${m.hfModel.mode === "api" ? " as an API" : ""}` : (SETUPS[m.setup as SetupId]?.name ?? m.setup));
-const title = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
+const card = (m: Machine) => `${m.count > 1 ? `${m.count} x ` : ""}${m.gpu}`;
+const title = (m: Machine) => (m.label ? `${m.label} (${card(m)})` : card(m));
+const byHour = (m: Machine, secs: number) => Math.max(1, Math.ceil(secs / 3600)) * m.usdPerHour;
+
+// The machine's name, with a small button to give it one or change it.
+function Name({ m }: { m: Machine }) {
+  const [label, setLabel] = useState(m.label ?? "");
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(label);
+  async function save() {
+    const r = await fetch("/api/machines", { method: "POST", body: JSON.stringify({ rename: m.id, label: draft }) }).catch(() => null);
+    if (r?.ok) setLabel((await r.json()).label ?? "");
+    setEdit(false);
+  }
+  if (edit)
+    return (
+      <form className="mname" onSubmit={(e) => (e.preventDefault(), void save())}>
+        <input autoFocus value={draft} maxLength={40} placeholder={card(m)} aria-label="Name this machine" onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setEdit(false)} />
+        <button className="link">Save</button>
+      </form>
+    );
+  return (
+    <h3>
+      {label || card(m)}
+      <button className="link mname-btn" onClick={() => (setDraft(label), setEdit(true))}>{label ? "Rename" : "Name it"}</button>
+    </h3>
+  );
+}
 
 // Numbers that are counting are drawn as lit clock digits, like the sets on the home page.
 const SEGS: Record<string, string> = { "0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg" };
@@ -254,9 +281,9 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
     <article className="mcard run">
       <header>
         <div>
-          <h3>{title(m)}</h3>
+          <Name m={m} />
           <span>
-            {setupName(m)}
+            {m.label ? `${card(m)}. ` : ""}{setupName(m)}
             {m.location ? `, in ${m.location}` : ""}
             {m.byAgent ? ". Started by an agent key" : ""}
           </span>
@@ -496,9 +523,9 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
     <article className="mcard wait">
       <header>
         <div>
-          <h3>{title(m)}</h3>
+          <Name m={m} />
           <span>
-            {setupName(m)}. ${m.usdPerHour.toFixed(2)} an hour once it's up.
+            {m.label ? `${card(m)}. ` : ""}{setupName(m)}. ${m.usdPerHour.toFixed(2)} an hour once it's up.
           </span>
         </div>
         <em className="off">Starting up</em>
@@ -750,6 +777,8 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
       count: paid.length,
       month: paid.filter((m) => m.startedAt && new Date(m.startedAt) >= first).reduce((n, m) => n + m.spentUsd, 0),
       top: [...by.entries()].sort((a, b) => b[1] - a[1])[0] ?? null,
+      // What the same finished rentals would have cost billed by the hour, each rounded up to a full hour.
+      saved: paid.filter((m) => m.startedAt && m.stoppedAt).reduce((n, m) => n + Math.max(0, byHour(m, (new Date(m.stoppedAt!).getTime() - new Date(m.startedAt!).getTime()) / 1000) - m.spentUsd), 0),
     };
   }, [machines]);
   const now = useNow(live.length > 0);
@@ -960,6 +989,13 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
               <b>{spent.top?.[0] ?? "None"}</b>
               <em>{spent.top ? `$${spent.top[1].toFixed(2)} spent on it` : ""}</em>
             </li>
+            {spent.saved >= 0.01 && (
+              <li className="saved">
+                <span>Kept by the second</span>
+                <b>${spent.saved.toFixed(2)}</b>
+                <em>what hourly billing would have added</em>
+              </li>
+            )}
           </ul>
           <Insights rentals={machines} now={now} />
           <p className="quiet" style={{ marginTop: 12 }}>
@@ -983,7 +1019,7 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
                     <b>{title(m)}</b>
                     <span>
                       {setupName(m)}.{" "}
-                      {charged ? <>Ran {span(secs)}, charged ${m.spentUsd.toFixed(4)}. {m.note}</> : m.note ?? "Stopped before it started. Not charged."}
+                      {charged ? <>Ran {span(secs)}, charged ${m.spentUsd.toFixed(4)}. By the hour it would have been ${byHour(m, secs).toFixed(2)}. {m.note}</> : m.note ?? "Stopped before it started. Not charged."}
                     </span>
                   </div>
                   <em className={charged ? "done" : "off"}>{charged ? "Finished" : "Cancelled, not charged"}</em>

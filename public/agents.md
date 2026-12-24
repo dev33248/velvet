@@ -184,3 +184,6 @@ Add `idleMinutes` (10 to 1440) to `POST /api/machines` and the machine stops onc
 ## Public numbers
 
 `GET /api/stats` gives machines running, GPU time sold and rentals so far. `GET /api/status` says whether the market, accounts and billing are working.
+
+
+Name a machine: POST /api/machines with {"rename": "<machine id>", "label": "Flux trainer"}. An empty label clears it. Names are up to 40 characters.

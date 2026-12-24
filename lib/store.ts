@@ -52,6 +52,8 @@ export const SCHEMA = [
   // A customer's own limit: the machine stops itself this many seconds after it starts.
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_seconds int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS cap_label text`,
+  // A name the renter gives a machine, so several running at once are easy to tell apart.
+  `ALTER TABLE machines ADD COLUMN IF NOT EXISTS label text`,
   // People who asked to be told when vRAM opens.
   // A link a customer can hand out for a running machine. It stops working when the machine stops.
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS share_code text`,
@@ -348,7 +350,7 @@ export async function limits(sql: Sql, wallet: string, since: Date) {
 
 export async function account(sql: Sql, wallet: string, allowanceId?: string) {
   const machines = await sql(
-    `SELECT m.id, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.share_until, m.share_access, m.holder, m.order_spec, m.auto_recover, m.recovered_from, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
+    `SELECT m.id, m.label, m.gpu_model, m.gpu_name, m.gpu_count, m.setup, m.rate_micro_per_hour, m.status, m.started_at, m.stopped_at, m.url, m.access, m.note, m.cap_seconds, m.cap_label, m.share_code, m.share_until, m.share_access, m.holder, m.order_spec, m.auto_recover, m.recovered_from, m.allowance_id, m.idle_minutes, m.idle_since, m.gpu_use, m.gpu_mem_used, m.gpu_mem_total, m.gpu_temp, m.gpu_checked_at, m.model_ready, m.model_bytes, m.akash->>'country' AS country, m.akash->'spec'->'hf' AS hf, m.akash->>'stage' AS stage, (m.akash->>'at')::bigint AS ordered_at, (m.akash->>'cheapestUsd')::float AS cheapest_usd, (m.akash->'spec'->>'maxUsdPerHour')::float AS cap_usd,
             coalesce((SELECT json_agg(json_build_object('url', s.url, 'folder', s.folder, 'at', s.created_at) ORDER BY s.created_at DESC) FROM saves s WHERE s.machine_id = m.id AND s.created_at > now() - interval '7 days'), '[]') AS saves,
             coalesce((SELECT -sum(delta_micro) FROM ledger l WHERE l.machine_id = m.id), 0) AS spent_micro
      FROM machines m WHERE m.wallet = $1 AND ($2::uuid IS NULL OR m.allowance_id = $2::uuid) ORDER BY m.created_at DESC LIMIT 50`,
@@ -399,6 +401,12 @@ export async function shareMachine(sql: Sql, id: string, wallet: string, code: s
   return r[0] ? { code: r[0].share_code, until: r[0].share_until ? new Date(r[0].share_until).toISOString() : null } : null;
 }
 // Ends a share link at once. The next share makes a new one.
+// Names a machine, or clears the name when label is empty.
+export async function renameMachine(sql: Sql, id: string, wallet: string, label: string): Promise<boolean> {
+  const r = await sql(`UPDATE machines SET label = $3 WHERE id = $1 AND wallet = $2 RETURNING id`, [id, w(wallet), label || null]);
+  return r.length > 0;
+}
+export const cleanLabel = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) : "");
 export async function unshareMachine(sql: Sql, id: string, wallet: string): Promise<boolean> {
   const r = await sql(`UPDATE machines SET share_code = NULL, share_until = NULL, share_access = false WHERE id = $1 AND wallet = $2 RETURNING id`, [id, w(wallet)]);
   return r.length > 0;

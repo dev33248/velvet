@@ -46,6 +46,7 @@ export async function GET(req: Request) {
       creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
       machines: a.machines.map((m) => ({
         id: m.id,
+        label: m.label ?? null,
         gpu: m.gpu_name,
         model: m.gpu_model,
         memoryGb: Number(/(\d+) GB$/.exec(m.gpu_name)?.[1] ?? 0) || null,

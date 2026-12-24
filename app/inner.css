@@ -963,3 +963,8 @@ html { background: #060608; }
 .gift-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gift-list b { font-weight: 600; color: inherit; }
 .gift-list b.in { color: #2ee02e; }
+.mcard h3 .mname-btn { margin-left: 10px; font-size: 12.5px; font-weight: 400; opacity: .55; vertical-align: 2px; }
+.mcard h3 .mname-btn:hover { opacity: 1; }
+.mcard .mname { display: flex; gap: 10px; align-items: center; margin: 0 0 2px; }
+.mcard .mname input { font: inherit; font-size: 19px; font-weight: 600; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--rule); background: transparent; color: inherit; width: min(320px, 100%); }
+.board li.saved b { color: #2ee02e; }
