@@ -32,6 +32,7 @@ function Name({ m }: { m: Machine }) {
   return (
     <h3>
       {label || card(m)}
+      {label && <span className="mgpu">{card(m)}</span>}
       <button className="link mname-btn" onClick={() => (setDraft(label), setEdit(true))}>{label ? "Rename" : "Name it"}</button>
     </h3>
   );
@@ -283,7 +284,7 @@ function Running({ m, now, left, busy, onStop, canSave }: { m: Machine; now: num
         <div>
           <Name m={m} />
           <span>
-            {m.label ? `${card(m)}. ` : ""}{setupName(m)}
+            {setupName(m)}
             {m.location ? `, in ${m.location}` : ""}
             {m.byAgent ? ". Started by an agent key" : ""}
           </span>
@@ -525,7 +526,7 @@ function Starting({ m, now, busy, onStop }: { m: Machine; now: number; busy: boo
         <div>
           <Name m={m} />
           <span>
-            {m.label ? `${card(m)}. ` : ""}{setupName(m)}. ${m.usdPerHour.toFixed(2)} an hour once it's up.
+            {setupName(m)}. ${m.usdPerHour.toFixed(2)} an hour once it's up.
           </span>
         </div>
         <em className="off">Starting up</em>
