@@ -969,3 +969,8 @@ html { background: #060608; }
 .mcard .mname input { font: inherit; font-size: 19px; font-weight: 600; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--rule); background: transparent; color: inherit; width: min(320px, 100%); }
 .board li.saved b { color: #2ee02e; }
 .mcard h3 .mgpu { margin-left: 10px; font-size: 15px; font-weight: 400; opacity: .6; }
+/* the side panel scrolls when it's taller than the window, and nothing in it gets squeezed */
+.dash-side { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dash-side::-webkit-scrollbar { display: none; }
+.dash-side > * { flex-shrink: 0; }
+.dash-side nav a { padding-top: 9px; padding-bottom: 9px; }
