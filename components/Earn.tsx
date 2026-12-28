@@ -12,7 +12,7 @@ const erc20 = [
   { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
 ] as const;
 
-type Live = { id: number; ratePct: number | null; vaultUsd: number | null; idleUsd: number | null; capUsd: number | null; inUsd: number | null; taking?: boolean | null };
+type Live = { id: number; ratePct: number | null; rateDays?: number | null; vaultUsd: number | null; idleUsd: number | null; capUsd: number | null; inUsd: number | null; taking?: boolean | null };
 type Mine = { value: number; deposit: number; interest: number; ready: number };
 const money = (n: number) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M` : n >= 1e4 ? `$${Math.round(n / 1e3)}K` : `$${n.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`);
 const rate = (r: number | null | undefined) => (r == null ? "…" : `${r.toFixed(r >= 10 ? 1 : 2)}%`);
@@ -83,7 +83,7 @@ export function Earn() {
                 <h3>{t.name}</h3>
                 <div className="earn-rate">
                   <b>{rate(l?.ratePct)}</b>
-                  <span>a year, from the last 7 days</span>
+                  <span>{l?.ratePct == null ? "rate shows after a few hours of tracking" : l.rateDays && l.rateDays < 1 ? `a year, from the last ${Math.round(l.rateDays * 24)} hours` : `a year, from the last ${l?.rateDays && l.rateDays < 6.95 ? Math.round(l.rateDays * 10) / 10 : 7} days`}</span>
                 </div>
               </header>
               <p>{t.what}</p>

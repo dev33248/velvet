@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { EARN_COOKIE, earnUnlocked } from "@/lib/earnGate";
 import { createPublicClient, http } from "viem";
 import { EARN_ADDRESS, EARN_TIERS, earnAbi, earnOpen, vaultAbi, yearlyRate } from "@/lib/earn";
+import { noteSharePrice, rateFromNotes } from "@/lib/earnRate";
+import { db } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export async function GET() {
   if (!rpc) return NextResponse.json({ open: false, tiers: EARN_TIERS.map((t) => ({ id: t.id, ratePct: null, vaultUsd: null, idleUsd: null, capUsd: null, inUsd: null })) });
   const chain = createPublicClient({ transport: http(rpc) });
   try {
+    const sql = await db().catch(() => null);
     const head = await chain.getBlock();
     const far = await chain.getBlock({ blockNumber: head.number - 200_000n }).catch(() => null);
     const perBlock = far ? Number(head.timestamp - far.timestamp) / 200_000 : 0;
@@ -35,7 +38,10 @@ export async function GET() {
           earnOpen() ? chain.readContract({ address: EARN_ADDRESS as `0x${string}`, abi: earnAbi, functionName: "tiers", args: [BigInt(t.id)] }).catch(() => null) : null,
         ]);
         const usd = (v: bigint | null) => (v == null ? null : Number(v) / 1e6);
-        return { id: t.id, ratePct: then ? yearlyRate(then, now, DAYS) : null, vaultUsd: usd(total), idleUsd: usd(idle), capUsd: mine ? usd(mine[1]) : null, inUsd: mine ? usd(mine[2]) : null, taking: mine ? mine[3] : null };
+        // the RPC rarely keeps week-old state, so fall back to our own hourly notes
+        if (sql) await noteSharePrice(sql, t.id, now).catch(() => {});
+        const noted = !then && sql ? await rateFromNotes(sql, t.id, now).catch(() => null) : null;
+        return { id: t.id, ratePct: then ? yearlyRate(then, now, DAYS) : noted ? noted.ratePct : null, rateDays: then ? DAYS : noted ? Math.round(noted.days * 10) / 10 : null, vaultUsd: usd(total), idleUsd: usd(idle), capUsd: mine ? usd(mine[1]) : null, inUsd: mine ? usd(mine[2]) : null, taking: mine ? mine[3] : null };
       }),
     );
     const body = { open: earnOpen(), days: DAYS, at: new Date().toISOString(), tiers };

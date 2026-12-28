@@ -148,6 +148,9 @@ export const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS gifts (id bigserial PRIMARY KEY, from_wallet text NOT NULL, to_wallet text NOT NULL, micro bigint NOT NULL CHECK (micro > 0), note text, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS gifts_from ON gifts (from_wallet, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS gifts_to ON gifts (to_wallet, created_at DESC)`,
+  // vEarn: a vault's share price written down about once an hour, to work out its rate
+  `CREATE TABLE IF NOT EXISTS earn_snaps (id bigserial PRIMARY KEY, tier int NOT NULL, assets numeric NOT NULL, at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS earn_snaps_tier ON earn_snaps (tier, at)`,
   `DO $$ BEGIN
      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'ledger'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%gift%') THEN
        ALTER TABLE ledger DROP CONSTRAINT IF EXISTS ledger_kind_check;
