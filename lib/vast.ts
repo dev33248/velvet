@@ -48,13 +48,15 @@ export interface VastOffer {
 }
 
 let cache: { at: number; offers: VastOffer[] } | null = null;
-let funded: { at: number; ok: boolean } | null = null;
+let funded: { at: number; ok: boolean; err?: string } | null = null;
+export const vastFundedError = () => funded?.err ?? null;
 export const VAST_MIN_CREDIT = 5;
 // True when Velvet's Vast account has enough credit to rent. Checked once a minute.
 export async function vastFunded(): Promise<boolean> {
   if (funded && Date.now() - funded.at < 60_000) return funded.ok;
-  const ok = (await vastCredit().catch(() => 0)) >= VAST_MIN_CREDIT;
-  funded = { at: Date.now(), ok };
+  let err: string | undefined;
+  const ok = (await vastCredit().catch((e) => ((err = String((e as Error).message).replace(/Bearer\s+\S+/g, "").slice(0, 120)), 0))) >= VAST_MIN_CREDIT;
+  funded = { at: Date.now(), ok, err };
   return ok;
 }
 // Machines that are free right now with a good record, cheapest first.
@@ -100,7 +102,7 @@ export function vastPick(offers: VastOffer[], model: string, count: number, maxU
 }
 
 export async function vastCredit(): Promise<number> {
-  const r = await api<{ credit?: number; balance?: number }>("/users/current/");
+  const r = await api<{ credit?: number; balance?: number }>("/users/current");
   return Number(r.credit ?? r.balance ?? 0);
 }
 

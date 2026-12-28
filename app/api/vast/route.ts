@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GPU_NAMES } from "@/lib/catalog";
-import { vastFunded, vastOffers, vastOn } from "@/lib/vast";
+import { vastFunded, vastFundedError, vastOffers, vastOn } from "@/lib/vast";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET() {
       if (!c) cards.set(k, { card: GPU_NAMES[o.model] ?? o.model, memoryGb: o.memoryGb, usdPerHour: o.usdPerHour, free: 1 });
       else { c.free++; c.usdPerHour = Math.min(c.usdPerHour, o.usdPerHour); }
     }
-    return NextResponse.json({ on: true, funded, selling: funded, machines: offers.length, cards: [...cards.values()].sort((a, b) => a.usdPerHour - b.usdPerHour) });
+    return NextResponse.json({ on: true, funded, selling: funded, ...(vastFundedError() ? { creditCheck: "failed" } : {}), machines: offers.length, cards: [...cards.values()].sort((a, b) => a.usdPerHour - b.usdPerHour) });
   } catch (e) {
     return NextResponse.json({ on: true, error: String((e as Error).message).slice(0, 200) }, { status: 502 });
   }
