@@ -4,6 +4,7 @@ import { IMAGE_RE, SETUPS, SSH_KEY_RE, type SetupId } from "@/lib/catalog";
 import { randomBytes } from "node:crypto";
 import { begin, Capacity, halt, MAX_LIVE, MAX_STARTS_PER_HOUR, step } from "@/lib/launch";
 import { fetchOffers, markup } from "@/lib/prices";
+import { VAST_SETUPS, vastOffers, vastOn, vastPick, type VastOffer } from "@/lib/vast";
 import { caller, keyRoom, touch, usage } from "@/lib/allowances";
 import { REGIONS, type RegionId } from "@/lib/places";
 import { ModelError, planModel, readModel, repoOf, type ModelMode } from "@/lib/hf";
@@ -384,6 +385,15 @@ export async function POST(req: Request) {
     if (capSeconds !== Infinity && capSeconds < 30) return no(400, "That limit is under 30 seconds on this GPU. Set it a little higher.");
     const capLabel = keyWhy || (capSeconds === Infinity ? null : byUsd <= byTime ? `at $${capUsd!.toFixed(2)} spent` : `after ${capMinutes! >= 120 ? `${Math.round(capMinutes! / 6) / 10} hours` : `${capMinutes} minute${capMinutes === 1 ? "" : "s"}`}`);
 
+    // Rent from Vast.ai when it has this exact machine and is the cheaper supplier,
+    // or when Akash has none. Vast keeps at least 5% for Velvet at the price charged.
+    let vast: VastOffer | undefined;
+    if (vastOn() && VAST_SETUPS.has(setup) && !wsId && body.autoRecover !== true && !region && !extra.custom && !extra.hf) {
+      const pick = vastPick(await vastOffers().catch(() => []), offer.model, count, rate / 1.05, sizes.length > 1 ? offer.memoryGb : undefined);
+      if (pick && (!offer.akashUsdPerHour || pick.usdPerHour <= offer.akashUsdPerHour * count * 1.15)) vast = pick;
+    }
+    if (!vast && !offer.akashUsdPerHour) return no(409, "That GPU just ran out. Pick another.");
+
     const m = await createMachine(sql, { wallet, gpuModel: offer.model, gpuName: sizes.length > 1 ? `${offer.name} ${offer.memoryGb} GB` : offer.name, count, setup, rateMicroPerHour: toMicro(rate), capSeconds: capSeconds === Infinity ? null : capSeconds, capLabel, allowanceId: key?.id ?? null, idleMinutes, holder, orderSpec: {
       model: offer.model, memoryGb: offer.memoryGb, count, setup, capUsd, capMinutes, idleMinutes, region,
       ...(extra.custom ? { image: extra.custom.image, port: extra.custom.port } : {}),
@@ -400,7 +410,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ id: m.id, status: "running", dryRun: true, usdPerHour: toUsd(toMicro(rate)), holder });
     }
     try {
-      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, { ...extra, region: region ?? undefined });
+      await begin(sql, m, offer.akashUsdPerHour, toUsd(have), sizes.length > 1 ? offer.memoryGb : undefined, { ...extra, region: region ?? undefined }, vast);
     } catch (e) {
       return no(503, e instanceof Capacity ? e.message : "We couldn't place the order. You weren't charged. Try again.");
     }

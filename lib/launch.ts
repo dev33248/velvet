@@ -1,7 +1,8 @@
 // Ties the Akash steps to the billing records: place the order, move it
 // forward, and close it. Used by the machines route and the sweep.
 import { randomBytes } from "node:crypto";
-import { actBalanceUsd, advance, close, deploy, driverVersion, isOpen, MIN_DRIVER, type AkashState, type LaunchSpec } from "./akash";
+import { actBalanceUsd, advance, answers, close, deploy, driverVersion, isOpen, MIN_DRIVER, type AkashState, type LaunchSpec } from "./akash";
+import { vastAddress, vastCreate, vastCredit, vastDestroy, vastGet, type VastOffer } from "./vast";
 import type { SetupId } from "./catalog";
 import { tgFailed, tgReady, tgStopped } from "./telegram";
 import { saveWorkspace, startRestore, type Workspace } from "./workspaces";
@@ -35,7 +36,7 @@ async function oneAtATime<T>(sql: Sql, run: () => Promise<T>): Promise<T> {
 export class Capacity extends Error {}
 
 // Places the order on Akash for a machine that was just created.
-export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey" | "region" | "hf" | "envSealed"> = {}): Promise<void> {
+export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUsd: number, ramGi?: number, extra: Pick<LaunchSpec, "custom" | "sshKey" | "region" | "hf" | "envSealed"> = {}, vast?: VastOffer): Promise<void> {
   const spec: LaunchSpec = {
     setup: m.setup as SetupId,
     model: m.gpu_model,
@@ -48,6 +49,14 @@ export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUs
     ...extra,
   };
   try {
+    if (vast) {
+      // Rented from Vast.ai: one call places it, and Vast bills our prepaid account by the second.
+      if ((await vastCredit()) < Math.max(5, vast.usdPerHour)) throw new Capacity("We're at capacity right now. Try again a little later.");
+      const vastId = await vastCreate(vast.id, spec, `velvet-${m.id}`);
+      const state: AkashState = { spec, dseq: `vast:${vastId}`, stage: "vast", supplier: "vast", vastId, at: Date.now(), costUsdPerHour: vast.usdPerHour, country: vast.country ?? undefined };
+      await setAkash(sql, m.id, state, "Order placed. The machine is starting.");
+      return;
+    }
     const have = await actBalanceUsd();
     // Set aside enough to cover the customer's whole balance, within what we hold.
     const deposit = Math.min(MAX_DEPOSIT_USD, Math.max(5, balanceUsd), have - 0.5);
@@ -69,7 +78,8 @@ export async function begin(sql: Sql, m: Row, akashUsdPerHour: number, balanceUs
 export async function shut(sql: Sql, m: Row): Promise<boolean> {
   if (!m.akash_dseq) return true;
   try {
-    await oneAtATime(sql, () => close(m.akash_dseq));
+    if (String(m.akash_dseq).startsWith("vast:")) await vastDestroy(Number(String(m.akash_dseq).slice(5)));
+    else await oneAtATime(sql, () => close(m.akash_dseq));
     await markClosed(sql, m.id);
     return true;
   } catch (e) {
@@ -91,6 +101,7 @@ export async function step(sql: Sql, id: string): Promise<void> {
       await tgFailed(sql, m, note);
     };
     if (!state) return void (await fail("We couldn't place the order. You weren't charged."));
+    if (state.supplier === "vast" && state.vastId) return void (await stepVast(sql, m, state, fail));
     if (state.stage === "deployed" && Date.now() - state.at > OFFER_LIMIT_MS) {
       // Keep what happened, so a start that got no usable offer can be diagnosed.
       const cap = state.spec.maxUsdPerHour;
@@ -152,6 +163,26 @@ export async function step(sql: Sql, id: string): Promise<void> {
   }
 }
 
+// A Vast machine is ready once Vast says it's running, its port is mapped out,
+// and the setup itself answers there.
+const VAST_START_LIMIT_MS = 20 * 60_000; // big images can take a while to download on a new host
+async function stepVast(sql: Sql, m: Row, state: AkashState, fail: (note: string) => Promise<void>) {
+  if (Date.now() - state.at > VAST_START_LIMIT_MS) return void (await fail("The machine didn't come up in time, so we cancelled it. You weren't charged."));
+  const inst = await vastGet(state.vastId!).catch(() => undefined);
+  if (inst === undefined) return; // Vast didn't answer; try again next pass
+  if (inst === null || inst.actual_status === "exited" || (inst.intended_status === "stopped" && inst.actual_status !== "running"))
+    return void (await fail("The provider couldn't start this machine, so we cancelled it. You weren't charged. Try again."));
+  const addr = inst.actual_status === "running" ? vastAddress(inst, state.spec) : null;
+  if (!addr) return void (await setAkash(sql, m.id, state, inst.status_msg ? `Starting: ${String(inst.status_msg).slice(0, 120)}` : "The machine is starting."));
+  const live =
+    state.spec.setup === "ubuntu-ssh"
+      ? await answers(addr.host, addr.port)
+      : await fetch(addr.url.replace(/\/lab\?.*$/, "/"), { redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" }).then((r) => r.status < 500, () => false);
+  if (!live) return void (await setAkash(sql, m.id, state, "Almost there. The setup is still loading."));
+  if (!(await markRunning(sql, m.id, new Date(), addr.url, state.dseq, addr.access))) await shut(sql, m);
+  else await tgReady(sql, m);
+}
+
 // Stops billing and ends the rental.
 export async function halt(sql: Sql, id: string, wallet?: string, note?: string, opts: { skipSave?: boolean } = {}): Promise<Row | null> {
   const m = await stop(sql, id, new Date(), wallet);
@@ -200,5 +231,9 @@ export async function settle(sql: Sql, machines: Row[]) {
 // True when Akash has ended a rental we still think is running.
 export async function gone(m: Row): Promise<boolean> {
   if (!m.akash_dseq) return false;
+  if (String(m.akash_dseq).startsWith("vast:")) {
+    const i = await vastGet(Number(String(m.akash_dseq).slice(5))).catch(() => undefined);
+    return i === null || (!!i && i.intended_status === "stopped" && i.actual_status !== "running");
+  }
   return !(await isOpen(m.akash_dseq).catch(() => true));
 }

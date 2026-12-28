@@ -98,7 +98,9 @@ export interface LaunchSpec {
 export interface AkashState {
   spec: LaunchSpec;
   dseq: string;
-  stage: "deployed" | "leased";
+  stage: "deployed" | "leased" | "vast"; // "vast": a machine rented from Vast.ai, not Akash
+  supplier?: "vast";
+  vastId?: number;
   provider?: string;
   host?: string;
   gseq?: number;
@@ -264,7 +266,7 @@ export type Step =
   | { state: AkashState; ready: true; url: string; access: string };
 
 // True when something is listening on that host and port.
-function answers(host: string, port: number): Promise<boolean> {
+export function answers(host: string, port: number): Promise<boolean> {
   return new Promise((done) => {
     const s = net.connect({ host, port, timeout: 6000 });
     const end = (ok: boolean) => (s.destroy(), done(ok));
@@ -494,6 +496,13 @@ export async function modelProgress(state: AkashState): Promise<{ ready: boolean
 }
 
 export async function gpuStats(state: AkashState): Promise<GpuStats | null> {
+  if (state.supplier === "vast" && state.vastId) {
+    const { vastGet } = await import("./vast");
+    const i = await vastGet(state.vastId).catch(() => null);
+    if (!i || i.gpu_util == null) return null;
+    const total = Number((i as { gpu_totalram?: number }).gpu_totalram ?? 0);
+    return { use: Math.round(Number(i.gpu_util)), memUsedMb: total && Number(i.vmem_usage) <= 1 ? Math.round(Number(i.vmem_usage) * total) : 0, memTotalMb: total, tempC: Math.round(Number(i.gpu_temp ?? 0)) };
+  }
   const r = await leaseExec(state, ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu", "--format=csv,noheader,nounits"]);
   if (r.code !== 0 && !r.out) return null;
   const rows = r.out.split("\n").map((l) => l.split(",").map((x) => parseInt(x.trim(), 10))).filter((x) => x.length >= 4 && x.every(Number.isFinite) && x[0] >= 0 && x[0] <= 100);

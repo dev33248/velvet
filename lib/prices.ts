@@ -1,4 +1,5 @@
 import { GPU_NAMES } from "./catalog";
+import { vastOffers, type VastOffer } from "./vast";
 
 export interface GpuOffer {
   model: string; // akash model id, e.g. "h100"
@@ -7,6 +8,7 @@ export interface GpuOffer {
   available: number; // cards free right now
   akashUsdPerHour: number; // what Akash providers charge, per card
   usdPerHour: number; // what Velvet charges, per card
+  vastUsdPerHour?: number; // the cheapest single-card machine on Vast.ai, what Vast charges us
 }
 
 const AKASH_PRICES_URL = "https://console-api.akash.network/v1/gpu-prices";
@@ -54,11 +56,36 @@ export function toOffers(models: AkashModel[], mk = markup(), withEmpty = false)
   return [...best.values()].sort((a, b) => a.usdPerHour - b.usdPerHour);
 }
 
+// Adds Vast.ai's free single-card machines: more stock, and a lower price when
+// Vast is cheaper. Cards only Vast has right now get their own offer.
+export function withVast(offers: GpuOffer[], vast: VastOffer[], mk = markup()): GpuOffer[] {
+  const out = offers.map((o) => ({ ...o }));
+  const groups = new Map<string, { model: string; memoryGb: number; usd: number; n: number }>();
+  for (const v of vast) {
+    if (v.count !== 1 || !GPU_NAMES[v.model]) continue;
+    const key = `${v.model}-${v.memoryGb}`;
+    const g = groups.get(key);
+    if (!g) groups.set(key, { model: v.model, memoryGb: v.memoryGb, usd: v.usdPerHour, n: 1 });
+    else { g.n++; g.usd = Math.min(g.usd, v.usdPerHour); }
+  }
+  for (const g of groups.values()) {
+    const price = Math.ceil(g.usd * mk * 100) / 100;
+    const o = out.find((x) => x.model === g.model && Math.abs(x.memoryGb - g.memoryGb) <= 2);
+    if (o) {
+      o.available += g.n;
+      o.vastUsdPerHour = g.usd;
+      if (price < o.usdPerHour || o.available === g.n) o.usdPerHour = price;
+    } else out.push({ model: g.model, name: GPU_NAMES[g.model], memoryGb: g.memoryGb, available: g.n, akashUsdPerHour: 0, usdPerHour: price, vastUsdPerHour: g.usd });
+  }
+  return out.sort((a, b) => a.usdPerHour - b.usdPerHour);
+}
+
 export async function fetchOffers(): Promise<GpuOffer[]> {
   const res = await fetch(AKASH_PRICES_URL, { next: { revalidate: 120 } });
   if (!res.ok) throw new Error(`Akash price list returned ${res.status}`);
   const data = (await res.json()) as { models?: AkashModel[] };
-  return toOffers(data.models ?? []);
+  const vast = await vastOffers().catch((e) => (console.error("vast offers failed", e), [] as VastOffer[]));
+  return withVast(toOffers(data.models ?? []), vast);
 }
 
 // Cards Akash lists with a price but none free right now, so people can wait for one.
