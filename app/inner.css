@@ -974,3 +974,40 @@ html { background: #060608; }
 .dash-side::-webkit-scrollbar { display: none; }
 .dash-side > * { flex-shrink: 0; }
 .dash-side nav a { padding-top: 9px; padding-bottom: 9px; }
+/* ---- "late show" dashboard pass ---- */
+.ap.dk { background: #050507; }
+.ap.dk .dash-main { position: relative; isolation: isolate; }
+/* the colour bars glow softly behind the top of every page, like a set left on in a dark room */
+.ap.dk .dash-main::before { content: ""; position: absolute; z-index: -1; left: 6%; right: 6%; top: -140px; height: 420px; pointer-events: none;
+  background: linear-gradient(90deg, #c9c9c9 0 14.286%, #e6e619 0 28.571%, #19e0e6 0 42.857%, #2ee02e 0 57.143%, #e619d2 0 71.429%, #e62222 0 85.714%, #2222d6 0);
+  filter: blur(120px); opacity: .13; border-radius: 50%; }
+.ap.dk .market::before { height: 0; margin-bottom: 64px; }
+.ap .head h2 { font-weight: 300; letter-spacing: -0.045em; font-size: clamp(48px, 5.4vw, 72px); }
+.ap .head p { color: #9a9aab; font-size: 17.5px; }
+/* side panel: lighter, quieter, the colour shows only where you are */
+.dash-side { background: linear-gradient(180deg, rgba(14,14,20,.92), rgba(8,8,11,.92)); border-right: 1px solid rgba(255,255,255,.05); backdrop-filter: blur(20px); }
+.dash-side nav a { color: #8f8fa0; border-radius: 14px; }
+.dash-side nav a:hover { color: #fff; background: rgba(255,255,255,.035); }
+.dash-side nav a[aria-current="page"] { background: linear-gradient(90deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.dash-side nav hr { background: rgba(255,255,255,.05); }
+.dash-credit { border: 1px solid rgba(255,255,255,.07); border-radius: 22px; background: radial-gradient(120% 90% at 0% 0%, rgba(230,230,25,.10), transparent 55%), radial-gradient(120% 90% at 100% 100%, rgba(34,34,214,.16), transparent 55%), #0c0c11; }
+.dash-credit::before { height: 2px; opacity: .9; }
+.dash-credit b { font-weight: 300; font-size: 38px; letter-spacing: -0.04em; }
+/* cards: deeper, softer, a hairline of light along the top edge */
+.ap.dk .mcard, .ap.dk .board, .ap.dk .rows li, .ap.dk .box, .ap.dk .offer { border-radius: 24px; border: 1px solid rgba(255,255,255,.06); background: linear-gradient(180deg, #111118 0%, #0b0b10 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 30px 80px -50px rgba(0,0,0,.9); }
+.ap.dk .mcard.run { box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 50px 120px -70px rgba(110,90,255,.55); }
+.ap.dk .mcard.run::after { height: 3px; opacity: .85; filter: saturate(1.1); }
+.ap.dk .mcard h3 { font-weight: 400; letter-spacing: -0.02em; }
+.ap.dk .credit b { font-weight: 300; }
+/* inside a machine card: fewer lines, more air */
+.ap.dk .meter3 { background: radial-gradient(120% 140% at 50% 0%, #0f0f16 0%, #050507 70%); border: 1px solid rgba(255,255,255,.05); border-radius: 20px; }
+.ap.dk .meter3 > div + div { border-left-color: rgba(255,255,255,.05) !important; }
+.ap.dk .gpustats > div { background: rgba(255,255,255,.025); border: 0 !important; border-radius: 16px; }
+.ap.dk .capline, .ap.dk .mcard .nudge { position: relative; background: rgba(255,255,255,.025); border: 0; border-radius: 14px; padding-left: 34px; color: #d6d6e0; font-weight: 400; }
+.ap.dk .capline::before { content: ""; position: absolute; left: 15px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #e6e619; box-shadow: 0 0 10px #e6e619; }
+.ap.dk .capline a, .ap.dk .capline button { color: #fff; text-decoration-color: rgba(255,255,255,.35); }
+.ap.dk .saverow { border: 0; background: rgba(255,255,255,.02); border-radius: 16px; }
+.ap.dk .saverow input { background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.06); }
+.ap.dk .mcard .tips { background: transparent; border: 0; padding-left: 4px; color: #8a8a9a; }
+.ap.dk .mcard { padding: 30px 30px 26px; }
+.ap.dk .credit { border-radius: 22px; border: 1px solid rgba(255,255,255,.07); background: radial-gradient(120% 90% at 0% 0%, rgba(230,230,25,.09), transparent 55%), #0c0c11; }
