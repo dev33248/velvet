@@ -84,7 +84,8 @@ export async function fetchOffers(): Promise<GpuOffer[]> {
   const res = await fetch(AKASH_PRICES_URL, { next: { revalidate: 120 } });
   if (!res.ok) throw new Error(`Akash price list returned ${res.status}`);
   const data = (await res.json()) as { models?: AkashModel[] };
-  const vast = await vastOffers().catch((e) => (console.error("vast offers failed", e), [] as VastOffer[]));
+  // Listed even before the Vast account is funded (his call); renting checks the credit.
+  const vast = await vastOffers({ evenUnfunded: true }).catch((e) => (console.error("vast offers failed", e), [] as VastOffer[]));
   return withVast(toOffers(data.models ?? []), vast);
 }
 
