@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
 import { GiftModal } from "./Gift";
+import { earnOpen } from "@/lib/earn";
 import { InstallHelp, useAppInstall } from "./AppInstall";
 import { useTelegram } from "./Telegram";
 import { usePings } from "./Pings";
@@ -49,6 +50,8 @@ const MAIN: [string, string, string][] = [
   ["/pocket", "Pocket", "pocket"],
   ["/spending", "Spending", "spending"],
   ["/vram", "vRAM", "vram"],
+  // vEarn shows up once its contract address is set
+  ...(earnOpen() ? ([["/earn", "vEarn", "earn"]] as [string, string, string][]) : []),
 ];
 const MORE: [string, string, string][] = [
   ["/agents", "Agents", "agents"],
