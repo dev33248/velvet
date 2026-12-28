@@ -70,6 +70,8 @@ export async function GET() {
     const autosaved = Date.now() < until - 55_000 ? await autosaveWorkspaces(sql, until).catch((e) => (console.error("autosave failed", e), 0)) : 0;
     const waits = Date.now() < until ? await fetchOffers().then((o) => runWaitlist(sql, o)).catch((e) => (console.error("waitlist failed", e), 0)) : 0;
     const orders = Date.now() < until - 20_000 ? await runOrders(sql, until - 20_000).catch((e) => (console.error("orders failed", e), { filled: 0, expired: 0 })) : { filled: 0, expired: 0 };
+    // keeps vEarn's hourly share-price notes going even when nobody opens the page
+    if (Date.now() < until - 10_000) await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || "https://www.velvet.computer"}/api/earn`, { cache: "no-store" }).catch(() => {});
     return NextResponse.json({ ok: true, chargedUsd: toUsd(charged), stopped, closed, alerts, telegram, waits, scheduled, autosaved, orders, idle: idle.checked });
   });
 }
