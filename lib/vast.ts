@@ -48,9 +48,20 @@ export interface VastOffer {
 }
 
 let cache: { at: number; offers: VastOffer[] } | null = null;
+let funded: { at: number; ok: boolean } | null = null;
+export const VAST_MIN_CREDIT = 5;
+// True when Velvet's Vast account has enough credit to rent. Checked once a minute.
+export async function vastFunded(): Promise<boolean> {
+  if (funded && Date.now() - funded.at < 60_000) return funded.ok;
+  const ok = (await vastCredit().catch(() => 0)) >= VAST_MIN_CREDIT;
+  funded = { at: Date.now(), ok };
+  return ok;
+}
 // Machines that are free right now with a good record, cheapest first.
-export async function vastOffers(): Promise<VastOffer[]> {
+// Listed only while the account can actually pay for them.
+export async function vastOffers(opts: { evenUnfunded?: boolean } = {}): Promise<VastOffer[]> {
   if (!vastOn()) return [];
+  if (!opts.evenUnfunded && !(await vastFunded())) return [];
   if (cache && Date.now() - cache.at < 60_000) return cache.offers;
   const q = {
     verified: { eq: true },
