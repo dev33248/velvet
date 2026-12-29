@@ -873,9 +873,9 @@ export function Machines({ view = "machines" }: { view?: "machines" | "spending"
         </div>
         {acct && (
           <div className="credit">
-            <span>Credit</span>
+            <span>{acct?.team ? "Team budget left" : "Credit"}</span>
             <b>${credit.toFixed(credit < 10 ? 4 : 2)}</b>
-            <button onClick={() => setTopup(amount)}>Add credit</button>
+            {!acct?.team && <button onClick={() => setTopup(amount)}>Add credit</button>}
           </div>
         )}
       </div>

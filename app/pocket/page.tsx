@@ -15,7 +15,7 @@ export default function Page() {
         <div className="head">
           <div>
             <h2>Pocket</h2>
-            <p>Give an AI agent its own budget to rent GPUs from. It can only spend what you put in.</p>
+            <p>Give an AI agent or a teammate their own budget to rent GPUs from. They can only spend what you put in.</p>
           </div>
         </div>
         <Gate>
