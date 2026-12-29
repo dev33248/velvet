@@ -46,7 +46,11 @@ export async function POST(req: Request) {
     }
 
     const name = String(body.name ?? "").trim().slice(0, 40);
-    if (!name) return no(400, "Give the key a name, like the agent that will use it.");
+    // A teammate: their own wallet spends from your credit, within this budget. No token to hand over.
+    const member = body.member == null || body.member === "" ? null : String(body.member).trim().toLowerCase();
+    if (member !== null && !/^0x[0-9a-f]{40}$/.test(member)) return no(400, "That isn't a wallet address. It starts with 0x and has 42 characters.");
+    if (member === wallet) return no(400, "That's your own wallet.");
+    if (!name) return no(400, member ? "Give your teammate a name, so you know whose spending is whose." : "Give the key a name, like the agent that will use it.");
     const per = (body.per ?? "once") as Per;
     if (!PERS.includes(per)) return no(400, "per must be once, day or week.");
     const rate = body.maxUsdPerHour == null || body.maxUsdPerHour === "" ? null : Number(body.maxUsdPerHour);
@@ -61,13 +65,16 @@ export async function POST(req: Request) {
     const [{ n }] = await sql(`SELECT count(*)::int AS n FROM allowances WHERE wallet = $1 AND revoked_at IS NULL`, [wallet]);
     if (n >= MAX_KEYS) return no(429, `You can have ${MAX_KEYS} live keys. Revoke one first.`);
 
+    if (member && (await sql(`SELECT 1 FROM allowances WHERE wallet = $1 AND member_wallet = $2 AND revoked_at IS NULL`, [wallet, member])).length)
+      return no(409, "That wallet is already on your team. Raise its budget instead.");
     const { secret, tokenHash } = newSecret();
     const [a] = await sql(
-      `INSERT INTO allowances (wallet, name, token_hash, budget_micro, per, max_rate_micro, max_minutes, models, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-      [wallet, name, tokenHash, toMicro(budget), per, rate === null ? null : toMicro(rate), minutes, models, days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString()],
+      `INSERT INTO allowances (wallet, name, token_hash, budget_micro, per, max_rate_micro, max_minutes, models, expires_at, member_wallet)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [wallet, name, tokenHash, toMicro(budget), per, rate === null ? null : toMicro(rate), minutes, models, days === null ? null : new Date(Date.now() + days * 86_400_000).toISOString(), member],
     );
-    return NextResponse.json({ token: tokenFor(a.id, secret), key: keyView(a, await usage(sql, a)) });
+    // A teammate's entry has no token: they sign in with their own wallet.
+    return NextResponse.json({ ...(member ? {} : { token: tokenFor(a.id, secret) }), key: keyView(a, await usage(sql, a)) });
   });
 }
 

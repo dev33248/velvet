@@ -1011,3 +1011,4 @@ html { background: #060608; }
 .ap.dk .mcard .tips { background: transparent; border: 0; padding-left: 4px; color: #8a8a9a; }
 .ap.dk .mcard { padding: 30px 30px 26px; }
 .ap.dk .credit { border-radius: 22px; border: 1px solid rgba(255,255,255,.07); background: radial-gradient(120% 90% at 0% 0%, rgba(230,230,25,.09), transparent 55%), #0c0c11; }
+.dash-credit .dash-team { width: 100%; margin: 0 0 10px; font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.35); color: inherit; }

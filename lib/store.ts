@@ -90,6 +90,9 @@ export const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS allowances_wallet ON allowances (wallet, created_at DESC)`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS allowance_id uuid`,
   `CREATE INDEX IF NOT EXISTS machines_allowance ON machines (allowance_id) WHERE allowance_id IS NOT NULL`,
+  // Team wallets: an allowance given to another wallet instead of an agent key.
+  `ALTER TABLE allowances ADD COLUMN IF NOT EXISTS member_wallet text`,
+  `CREATE INDEX IF NOT EXISTS allowances_member ON allowances (member_wallet) WHERE member_wallet IS NOT NULL`,
   // Idle stop: when the GPU has sat under 5% use for idle_minutes, the machine stops.
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_minutes int`,
   `ALTER TABLE machines ADD COLUMN IF NOT EXISTS idle_since timestamptz`,

@@ -22,28 +22,31 @@ export async function GET(req: Request) {
     const who = await caller(req, db);
     if (!who) return no(401, "Sign in with your wallet first, or send a live agent key.");
     const { wallet, key } = who;
+    const team = !!who.member; // a teammate sees the team's budget, not the owner's balance or private settings
     const sql = await db();
     // Bring this wallet up to date first, so the numbers are current and a
     // machine that hit its limit or ran out of credit is already stopped.
     await settle(sql, await runningFor(sql, wallet));
     const a = await account(sql, wallet, key?.id);
+    const kv = key ? keyView(key, await usage(sql, key)) : null;
     const vvet = await vvetBalance(wallet);
     const spaces = await myWorkspaces(sql, wallet).catch(() => []);
     const burn = a.machines.filter((m) => m.status === "running").reduce((n, m) => n + Number(m.rate_micro_per_hour), 0);
     return NextResponse.json({
       wallet,
-      ...(key ? { key: keyView(key, await usage(sql, key)) } : {}),
+      ...(kv ? { key: kv } : {}),
+      ...(team ? { team: { owner: wallet, name: String(key!.name) } } : {}),
       canSave: savesReady(),
       // The $VVET holder price: whether this wallet gets it right now, and what it takes.
       holder: { tokens: vvet, min: HOLDER_MIN, off: HOLDER_OFF, on: vvet != null && vvet >= HOLDER_MIN },
       // GPUs this wallet asked to hear about when they come back.
-      waits: await myWaits(sql, wallet).catch(() => []),
+      waits: team ? [] : await myWaits(sql, wallet).catch(() => []),
       // Secret names only, for the rent window's picker.
-      workspaces: spaces.map((x) => ({ name: x.name, saved: !!x.url })),
-      secretNames: await listSecrets(sql, wallet).then((l) => l.map((x) => x.name)).catch(() => []),
-      balanceUsd: toUsd(a.balanceMicro),
+      workspaces: team ? [] : spaces.map((x) => ({ name: x.name, saved: !!x.url })),
+      secretNames: team ? [] : await listSecrets(sql, wallet).then((l) => l.map((x) => x.name)).catch(() => []),
+      balanceUsd: team ? Math.min(kv!.leftUsd, toUsd(a.balanceMicro)) : toUsd(a.balanceMicro),
       // How long the credit lasts at the rate of everything running now, or null when nothing is.
-      creditSecondsLeft: burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
+      creditSecondsLeft: team ? null : burn > 0 ? Math.floor((a.balanceMicro / burn) * 3600) : null,
       machines: a.machines.map((m) => ({
         id: m.id,
         label: m.label ?? null,

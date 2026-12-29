@@ -323,6 +323,8 @@ export async function POST(req: Request) {
       wsHasCopy = !!ws.url;
     }
     // The wallet's own secrets, by name, loaded into the machine as environment variables.
+    // A teammate spends the team's credit, but the owner's secrets and workspaces stay the owner's.
+    if (who.member && ((Array.isArray(body.secrets) && body.secrets.length) || body.workspace)) return no(403, "Secrets and workspaces belong to the team's owner, so they can't be used from a team budget.");
     const secretNames = Array.isArray(body.secrets) ? [...new Set(body.secrets as unknown[])].filter((n): n is string => typeof n === "string") : [];
     if (secretNames.length > MAX_SECRETS || secretNames.some((n) => !NAME_RE.test(n))) return no(400, "secrets must be a list of your secret names.");
     if (secretNames.length) {

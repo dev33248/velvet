@@ -20,9 +20,11 @@ interface Key {
   expired: boolean;
   running: number;
   lastUsedAt: string | null;
+  member: string | null;
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const PER: Record<Key["per"], string> = { once: "in total", day: "a day", week: "a week" };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const CARDS = [...new Map(Object.entries(GPU_NAMES).map(([id, name]) => [name, id])).entries()].map(([name, id]) => ({ id, name }));
@@ -45,7 +47,8 @@ export function Allowances() {
   const [msg, setMsg] = useState("");
   const [token, setToken] = useState("");
   const [copied, setCopied] = useState(false);
-  const [f, setF] = useState({ name: "", budget: 20, per: "day" as Key["per"], rate: 0, minutes: 0, models: [] as string[], days: 30 });
+  const [f, setF] = useState({ name: "", budget: 20, per: "day" as Key["per"], rate: 0, minutes: 0, models: [] as string[], days: 30, member: "" });
+  const [mate, setMate] = useState(false); // the form makes a teammate's pocket, not an agent key
 
   const load = useCallback(async () => {
     const r = await fetch("/api/allowances", { cache: "no-store" }).catch(() => null);
@@ -63,11 +66,11 @@ export function Allowances() {
     setMsg("");
     const r = await fetch("/api/allowances", {
       method: "POST",
-      body: JSON.stringify({ name: f.name.trim() || "My agent", budgetUsd: f.budget, per: f.per, maxUsdPerHour: f.rate || null, maxMinutes: f.minutes || null, models: f.models.length ? f.models : null, expiresInDays: f.days || null }),
+      body: JSON.stringify({ name: f.name.trim() || (mate ? "Teammate" : "My agent"), ...(mate ? { member: f.member.trim() } : {}), budgetUsd: f.budget, per: f.per, maxUsdPerHour: f.rate || null, maxMinutes: f.minutes || null, models: f.models.length ? f.models : null, expiresInDays: f.days || null }),
     }).catch(() => null);
     const d = await r?.json().catch(() => ({}));
     if (r?.ok) {
-      setToken(d.token);
+      if (d.token) setToken(d.token);
       setOpen(false);
       await load();
     } else setMsg(d?.error ?? "We couldn't reach the server. Try again.");
@@ -97,7 +100,7 @@ export function Allowances() {
 
   return (
     <>
-      <p className="quiet allow-lede">Give an AI agent its own pocket to rent GPUs from. It spends your credit, but only what you put in the pocket, and you can take it back at any time.</p>
+      <p className="quiet allow-lede">Give an AI agent or a teammate their own pocket to rent GPUs from. They spend your credit, but only what you put in the pocket, and you can take it back at any time.</p>
 
       {token && (
         <div className="allow-token" role="status">
@@ -124,7 +127,7 @@ export function Allowances() {
               <li key={k.id} className={off ? "off" : ""}>
                 <div className="allow-top">
                   <b>{k.name}</b>
-                  <em>{k.revoked ? "Revoked" : k.expired ? "Expired" : k.running ? `${k.running} running` : "Ready"}</em>
+                  <em>{k.member ? `Teammate ${short(k.member)}. ` : ""}{k.revoked ? "Revoked" : k.expired ? "Expired" : k.running ? `${k.running} running` : "Ready"}</em>
                 </div>
                 {!off && (
                   <div className="allow-bar" aria-label={`${money(k.spentUsd + k.heldUsd)} of ${money(k.budgetUsd)} used`}>
@@ -152,15 +155,26 @@ export function Allowances() {
 
       {!open ? (
         <p style={{ marginTop: 12 }}>
-          <button className="pill ghost" onClick={() => setOpen(true)}>
-            New pocket
+          <button className="pill ghost" onClick={() => (setMate(false), setOpen(true))}>
+            New pocket for an agent
+          </button>{" "}
+          <button className="pill ghost" onClick={() => (setMate(true), setOpen(true))}>
+            Add a teammate
           </button>
         </p>
       ) : (
         <div className="allow-form">
+          {mate && (
+            <>
+              <h4>Their wallet</h4>
+              <div className="opts keep">
+                <input type="text" spellCheck={false} placeholder="0x…" aria-label="Your teammate's wallet address" value={f.member} onChange={(e) => set({ member: e.target.value })} />
+              </div>
+            </>
+          )}
           <h4>Name</h4>
           <div className="opts keep">
-            <input type="text" maxLength={40} placeholder="Like Research bot or Claude" aria-label="A name for this key" value={f.name} onChange={(e) => set({ name: e.target.value })} />
+            <input type="text" maxLength={40} placeholder={mate ? "Like Ada or Design team" : "Like Research bot or Claude"} aria-label={mate ? "A name for your teammate" : "A name for this key"} value={f.name} onChange={(e) => set({ name: e.target.value })} />
           </div>
           <h4>Budget</h4>
           <div className="opts">
@@ -205,7 +219,7 @@ export function Allowances() {
               </button>
             ))}
           </div>
-          <h4>Key works for</h4>
+          <h4>{mate ? "Their access lasts" : "Key works for"}</h4>
           <div className="opts">
             {[[1, "1 day"], [7, "7 days"], [30, "30 days"], [0, "Until I revoke it"]].map(([v, l]) => (
               <button key={v} aria-pressed={f.days === v} onClick={() => set({ days: v as number })}>
@@ -214,12 +228,12 @@ export function Allowances() {
             ))}
           </div>
           <p className="fine" style={{ margin: "12px 0" }}>
-            The agent can spend up to {money(f.budget)} {PER[f.per]}{f.rate ? `, never more than ${money(f.rate)} an hour at once` : ""}. Every machine it starts gets a stop time that fits what&apos;s left, so it can&apos;t go over even if nobody is watching. It can&apos;t move your credit, make keys or touch your own machines.
+            {mate ? "They" : "The agent"} can spend up to {money(f.budget)} {PER[f.per]}{f.rate ? `, never more than ${money(f.rate)} an hour at once` : ""}. Every machine {mate ? "they start" : "it starts"} gets a stop time that fits what&apos;s left, so {mate ? "they" : "it"} can&apos;t go over even if nobody is watching. {mate ? "They sign in with their own wallet and pick your team in the side panel. They see what's left in their budget, never your balance, and can't use your secrets or workspaces." : "It can't move your credit, make keys or touch your own machines."}
           </p>
           {msg && <p className="err">{msg}</p>}
           <div className="opts keep">
-            <button className="go" disabled={busy === "make" || !(f.budget >= 1)} onClick={make}>
-              {busy === "make" ? "Making" : "Make pocket"}
+            <button className="go" disabled={busy === "make" || !(f.budget >= 1) || (mate && !/^0x[0-9a-fA-F]{40}$/.test(f.member.trim()))} onClick={make}>
+              {busy === "make" ? "Making" : mate ? "Add teammate" : "Make pocket"}
             </button>
             <button onClick={() => setOpen(false)}>Cancel</button>
           </div>

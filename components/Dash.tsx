@@ -5,6 +5,10 @@ import { useEffect, useState } from "react";
 import { Seg, TOPUPS } from "./Machines";
 import { PayModal } from "./PayModal";
 import { GiftModal } from "./Gift";
+import { getTeam, installTeamFetch, setTeam } from "./team";
+
+installTeamFetch();
+type Team = { id: string; owner: string; name: string; leftUsd: number };
 import { earnOpen } from "@/lib/earn";
 import { InstallHelp, useAppInstall } from "./AppInstall";
 import { useTelegram } from "./Telegram";
@@ -79,6 +83,18 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
   const [amount, setAmount] = useState(5);
   const [paying, setPaying] = useState(false);
   const [gift, setGift] = useState(false);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [team, pickTeam] = useState<string | null>(null);
+  useEffect(() => {
+    pickTeam(getTeam());
+    fetch("/api/teams", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const list: Team[] = d?.teams ?? [];
+      setTeams(list);
+      // a team that was removed falls back to the wallet's own credit
+      if (getTeam() && !list.some((t) => t.id === getTeam())) (setTeam(null), pickTeam(null), void load());
+    }).catch(() => {});
+  }, [acct?.wallet, load]);
+  const inTeam = !!team && teams.some((t) => t.id === team);
   useModal(() => setTopup(false), topup);
   const pings = usePings(acct);
   const tg = useTelegram(acct);
@@ -166,17 +182,27 @@ export function Dash({ children, footer }: { children: React.ReactNode; footer: 
         <div className="dash-credit">
           {acct ? (
             <>
-              <span>Credit</span>
+              {teams.length > 0 && (
+                <select className="dash-team" aria-label="Pay from" value={inTeam ? team! : ""} onChange={(e) => (setTeam(e.target.value || null), pickTeam(e.target.value || null), void load())}>
+                  <option value="">My credit</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      Team {t.owner.slice(0, 6)}…{t.owner.slice(-4)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span>{inTeam ? "Team budget left" : "Credit"}</span>
               <b>${acct.balanceUsd.toFixed(2)}</b>
               <span>{acct.creditSecondsLeft != null && running.length ? `About ${span(acct.creditSecondsLeft)} left at this rate` : "Billed by the second, no minimum"}</span>
-              <div className="dash-credit-acts">
+              {!inTeam && <div className="dash-credit-acts">
                 <button className="pill" onClick={() => setTopup(true)}>
                   Add credit
                 </button>
                 <button className="pill ghost" disabled={acct.balanceUsd < 1} title={acct.balanceUsd < 1 ? "Gifts start at $1" : undefined} onClick={() => setGift(true)}>
                   Send
                 </button>
-              </div>
+              </div>}
             </>
           ) : (
             <>

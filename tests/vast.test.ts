@@ -33,3 +33,17 @@ test("a Jupyter machine on Vast maps its port and signs in with the token", () =
   assert.equal(a.url, "http://1.2.3.4:40123/lab?token=s3cret");
   assert.equal(vastAddress({ actual_status: "running", public_ipaddr: "1.2.3.4", ports: {} }, spec), null);
 });
+
+test("desktop and image generation run on Vast with their own ports", () => {
+  const base = { model: "rtx4090", count: 1, maxUsdPerHour: 1, secret: "pw" };
+  const d = vastRun({ ...base, setup: "desktop" as const });
+  assert.equal(d.port, 3000);
+  assert.equal(d.env.PASSWORD, "pw");
+  assert.equal(d.env["-p 3000:3000"], "1");
+  const g = vastRun({ ...base, setup: "image-gen" as const });
+  assert.equal(g.port, 8188);
+  assert.deepEqual(g.args, ["bash", "/runner-scripts/entrypoint.sh"]);
+  const a = vastAddress({ actual_status: "running", public_ipaddr: "5.6.7.8", ports: { "3000/tcp": [{ HostPort: "41000" }] } }, { ...base, setup: "desktop" as const })!;
+  assert.equal(a.url, "http://5.6.7.8:41000");
+  assert.match(a.access, /velvet/);
+});

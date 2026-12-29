@@ -23,7 +23,7 @@ export const VAST_NAMES: Record<string, string[]> = {
 };
 const MODEL_OF = new Map(Object.entries(VAST_NAMES).flatMap(([m, names]) => names.map((n) => [n, m] as const)));
 // Setups that run the same on Vast. The rest stay on Akash for now.
-export const VAST_SETUPS = new Set(["jupyter", "ubuntu-ssh", "chat"]);
+export const VAST_SETUPS = new Set(["jupyter", "ubuntu-ssh", "chat", "desktop", "image-gen"]);
 export const vastOn = () => !!process.env.VAST_API_KEY && process.env.VAST_OFF !== "1";
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -119,6 +119,9 @@ export function vastRun(spec: LaunchSpec): { image: string; args: string[]; env:
       env: { ...own, SSH_KEY: spec.sshKey, ...port(22) },
       port: 22,
     };
+  // The desktop image starts its services from its own /init; the command just keeps the machine up.
+  if (spec.setup === "desktop") return { image: IMAGES.desktop!.image, args: ["sleep", "infinity"], env: { ...own, CUSTOM_USER: "velvet", PASSWORD: spec.secret, ...port(3000) }, port: 3000 };
+  if (spec.setup === "image-gen") return { image: IMAGES["image-gen"]!.image, args: ["bash", "/runner-scripts/entrypoint.sh"], env: { ...own, ...port(8188) }, port: 8188 };
   if (spec.setup === "chat") return { image: IMAGES.chat!.image, args: ["bash", "-c", "cd /app/backend && exec bash start.sh"], env: { ...own, ...port(8080) }, port: 8080 };
   throw new Error(`The ${spec.setup} setup doesn't run on Vast yet.`);
 }

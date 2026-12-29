@@ -36,8 +36,16 @@ export async function findKey(sql: Sql, token: string): Promise<Row | null> {
 }
 
 // Who is calling: the wallet, plus the key when an agent signed in with one.
-export async function caller(req: Request, sql: () => Promise<Sql>): Promise<{ wallet: string; key: Row | null } | null> {
+// A teammate signed in with their own wallet who picked a team (the
+// x-velvet-team header) acts as that team's owner, within the budget they were given.
+export async function caller(req: Request, sql: () => Promise<Sql>): Promise<{ wallet: string; key: Row | null; member?: string } | null> {
   const wallet = sessionWallet(req);
+  const team = req.headers.get("x-velvet-team");
+  if (wallet && team && /^[0-9a-f-]{36}$/.test(team)) {
+    const r = await (await sql())(`SELECT * FROM allowances WHERE id = $1 AND member_wallet = $2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`, [team, wallet.toLowerCase()]);
+    if (r[0]) return { wallet: String(r[0].wallet), key: r[0], member: wallet };
+    return null;
+  }
   if (wallet) return { wallet, key: null };
   const bearer = /^Bearer\s+(vk_\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
   if (!bearer) return null;
@@ -103,6 +111,7 @@ export function keyView(a: Row, u: Usage) {
     expired: !!a.expires_at && new Date(a.expires_at) <= new Date(),
     running: u.live,
     lastUsedAt: a.last_used_at ? new Date(a.last_used_at).toISOString() : null,
+    member: (a.member_wallet as string | null) ?? null, // set when this is a teammate's wallet, not an agent key
     createdAt: new Date(a.created_at).toISOString(),
   };
 }
